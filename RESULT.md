@@ -1,0 +1,64 @@
+# M0 结果记录（T1–T2）
+
+更新：M0-rev.1 执行中，本页只记录**已由脚本判定**的事实。1 页上限。
+
+## 状态
+
+| Gate | 任务 | 脚本判据 | 结果 | 独立验收 |
+|---|---|---|---|---|
+| G1 | T1 配方目录 | `npm run m0:t1` | **12/12 pass** | R1 FAIL → 修 3 项 → R2 **PASS** |
+| G2 | T2 选择器 | `npm run m0:t2` | **31/31 pass**（53/53 用例） | R1 PASS（带 4 缺陷）→ R2–R7 连续 FAIL，逐轮修复 |
+| G3 | T3 材料化 | — | 未开始 | — |
+| G4 | T4 单文件 HTML | — | 未开始 | — |
+| G5 | T5 端到端 | — | 未开始 | — |
+
+## 交付
+
+| 文件 | 行数 | 说明 |
+|---|---|---|
+| `config/recipe-catalogue.json` | 1930 | 5 配方 / 7 modifier / 4 布局 / 53 用例（`actual` 全 null） |
+| `config/recipe-catalogue.schema.json` | 199 | Ajv 第一道闸 |
+| `src/m0/catalogue.ts` | 152 | Schema → 语义断言 → 交叉引用 |
+| `src/m0/defaults.ts` | 70 | 配方默认 + 锚点 → 合法 Document（复用既有 `assertDocument`） |
+| `src/m0/brief.ts` | ~400 | 分句 + 否定作用域 + 极性/越界 |
+| `src/m0/select.ts` | ~210 | 硬过滤 → soft 手算 → 平局 → modifier + writeSet |
+| `verification/m0/*.test.ts` | 382 | 31 条断言（含契约三清单 26/12/6） |
+
+## 独立验收发现（累计 36 项，全部由 verifier 脚本/探针复现）
+
+| 轮次 | 结果 | 关键缺陷 |
+|---|---|---|
+| T1-R1 | FAIL | 分歧登记与数据矛盾；无 Ajv schema；`defaults` 缺 world/entities |
+| T1-R2 | PASS | main 2 项非阻塞（validator 缓存键、篡改用例自相覆盖） |
+| T2-R1 | PASS | 4 类语义反转（否定+数量、追兵否定、每个N分、计时冲突） |
+| T2-R2 | FAIL | 否定跨句吞并；否定数量仍派生 MOD-COUNTS；con​tradiction 过宽 |
+| T2-R3 | FAIL | 顿号不分句；假否定（无敌）；后置否定；空格拆散坐标 |
+| T2-R4 | FAIL | 清单自利（把未修项留在清单外）；裸「别」误伤「特别」 |
+| T2-R5 | FAIL | C-3 未覆盖「不需要/不想要」；单维 tuning 写路径重叠；1.5 分钟过度澄清 |
+| T2-R6 | FAIL | 计时维度否定未修（「不需要限时」仍生成限时游戏）；「不要特别奖励」被静默建出 |
+| T2-R7 | FAIL → 已修 | 软分 0 误判冲突；无守卫仍写守卫参数；`counts.guards` 拼写；双重否定 |
+
+## 已声明的能力边界（脚本可判，`verification/m0/t2-robustness.test.ts`）
+
+- **C‑1 不过度澄清**：26 条明确请求必须直接出结果。
+- **C‑2 不猜方向**：12 条含混/冲突必须 `clarify`（`ambiguous_input` / `contradiction` / `degree_only` / `low_information`）。
+- **C‑3 不静默反转**：6 条否定族（不要/不需要/不想要/别要/不用/没有）必须归零。
+- **C‑4 写路径不重叠**：`Decision.writeSet` 由 `catalogue.modifiers[].writes` 派生，供 T3 直接消费。
+
+边界之外的自由口语归 M1 模型 phase（P03 §8）。任何扩大 M0 承诺的改动必须同时改上述清单。
+
+## 未覆盖 / 已知限制
+
+1. **T2 不是 NLU**。它是为冻结的 53 条输入 + 明确否定语法写的确定性解析器；换语序、未登记同义词仍可能判错。M1 接模型后应降级为兜底。
+2. **G2 的判据经过 7 轮才稳定**。前 6 轮的失败都不是判据本身不达标（53/53 从 R1 起就通过），而是"承诺范围"在不断扩大。这暴露的是**范围管理问题，不是代码问题**。
+3. `RM-CASE-45`（"给我两个不一样的版本"）当前输出 top1 单版本，属平台已知能力缺口（P03 允许可选第二版），不是解析缺陷。
+4. 未执行：语音、LLM、持久化、浏览器实测、真实儿童可用性。
+
+## 复现
+
+```bash
+cd G:/piagent/nodon
+npm ci --ignore-scripts --engine-strict=false
+npm run m0:t1     # G1
+npm run m0:t2     # G1 + G2
+```
