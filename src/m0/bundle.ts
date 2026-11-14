@@ -4,8 +4,8 @@
  * 设计取舍（必须显式记录）：
  * - 浏览器里跑的是**同一份**编译产物 dist-m0/src/runtime/{runtime,geometry,immutable}.js，
  *   不是重写的第二个引擎；这样 tick 语义、事件形状、终局判定与 Node 完全一致（T4 的 parity 测试会证明）。
- * - `../domain/index.js` 在浏览器侧被替换为最小 shim：只提供 `ENTITY_RADII` 与 `DomainError`，
- *   `assertDocument` 原样返回、`validatePlayability` 直接抛错。
+ * - `../domain/index.js` 在浏览器侧被替换为最小 shim：`ENTITY_RADII` + `assertDocument` 原样返回，
+ *   `validatePlayability` 直接抛错；`DomainError` / `canonicalJson` 由真实 `types.js`、`json.js` 提供。
  *   理由：Document 的校验（Ajv/间距/数量）已在 Node 侧完成，浏览器只做渲染与输入，
  *   不能也不应该再引入一份校验实现（否则就有两份事实）。
  * - 打包不做通用解析：只处理这三个文件的实际 import/export 形态，并在缺失符号时立刻失败。
@@ -30,14 +30,13 @@ const DOMAIN_SHIM = [
   'function validatePlayability() { throw new Error("E_BROWSER_VALIDATION"); }',
 ].join('\n');
 
-function stripModuleSyntax(source: string, file: string, keepImports: readonly RegExp[]): string {
+function stripModuleSyntax(source: string, file: string): string {
   const output: string[] = [];
   for (const line of source.split('\n')) {
-    if (/^import\s/.test(line)) {
-      const keep = keepImports.some(pattern => pattern.test(line));
-      if (!keep) continue;
-    }
-    output.push(line.replace(/^\/\/# sourceMappingURL=.*$/, '').replace(/^export\s+(const|let|function|class|async function)/, '$1')
+    // 所有文件在同一个闭包里按依赖顺序拼接，import 一律剥掉
+    if (/^import\s/.test(line)) continue;
+    output.push(line.replace(/^\/\/# sourceMappingURL=.*$/, '')
+      .replace(/^export\s+(const|let|function|class|async function)/, '$1')
       .replace(/^export\s+\{[^}]*\};?\s*$/, '')
       .replace(/^export\s+default\s+/, ''));
   }
@@ -66,13 +65,12 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   const parts = [
     '// Nodon M0 单文件播放器：runtime 与 Node 侧为同一份编译产物',
     "'use strict';",
-    stripModuleSyntax(domainTypes.text, domainTypes.path, []),
-    stripModuleSyntax(domainJson.text, domainJson.path, []),
+    stripModuleSyntax(domainTypes.text, domainTypes.path),
+    stripModuleSyntax(domainJson.text, domainJson.path),
     DOMAIN_SHIM,
-    stripModuleSyntax(immutable.text, immutable.path, []),
-    // 三个文件在同一闭包里按依赖顺序拼接，因此所有 import 都要剥掉
-    stripModuleSyntax(geometry.text, geometry.path, []),
-    stripModuleSyntax(runtime.text, runtime.path, []),
+    stripModuleSyntax(immutable.text, immutable.path),
+    stripModuleSyntax(geometry.text, geometry.path),
+    stripModuleSyntax(runtime.text, runtime.path),
   ];
   for (const symbol of ['createRun', 'stepRun', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
     'FrozenMap', 'FrozenSet', 'deepFreeze', 'RuntimeFault', 'relativeSegmentContact']) {

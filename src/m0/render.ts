@@ -31,12 +31,18 @@ export function preparePlayableRun(document: Document, bundle: BrowserBundle, ru
   return { context, initial: snapshotRun(createRun(document, context).state) };
 }
 
-const PLAYER_SCRIPT = (document: Document, initial: unknown, canonical: string): string => `
+const PLAYER_SCRIPT = (document: Document, initial: unknown, canonical: { doc: string; initial: string }): string => `
+const canvasElement = document.getElementById('play-canvas');
+const hud = document.getElementById('hud');
+const status = document.getElementById('status');
+const startButton = document.getElementById('start');
+const resetButton = document.getElementById('reset');
 const DOC = ${JSON.stringify(document)};
-const DOC_CANONICAL = ${JSON.stringify(canonical)};
+const DOC_CANONICAL = ${JSON.stringify(canonical.doc)};
 const INITIAL = ${JSON.stringify(initial)};
-// 内嵌文档必须与平台构建时一致（不改变规则也能被察觉）；这不是防篡改签名，只防误改/随手改
-const DOC_INTACT = canonicalJson(DOC) === DOC_CANONICAL;
+const INITIAL_CANONICAL = ${JSON.stringify(canonical.initial)};
+// 内嵌文档与初始快照必须与平台构建时一致；这不是防篡改签名，只防误改/随手改
+const DOC_INTACT = canonicalJson(DOC) === DOC_CANONICAL && canonicalJson(INITIAL) === INITIAL_CANONICAL;
 const KIND_STYLE = { player: '#2563EB', guard: '#D94848', normal: '#ECA424', high: '#8B5CF6' };
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
@@ -148,7 +154,7 @@ window.__m0 = {
     for (const segment of segments) {
       for (let index = 0; index < segment.ticks; index += 1) {
         if (state.status !== 'running') break;
-        const result = tickOnce({ x: segment.x, y: segment.y });
+        const result = tickOnce({ x: Math.sign(segment.x), y: Math.sign(segment.y) });
         if (result === null) break;
         collected.push.apply(collected, result.events);
       }
@@ -157,7 +163,6 @@ window.__m0 = {
     return { events: collected, state: snapshotRun(state) };
   },
   snapshot() { return snapshotRun(state); },
-  events() { return events; },
   reset() { resetButton.click(); },
   constants() { return { STEP: STEP, kinds: KIND_DRAW_ORDER }; },
   held() { return { x: held.x, y: held.y }; },
@@ -184,7 +189,8 @@ export function renderHtml(options: RenderOptions): string {
   const { document, bundle, playable } = options;
   const recipeTitle = document.project.title;
   const title = options.title ?? `Nodon M0 · ${recipeTitle}`;
-  const script = `${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonicalJson(document))}`;
+  const canonical = { doc: canonicalJson(document), initial: canonicalJson(playable.initial) };
+  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical)}\n})();`;
   if (/https?:\/\//.test(script)) throw new Error('E_HTML_EXTERNAL_URL');
   const style = [
     ':root{color-scheme:light}',

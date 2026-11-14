@@ -82,11 +82,11 @@ function load(html: string): Harness {
     },
   };
   const element = () => {
-    const clicks: ((event: unknown) => void)[] = [];
+    const own: ((event: unknown) => void)[] = [];
     return {
       textContent: '',
-      addEventListener: (type: string, handler: (event: unknown) => void) => { if (type === 'click') clicks.push(handler); },
-      click: () => { for (const handler of clicks) handler({}); },
+      addEventListener: (type: string, handler: (event: unknown) => void) => { if (type === 'click') own.push(handler); },
+      click: () => { for (const handler of own) handler({}); },
     };
   };
   const nodes: Record<string, unknown> = {
@@ -263,7 +263,9 @@ test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
     const rules = document.project.rules;
     if (vector.id === 'smoke') {
       assert.equal(state.tick, 180, 'smoke 向量必须是 180 tick');
-      assert.equal((fromNode.state as { score: number }).score >= 0, true);
+      // 语义锚点：这份脚本只向右/下/左走，能领到的奖励数由布局决定，但必须是确定值
+      assert.equal(state.score, 1, 'smoke 脚本必须恰好领到 1 分');
+      assert.equal(fromNode.events.length, vector.eventCount, 'smoke 事件数必须与冻结一致');
     }
     if (vector.terminal === 'timeout') {
       assert.equal(state.tick, rules.timer.limit * 60, 'timeout 必须正好等于 limit×60');
@@ -282,8 +284,8 @@ test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
       const expected = Math.ceil(gap / (rules.guards.speed / 60));
       assert.equal(state.tick, expected, `caught tick 必须等于闭式期望 ${expected}`);
     }
-    // 事件数必须大于 1（终局一定会产生 round_ended）
-    assert.ok(fromNode.events.length >= 1, vector.id);
+    // 终局一定产生 round_ended；smoke 至少产生 run_started
+    assert.ok(fromNode.events.length >= (vector.terminal === null ? 1 : 1), vector.id);
   }
 });
 
@@ -295,4 +297,55 @@ test('T4-09 隐藏页面（visibilitychange）恢复后不得继续沿原方向�
   harness.api.hide();
   assert.deepEqual(harness.api.held(), { x: 0, y: 0 }, '隐藏后必须清键');
   assert.equal(harness.api.paused(), true, '隐藏后必须暂停');
+});
+
+test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且失焦后停推', () => {
+  const document = documentFor('想冒险拿高分，不要限时');
+  const playable = preparePlayableRun(document, bundle);
+  const html = renderHtml({ document, bundle, playable });
+  const start = html.indexOf('<script>');
+  const end = html.lastIndexOf('</script>');
+  const code = html.slice(start + '<script>'.length, end);
+  const handlers = new Map<string, ((event: unknown) => void)[]>();
+
+  let frame: ((now: number) => void) | null = null;
+  const canvas = {
+    width: 960, height: 540, focus: () => {},
+    getContext: () => ({ fillStyle: '', globalAlpha: 1, beginPath: () => {}, arc: () => {}, fill: () => {}, fillRect: () => {} }),
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      handlers.set(type, [...(handlers.get(type) ?? []), handler]);
+    },
+  };
+  const button = () => {
+    const own: ((event: unknown) => void)[] = [];
+    return { textContent: '', addEventListener: (_t: string, h: (event: unknown) => void) => own.push(h), click: () => { for (const h of own) h({}); }, trigger: () => { for (const h of own) h({}); } };
+  };
+  const startButton = button();
+  const nodes: Record<string, unknown> = {
+    'play-canvas': canvas, hud: { textContent: '' }, status: { textContent: '' }, start: startButton, reset: button(),
+  };
+  const sandbox: Record<string, unknown> = {
+    window: { addEventListener: () => {} },
+    document: { getElementById: (id: string) => nodes[id] ?? null, addEventListener: () => {}, hidden: false },
+    requestAnimationFrame: (cb: (now: number) => void) => { frame = cb; return 0; },
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  runInContext(code, createContext(sandbox), { filename: 'm0-frame.js' });
+  const api = (sandbox.window as { __m0: { snapshot(): { tick: number } } }).__m0;
+  assert.equal(api.snapshot().tick, 0, '初始 tick 必须为 0');
+  // 按 60fps 推进 60 帧 ⇒ 约 60 tick（固定 1/60 步长）
+  (startButton as unknown as { trigger(): void }).trigger();
+  for (let index = 1; index <= 60; index++) (frame as unknown as (now: number) => void)(index * (1000 / 60));
+  const tick = api.snapshot().tick;
+  assert.ok(tick >= 58 && tick <= 60, `60 帧应推进约 60 tick，实际 ${tick}`);
+  // 一次超长 delta 只能追赶 5 步
+  const before = api.snapshot().tick;
+  (frame as unknown as (now: number) => void)(1000 * 60);
+  assert.ok(api.snapshot().tick - before <= 5, '单帧最多追赶 5 步');
+  // 失焦后停止推进
+  for (const handler of handlers.get('blur') ?? []) handler({});
+  const pausedTick = api.snapshot().tick;
+  (frame as unknown as (now: number) => void)(1000 * 61);
+  assert.equal(api.snapshot().tick, pausedTick, '失焦后不得推进');
 });
