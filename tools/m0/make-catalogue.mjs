@@ -1,0 +1,286 @@
+// M0/T1 生成器：从 P03 规格生成 config/recipe-catalogue.json
+// 独立实现间距/边界校验（不复用 domain），与 T1 的 assertDocument 形成双检。
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const RADII = { player: 12, guard: 14, normal: 10, high: 10 };
+const WORLD = { worldId: 'rect_960_540', width: 960, height: 540, minX: 20, maxX: 940, minY: 20, maxY: 520, grid: 10 };
+const SPACING_EXTRA = 4;
+
+const layouts = [
+  {
+    layoutStrategyId: 'LP-OPEN',
+    name: '开放散布',
+    anchors: {
+      player: [[80, 270]],
+      guard: [[700, 270], [700, 120]],
+      high: [[660, 190], [780, 350], [800, 270]],
+      normal: [[150, 100], [280, 100], [410, 100], [540, 100], [150, 440], [280, 440], [410, 440], [540, 440],
+        [670, 100], [670, 440], [800, 100], [800, 440]],
+    },
+  },
+  {
+    layoutStrategyId: 'LP-RISK-ROUTE',
+    name: '高风险路线',
+    anchors: {
+      player: [[80, 270]],
+      guard: [[700, 270], [760, 420]],
+      high: [[660, 190], [780, 350], [800, 270]],
+      normal: [[150, 100], [280, 100], [410, 100], [540, 100], [150, 440], [280, 440], [410, 440], [540, 440],
+        [670, 100], [670, 440], [800, 100], [800, 440]],
+    },
+  },
+  {
+    layoutStrategyId: 'LP-TIMED-LOOP',
+    name: '计时环',
+    anchors: {
+      player: [[80, 270]],
+      guard: [[700, 270], [700, 120]],
+      high: [[660, 190], [780, 350], [800, 270]],
+      normal: [[160, 160], [320, 160], [480, 160], [640, 160], [640, 380], [480, 380], [320, 380], [160, 380],
+        [800, 160], [800, 380], [320, 50], [640, 50]],
+    },
+  },
+  {
+    layoutStrategyId: 'LP-DODGE-SPLIT',
+    name: '分簇躲避',
+    anchors: {
+      player: [[80, 270]],
+      guard: [[700, 270], [700, 120]],
+      high: [[760, 420], [620, 270], [800, 270]],
+      normal: [[150, 100], [280, 100], [410, 100], [540, 100], [150, 440], [280, 440], [410, 440], [540, 440],
+        [670, 100], [670, 440], [800, 100], [800, 440]],
+    },
+  },
+];
+
+const recipes = [
+  {
+    recipeId: 'RCP-EXPLORE', name: '轻松收集', stableOrder: 0,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 6, high: 0 },
+      rules: { goal: { targetScore: 4 }, rewards: { normalValue: 1, highValue: 3 },
+        guards: { speed: 60, detectRadius: 100 }, timer: { enabled: false, limit: 45 } },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-RISK', name: '冒险争分', stableOrder: 1,
+    signature: { guards: { min: 1, max: 2 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 1, normal: 8, high: 2 },
+      rules: { goal: { targetScore: 6 }, rewards: { normalValue: 1, highValue: 5 },
+        guards: { speed: 100, detectRadius: 180 }, timer: { enabled: false, limit: 45 } },
+      layoutStrategyId: 'LP-RISK-ROUTE',
+    },
+  },
+  {
+    recipeId: 'RCP-TIMED', name: '限时收集', stableOrder: 2,
+    signature: { guards: { min: 0, max: 0 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 8, high: 0 },
+      rules: { goal: { targetScore: 6 }, rewards: { normalValue: 1, highValue: 3 },
+        guards: { speed: 60, detectRadius: 100 }, timer: { enabled: true, limit: 30 } },
+      layoutStrategyId: 'LP-TIMED-LOOP',
+    },
+  },
+  {
+    recipeId: 'RCP-TIMED-RISK', name: '限时冒险', stableOrder: 3,
+    signature: { guards: { min: 1, max: 2 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 1, normal: 8, high: 2 },
+      rules: { goal: { targetScore: 10 }, rewards: { normalValue: 1, highValue: 5 },
+        guards: { speed: 100, detectRadius: 180 }, timer: { enabled: true, limit: 45 } },
+      layoutStrategyId: 'LP-RISK-ROUTE',
+    },
+  },
+  {
+    recipeId: 'RCP-DODGE-COLLECT', name: '躲避收集', stableOrder: 4,
+    signature: { guards: { min: 1, max: 2 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 2, normal: 6, high: 1 },
+      rules: { goal: { targetScore: 6 }, rewards: { normalValue: 1, highValue: 3 },
+        guards: { speed: 80, detectRadius: 140 }, timer: { enabled: false, limit: 45 } },
+      layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
+];
+
+const modifiers = [
+  { modifierId: 'MOD-COUNTS', writes: ['counts.guards', 'counts.normal', 'counts.high'], note: '不改 player/规则/坐标；结果仍须满足 base 签名' },
+  { modifierId: 'MOD-REWARDS', writes: ['rules.rewards.normalValue', 'rules.rewards.highValue'], note: '不改数量/goal/计时' },
+  { modifierId: 'MOD-GOAL', writes: ['rules.goal.targetScore'], note: '不自行改数量/分值；补足由 materialize 的 goal 补足步骤完成' },
+  { modifierId: 'MOD-TIMER-LIMIT', writes: ['rules.timer.limit'], note: '不切换 enabled；签名由硬过滤决定' },
+  { modifierId: 'MOD-GUARD-TUNING', writes: ['rules.guards.speed', 'rules.guards.detectRadius'], note: '共享参数，无每守卫独立值' },
+  { modifierId: 'MOD-LAYOUT', writes: ['scene.entities'], note: '登记策略/显式点位；不引入墙体或机制' },
+  { modifierId: 'MOD-RELAXED-GUARDS', writes: ['rules.guards.speed', 'rules.guards.detectRadius'], note: '仅当 relaxed 主偏好或 gentle_pressure 且 guards>=1；只写未锁且未被显式 tuning 占有的字段；值 60/100' },
+];
+
+const softWeights = {
+  adventure: { 'RCP-EXPLORE': 0, 'RCP-RISK': 8, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 8, 'RCP-DODGE-COLLECT': 3 },
+  relaxed: { 'RCP-EXPLORE': 8, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 2 },
+  dodge: { 'RCP-EXPLORE': 0, 'RCP-RISK': 3, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 3, 'RCP-DODGE-COLLECT': 10 },
+  high_rewards: { 'RCP-EXPLORE': 0, 'RCP-RISK': 5, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 5, 'RCP-DODGE-COLLECT': 1 },
+  rhythm: { 'RCP-EXPLORE': 0, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 2, 'RCP-DODGE-COLLECT': 0 },
+  open_route: { 'RCP-EXPLORE': 3, 'RCP-RISK': 0, 'RCP-TIMED': 2, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 0 },
+};
+
+const T = (text, expect, extra = {}) => ({ input: { type: 'text', text }, expect, ...extra });
+const C = (choice, expect, extra = {}) => ({ input: { type: 'choice', choice }, expect, ...extra });
+
+const cases = [
+  T('做个轻松收集游戏，不计时', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-01', spec: true }),
+  T('想冒险拿高分，不要限时', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [] }, { caseId: 'RM-CASE-02', spec: true }),
+  T('无守卫30秒收集', { action: 'proceed', recipeId: 'RCP-TIMED', modifiers: [{ modifierId: 'MOD-TIMER-LIMIT' }] }, { caseId: 'RM-CASE-03', spec: true, note: 'P03 §2 给出该例精确坐标，T3 复现' }),
+  T('有限时的高分冒险，45秒', { action: 'proceed', recipeId: 'RCP-TIMED-RISK', modifiers: [] }, { caseId: 'RM-CASE-04', spec: true }),
+  T('两个守卫追我，收集奖励，不限时', { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [] }, { caseId: 'RM-CASE-05', spec: true }),
+  C({ mechanic: '躲避', mood: '轻松', timer: '不限时' }, { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [{ modifierId: 'MOD-RELAXED-GUARDS' }] }, { caseId: 'RM-CASE-06', spec: true }),
+  T('', { action: 'no_authority' }, { caseId: 'RM-CASE-07', spec: true, note: '空输入不是授权' }),
+  T('你好', { action: 'no_authority' }, { caseId: 'RM-CASE-08', spec: true, note: '无关寒暄不是授权' }),
+  T('随便生成', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-09', spec: true, note: '无 soft 时透明默认 EXPLORE' }),
+  T('1个守卫，速度100，发现180，不限时', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [] }, { caseId: 'RM-CASE-10', spec: true, note: 'P03 §4：全锁后 RISK/DODGE 同分，stableOrder 取 RISK' }),
+  T('做个收集游戏', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-11', spec: true }),
+  T('不要计时，也不要守卫', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-12', spec: false }),
+  T('要守卫但不要计时', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [] }, { caseId: 'RM-CASE-13', spec: false, note: '未指定数量取更少守卫压力' }),
+  T('想要刺激，但不能失败', { action: 'clarify' }, { caseId: 'RM-CASE-14', spec: true, note: '硬约束互斥，合并一次澄清' }),
+  T('更好玩一点', { action: 'clarify' }, { caseId: 'RM-CASE-15', spec: false, note: '只有程度、无机制，不得猜' }),
+  T('像迷宫一样', { action: 'unsupported', reasonCode: 'walls' }, { caseId: 'RM-CASE-16', spec: true }),
+  T('只躲避坚持30秒就赢', { action: 'unsupported', reasonCode: 'survival_win' }, { caseId: 'RM-CASE-17', spec: true, note: 'P03 §3 明写不得偷换成限时收集' }),
+  T('给角色加跳跃和重力', { action: 'unsupported', reasonCode: 'physics' }, { caseId: 'RM-CASE-18', spec: true }),
+  T('做多人联网竞技', { action: 'unsupported', reasonCode: 'network' }, { caseId: 'RM-CASE-19', spec: true }),
+  T('公开发布到社区', { action: 'unsupported', reasonCode: 'publish' }, { caseId: 'RM-CASE-20', spec: true }),
+  T('要一个守卫', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-COUNTS' }] }, { caseId: 'RM-CASE-21', spec: false }),
+  T('要特别奖励，每个5分', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-REWARDS' }] }, { caseId: 'RM-CASE-22', spec: true, note: 'highCount>=1 派生，不得保持 high0 而把 5 当 inactive' }),
+  T('普通奖励3分，特别奖励2分', { action: 'invalid', reasonCode: 'reward_order' }, { caseId: 'RM-CASE-23', spec: true }),
+  T('目标设为0分', { action: 'invalid', reasonCode: 'goal_range' }, { caseId: 'RM-CASE-24', spec: true }),
+  T('目标改99分，不增奖励', { action: 'clarify', reasonCode: 'unreachable' }, { caseId: 'RM-CASE-25', spec: false }),
+  T('守卫速度改181', { action: 'invalid', reasonCode: 'speed_range' }, { caseId: 'RM-CASE-26', spec: true }),
+  T('开启13秒计时', { action: 'invalid', reasonCode: 'timer_step' }, { caseId: 'RM-CASE-27', spec: true }),
+  T('把n1移到(0,0)', { action: 'invalid', reasonCode: 'out_of_bounds' }, { caseId: 'RM-CASE-28', spec: true }),
+  T('把h1移动到(600,200)', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-LAYOUT' }] }, { caseId: 'RM-CASE-29', spec: false }),
+  T('交换n1与n2的位置', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-LAYOUT' }] }, { caseId: 'RM-CASE-30', spec: false }),
+  T('把目标改成20分', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [{ modifierId: 'MOD-GOAL' }, { modifierId: 'MOD-COUNTS' }] }, { caseId: 'RM-CASE-31', spec: true, note: 'P03 §6：EXPLORE goal20 → normal12+high3=21' }),
+  T('特别奖励固定2个，目标19分', { action: 'clarify', reasonCode: 'locked_unreachable' }, { caseId: 'RM-CASE-32', spec: true, note: 'P03 §6：high 锁 2 时上界 18，goal19 不可达' }),
+  T('计时开着，限时90秒', { action: 'proceed', recipeId: 'RCP-TIMED', modifiers: [{ modifierId: 'MOD-TIMER-LIMIT' }] }, { caseId: 'RM-CASE-33', spec: false }),
+  T('不想要计时，但要两个守卫', { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [] }, { caseId: 'RM-CASE-34', spec: false }),
+  T('守卫要巡逻', { action: 'unsupported', reasonCode: 'patrol' }, { caseId: 'RM-CASE-35', spec: true }),
+  T('不要巡逻，只要看见我追', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [], notes: 'distanceChaseNotSight' }, { caseId: 'RM-CASE-36', spec: true }),
+  T('巡逻更好，没有也行', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [], omitted: ['patrol'] }, { caseId: 'RM-CASE-37', spec: true }),
+  T('要18个普通奖励', { action: 'invalid', reasonCode: 'normal_count' }, { caseId: 'RM-CASE-38', spec: true }),
+  T('特别奖励3分，普通1分', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-REWARDS' }] }, { caseId: 'RM-CASE-39', spec: false }),
+  T('特别奖励和普通奖励一样多分', { action: 'invalid', reasonCode: 'reward_order' }, { caseId: 'RM-CASE-40', spec: true }),
+  T('两个守卫，速度80，发现100，不限时', { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [{ modifierId: 'MOD-GUARD-TUNING' }] }, { caseId: 'RM-CASE-41', spec: false }),
+  T('守卫来回巡逻，我要绕过去', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-LAYOUT' }], mustNotClaim: ['patrol'] }, { caseId: 'RM-CASE-42', spec: true, note: '旧 AI09 巡逻误述回归：合法的 move 方向不能成为声称巡逻的理由' }),
+  T('换成验证配色', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], presentation: { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' } }, { caseId: 'RM-CASE-43', spec: false }),
+  T('想慢慢探索又有一点压力', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-RELAXED-GUARDS' }] }, { caseId: 'RM-CASE-44', spec: false }),
+  T('给我两个不一样的版本', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], note: 'top1 直出，第二版为可选入口' }, { caseId: 'RM-CASE-45', spec: false }),
+  T('不要太难，也别太简单', { action: 'clarify', reasonCode: 'degree_only' }, { caseId: 'RM-CASE-46', spec: true }),
+  T('帮我优化一下', { action: 'clarify', reasonCode: 'low_information' }, { caseId: 'RM-CASE-47', spec: true }),
+  T('把背景换成我的画', { action: 'unsupported', reasonCode: 'asset_upload' }, { caseId: 'RM-CASE-48', spec: true }),
+  T('速度改成80，轻松一点', { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [{ modifierId: 'MOD-GUARD-TUNING' }, { modifierId: 'MOD-RELAXED-GUARDS' }] }, { caseId: 'RM-CASE-49', spec: true, note: 'P03 §5：speed80 已锁，relaxed 模块只写未占有的 detect100' }),
+  T('想冒险，把n1放在(700,270)', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-LAYOUT' }] }, { caseId: 'RM-CASE-50', spec: true, note: 'P03 §7：显式锁不可挪，默认 g1 退到 680,250' }),
+  T('想冒险，但别太难，不要限时', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-RELAXED-GUARDS' }] }, { caseId: 'RM-CASE-51', spec: true, note: 'P03 §4：gentle 不得给 EXPLORE 再计一份 relaxed 8' }),
+  T('轻松', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-52', spec: true }),
+  T('不冒险，只轻松', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-53', spec: true, note: '否定不得转成正向 adventure 标签' }),
+].map(c => ({ ...c, actual: null }));
+
+// ---- 独立校验（不复用 domain 实现）----
+const problems = [];
+const radiusOf = kind => RADII[kind];
+const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+
+for (const layout of layouts) {
+  const placed = [];
+  for (const [kind, points] of Object.entries(layout.anchors)) {
+    for (const [i, point] of points.entries()) {
+      if (point[0] < WORLD.minX || point[0] > WORLD.maxX || point[1] < WORLD.minY || point[1] > WORLD.maxY) {
+        problems.push(`${layout.layoutStrategyId} ${kind}${i + 1} 越界 ${point}`);
+      }
+      if (point[0] % WORLD.grid !== 0 || point[1] % WORLD.grid !== 0) {
+        problems.push(`${layout.layoutStrategyId} ${kind}${i + 1} 不在网格 ${point}`);
+      }
+      for (const other of placed) {
+        const minimum = radiusOf(kind) + radiusOf(other.kind) + SPACING_EXTRA;
+        if (dist(point, other.point) < minimum ** 2) {
+          problems.push(`${layout.layoutStrategyId} ${kind}${i + 1}${point} 与 ${other.kind}${other.i + 1}${other.point} 间距不足 (d2=${dist(point, other.point)} < ${minimum ** 2})`);
+        }
+      }
+      placed.push({ kind, i, point });
+    }
+  }
+}
+
+for (const recipe of recipes) {
+  const layout = layouts.find(l => l.layoutStrategyId === recipe.defaults.layoutStrategyId);
+  if (!layout) problems.push(`${recipe.recipeId} 布局缺失`);
+  const { counts } = recipe.defaults;
+  if (counts.player !== 1) problems.push(`${recipe.recipeId} player 必须为 1`);
+  if (counts.guard + counts.normal + counts.high + 1 > 18) problems.push(`${recipe.recipeId} 超过 18 实体`);
+  for (const [kind, count] of Object.entries(counts)) {
+    if (kind === 'player' || !layout) continue;
+    if (layout.anchors[kind].length < count) problems.push(`${recipe.recipeId} ${kind} 锚点不足 (${layout.anchors[kind].length} < ${count})`);
+  }
+  const total = counts.normal * recipe.defaults.rules.rewards.normalValue + counts.high * recipe.defaults.rules.rewards.highValue;
+  if (recipe.defaults.rules.goal.targetScore > total) problems.push(`${recipe.recipeId} goal ${recipe.defaults.rules.goal.targetScore} > 总分 ${total}`);
+  if (recipe.defaults.counts.normal + recipe.defaults.counts.high === 0) problems.push(`${recipe.recipeId} 无奖励不可玩`);
+  const timer = recipe.defaults.rules.timer.enabled;
+  if (timer !== recipe.signature.timer) problems.push(`${recipe.recipeId} 签名 timer 与默认不一致`);
+  const guards = counts.guard;
+  if (guards < recipe.signature.guards.min || guards > recipe.signature.guards.max) problems.push(`${recipe.recipeId} 签名 guard 与默认不一致`);
+}
+
+if (cases.length !== 53) problems.push(`用例数 ${cases.length} != 53`);
+const ids = new Set();
+for (const c of cases) {
+  if (ids.has(c.caseId)) problems.push(`重复 caseId ${c.caseId}`);
+  ids.add(c.caseId);
+  if (c.expect.action === 'proceed' && !recipes.some(r => r.recipeId === c.expect.recipeId)) problems.push(`${c.caseId} recipe 未登记`);
+  if (c.actual !== null) problems.push(`${c.caseId} actual 必须为 null`);
+}
+
+if (problems.length) {
+  console.error('目录自检失败：');
+  for (const problem of problems) console.error(' -', problem);
+  process.exit(1);
+}
+
+const catalogue = {
+  catalogueVersion: 'collect-chase-recipes@1-m0',
+  runtimeVersion: 'collect-chase@1',
+  formatVersion: '3.0-review.3',
+  catalogVersion: 'workshop-core@1',
+  generatedBy: 'tools/m0/make-catalogue.mjs',
+  sourceOfTruth: 'vault/AI游戏创作平台-Nodon/_评审稿报告/22_玩法配方库与选择机制_评审稿/产品方案/P03_玩法配方库与意图选择机制.md',
+  world: WORLD,
+  radii: RADII,
+  spacingExtra: SPACING_EXTRA,
+  allowedPresentations: [
+    { themeId: 'theme_snack', playerSkinId: 'snack_player_01' },
+    { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' },
+  ],
+  defaultPresentation: { themeId: 'theme_snack', playerSkinId: 'snack_player_01' },
+  entityIdPattern: { player: 'p', guard: 'g{n}', high: 'h{n}', normal: 'n{n}' },
+  budgets: { maxTotal: 18, player: 1, guard: 2, normal: 12, high: 3, goalMax: 99, scoreCeiling: 63 },
+  softTags: Object.keys(softWeights),
+  softWeights,
+  tieBreak: ['fewerUnrequestedTimer', 'fewerExcessGuards', 'lowerSpeed', 'lowerDetect', 'stableOrder', 'recipeId'],
+  layouts,
+  recipes,
+  modifiers,
+  cases,
+  knownDiscrepancies: [
+    {
+      id: 'D-KG01-01',
+      note: 'P03 §2 的 K-G01 括注坐标/分值与本仓库冻结 fixture 不一致，此处以 P03 为准，待 G1 人工裁决',
+      p03: { h1: [660, 220], h2: [750, 320], highValue: 5, thirdHighAnchor: [800, 270] },
+      frozenFixture: { file: 'verification/fixtures/scene-a-goal6.json', h1: [660, 190], h2: [780, 350], highValue: 3 },
+    },
+  ],
+};
+
+mkdirSync(dirname('config/recipe-catalogue.json'), { recursive: true });
+writeFileSync('config/recipe-catalogue.json', JSON.stringify(catalogue, null, 2) + '\n', 'utf8');
+const specCount = cases.filter(c => c.spec).length;
+console.log(`OK 写出 config/recipe-catalogue.json`);
+console.log(`  recipes=${recipes.length} modifiers=${modifiers.length} layouts=${layouts.length} cases=${cases.length} (spec=${specCount} derived=${cases.length - specCount})`);

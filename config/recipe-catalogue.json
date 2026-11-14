@@ -1,0 +1,1558 @@
+{
+  "catalogueVersion": "collect-chase-recipes@1-m0",
+  "runtimeVersion": "collect-chase@1",
+  "formatVersion": "3.0-review.3",
+  "catalogVersion": "workshop-core@1",
+  "generatedBy": "tools/m0/make-catalogue.mjs",
+  "sourceOfTruth": "vault/AI游戏创作平台-Nodon/_评审稿报告/22_玩法配方库与选择机制_评审稿/产品方案/P03_玩法配方库与意图选择机制.md",
+  "world": {
+    "worldId": "rect_960_540",
+    "width": 960,
+    "height": 540,
+    "minX": 20,
+    "maxX": 940,
+    "minY": 20,
+    "maxY": 520,
+    "grid": 10
+  },
+  "radii": {
+    "player": 12,
+    "guard": 14,
+    "normal": 10,
+    "high": 10
+  },
+  "spacingExtra": 4,
+  "allowedPresentations": [
+    {
+      "themeId": "theme_snack",
+      "playerSkinId": "snack_player_01"
+    },
+    {
+      "themeId": "theme_r0_contrast",
+      "playerSkinId": "snack_player_01"
+    }
+  ],
+  "defaultPresentation": {
+    "themeId": "theme_snack",
+    "playerSkinId": "snack_player_01"
+  },
+  "entityIdPattern": {
+    "player": "p",
+    "guard": "g{n}",
+    "high": "h{n}",
+    "normal": "n{n}"
+  },
+  "budgets": {
+    "maxTotal": 18,
+    "player": 1,
+    "guard": 2,
+    "normal": 12,
+    "high": 3,
+    "goalMax": 99,
+    "scoreCeiling": 63
+  },
+  "softTags": [
+    "adventure",
+    "relaxed",
+    "dodge",
+    "high_rewards",
+    "rhythm",
+    "open_route"
+  ],
+  "softWeights": {
+    "adventure": {
+      "RCP-EXPLORE": 0,
+      "RCP-RISK": 8,
+      "RCP-TIMED": 0,
+      "RCP-TIMED-RISK": 8,
+      "RCP-DODGE-COLLECT": 3
+    },
+    "relaxed": {
+      "RCP-EXPLORE": 8,
+      "RCP-RISK": 0,
+      "RCP-TIMED": 4,
+      "RCP-TIMED-RISK": 0,
+      "RCP-DODGE-COLLECT": 2
+    },
+    "dodge": {
+      "RCP-EXPLORE": 0,
+      "RCP-RISK": 3,
+      "RCP-TIMED": 0,
+      "RCP-TIMED-RISK": 3,
+      "RCP-DODGE-COLLECT": 10
+    },
+    "high_rewards": {
+      "RCP-EXPLORE": 0,
+      "RCP-RISK": 5,
+      "RCP-TIMED": 0,
+      "RCP-TIMED-RISK": 5,
+      "RCP-DODGE-COLLECT": 1
+    },
+    "rhythm": {
+      "RCP-EXPLORE": 0,
+      "RCP-RISK": 0,
+      "RCP-TIMED": 4,
+      "RCP-TIMED-RISK": 2,
+      "RCP-DODGE-COLLECT": 0
+    },
+    "open_route": {
+      "RCP-EXPLORE": 3,
+      "RCP-RISK": 0,
+      "RCP-TIMED": 2,
+      "RCP-TIMED-RISK": 0,
+      "RCP-DODGE-COLLECT": 0
+    }
+  },
+  "tieBreak": [
+    "fewerUnrequestedTimer",
+    "fewerExcessGuards",
+    "lowerSpeed",
+    "lowerDetect",
+    "stableOrder",
+    "recipeId"
+  ],
+  "layouts": [
+    {
+      "layoutStrategyId": "LP-OPEN",
+      "name": "开放散布",
+      "anchors": {
+        "player": [
+          [
+            80,
+            270
+          ]
+        ],
+        "guard": [
+          [
+            700,
+            270
+          ],
+          [
+            700,
+            120
+          ]
+        ],
+        "high": [
+          [
+            660,
+            190
+          ],
+          [
+            780,
+            350
+          ],
+          [
+            800,
+            270
+          ]
+        ],
+        "normal": [
+          [
+            150,
+            100
+          ],
+          [
+            280,
+            100
+          ],
+          [
+            410,
+            100
+          ],
+          [
+            540,
+            100
+          ],
+          [
+            150,
+            440
+          ],
+          [
+            280,
+            440
+          ],
+          [
+            410,
+            440
+          ],
+          [
+            540,
+            440
+          ],
+          [
+            670,
+            100
+          ],
+          [
+            670,
+            440
+          ],
+          [
+            800,
+            100
+          ],
+          [
+            800,
+            440
+          ]
+        ]
+      }
+    },
+    {
+      "layoutStrategyId": "LP-RISK-ROUTE",
+      "name": "高风险路线",
+      "anchors": {
+        "player": [
+          [
+            80,
+            270
+          ]
+        ],
+        "guard": [
+          [
+            700,
+            270
+          ],
+          [
+            760,
+            420
+          ]
+        ],
+        "high": [
+          [
+            660,
+            190
+          ],
+          [
+            780,
+            350
+          ],
+          [
+            800,
+            270
+          ]
+        ],
+        "normal": [
+          [
+            150,
+            100
+          ],
+          [
+            280,
+            100
+          ],
+          [
+            410,
+            100
+          ],
+          [
+            540,
+            100
+          ],
+          [
+            150,
+            440
+          ],
+          [
+            280,
+            440
+          ],
+          [
+            410,
+            440
+          ],
+          [
+            540,
+            440
+          ],
+          [
+            670,
+            100
+          ],
+          [
+            670,
+            440
+          ],
+          [
+            800,
+            100
+          ],
+          [
+            800,
+            440
+          ]
+        ]
+      }
+    },
+    {
+      "layoutStrategyId": "LP-TIMED-LOOP",
+      "name": "计时环",
+      "anchors": {
+        "player": [
+          [
+            80,
+            270
+          ]
+        ],
+        "guard": [
+          [
+            700,
+            270
+          ],
+          [
+            700,
+            120
+          ]
+        ],
+        "high": [
+          [
+            660,
+            190
+          ],
+          [
+            780,
+            350
+          ],
+          [
+            800,
+            270
+          ]
+        ],
+        "normal": [
+          [
+            160,
+            160
+          ],
+          [
+            320,
+            160
+          ],
+          [
+            480,
+            160
+          ],
+          [
+            640,
+            160
+          ],
+          [
+            640,
+            380
+          ],
+          [
+            480,
+            380
+          ],
+          [
+            320,
+            380
+          ],
+          [
+            160,
+            380
+          ],
+          [
+            800,
+            160
+          ],
+          [
+            800,
+            380
+          ],
+          [
+            320,
+            50
+          ],
+          [
+            640,
+            50
+          ]
+        ]
+      }
+    },
+    {
+      "layoutStrategyId": "LP-DODGE-SPLIT",
+      "name": "分簇躲避",
+      "anchors": {
+        "player": [
+          [
+            80,
+            270
+          ]
+        ],
+        "guard": [
+          [
+            700,
+            270
+          ],
+          [
+            700,
+            120
+          ]
+        ],
+        "high": [
+          [
+            760,
+            420
+          ],
+          [
+            620,
+            270
+          ],
+          [
+            800,
+            270
+          ]
+        ],
+        "normal": [
+          [
+            150,
+            100
+          ],
+          [
+            280,
+            100
+          ],
+          [
+            410,
+            100
+          ],
+          [
+            540,
+            100
+          ],
+          [
+            150,
+            440
+          ],
+          [
+            280,
+            440
+          ],
+          [
+            410,
+            440
+          ],
+          [
+            540,
+            440
+          ],
+          [
+            670,
+            100
+          ],
+          [
+            670,
+            440
+          ],
+          [
+            800,
+            100
+          ],
+          [
+            800,
+            440
+          ]
+        ]
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "recipeId": "RCP-EXPLORE",
+      "name": "轻松收集",
+      "stableOrder": 0,
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 6,
+          "high": 0
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 4
+          },
+          "rewards": {
+            "normalValue": 1,
+            "highValue": 3
+          },
+          "guards": {
+            "speed": 60,
+            "detectRadius": 100
+          },
+          "timer": {
+            "enabled": false,
+            "limit": 45
+          }
+        },
+        "layoutStrategyId": "LP-OPEN"
+      }
+    },
+    {
+      "recipeId": "RCP-RISK",
+      "name": "冒险争分",
+      "stableOrder": 1,
+      "signature": {
+        "guards": {
+          "min": 1,
+          "max": 2
+        },
+        "timer": false
+      },
+      "defaults": {
+        "counts": {
+          "player": 1,
+          "guard": 1,
+          "normal": 8,
+          "high": 2
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 6
+          },
+          "rewards": {
+            "normalValue": 1,
+            "highValue": 5
+          },
+          "guards": {
+            "speed": 100,
+            "detectRadius": 180
+          },
+          "timer": {
+            "enabled": false,
+            "limit": 45
+          }
+        },
+        "layoutStrategyId": "LP-RISK-ROUTE"
+      }
+    },
+    {
+      "recipeId": "RCP-TIMED",
+      "name": "限时收集",
+      "stableOrder": 2,
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": true
+      },
+      "defaults": {
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 8,
+          "high": 0
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 6
+          },
+          "rewards": {
+            "normalValue": 1,
+            "highValue": 3
+          },
+          "guards": {
+            "speed": 60,
+            "detectRadius": 100
+          },
+          "timer": {
+            "enabled": true,
+            "limit": 30
+          }
+        },
+        "layoutStrategyId": "LP-TIMED-LOOP"
+      }
+    },
+    {
+      "recipeId": "RCP-TIMED-RISK",
+      "name": "限时冒险",
+      "stableOrder": 3,
+      "signature": {
+        "guards": {
+          "min": 1,
+          "max": 2
+        },
+        "timer": true
+      },
+      "defaults": {
+        "counts": {
+          "player": 1,
+          "guard": 1,
+          "normal": 8,
+          "high": 2
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 10
+          },
+          "rewards": {
+            "normalValue": 1,
+            "highValue": 5
+          },
+          "guards": {
+            "speed": 100,
+            "detectRadius": 180
+          },
+          "timer": {
+            "enabled": true,
+            "limit": 45
+          }
+        },
+        "layoutStrategyId": "LP-RISK-ROUTE"
+      }
+    },
+    {
+      "recipeId": "RCP-DODGE-COLLECT",
+      "name": "躲避收集",
+      "stableOrder": 4,
+      "signature": {
+        "guards": {
+          "min": 1,
+          "max": 2
+        },
+        "timer": false
+      },
+      "defaults": {
+        "counts": {
+          "player": 1,
+          "guard": 2,
+          "normal": 6,
+          "high": 1
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 6
+          },
+          "rewards": {
+            "normalValue": 1,
+            "highValue": 3
+          },
+          "guards": {
+            "speed": 80,
+            "detectRadius": 140
+          },
+          "timer": {
+            "enabled": false,
+            "limit": 45
+          }
+        },
+        "layoutStrategyId": "LP-DODGE-SPLIT"
+      }
+    }
+  ],
+  "modifiers": [
+    {
+      "modifierId": "MOD-COUNTS",
+      "writes": [
+        "counts.guards",
+        "counts.normal",
+        "counts.high"
+      ],
+      "note": "不改 player/规则/坐标；结果仍须满足 base 签名"
+    },
+    {
+      "modifierId": "MOD-REWARDS",
+      "writes": [
+        "rules.rewards.normalValue",
+        "rules.rewards.highValue"
+      ],
+      "note": "不改数量/goal/计时"
+    },
+    {
+      "modifierId": "MOD-GOAL",
+      "writes": [
+        "rules.goal.targetScore"
+      ],
+      "note": "不自行改数量/分值；补足由 materialize 的 goal 补足步骤完成"
+    },
+    {
+      "modifierId": "MOD-TIMER-LIMIT",
+      "writes": [
+        "rules.timer.limit"
+      ],
+      "note": "不切换 enabled；签名由硬过滤决定"
+    },
+    {
+      "modifierId": "MOD-GUARD-TUNING",
+      "writes": [
+        "rules.guards.speed",
+        "rules.guards.detectRadius"
+      ],
+      "note": "共享参数，无每守卫独立值"
+    },
+    {
+      "modifierId": "MOD-LAYOUT",
+      "writes": [
+        "scene.entities"
+      ],
+      "note": "登记策略/显式点位；不引入墙体或机制"
+    },
+    {
+      "modifierId": "MOD-RELAXED-GUARDS",
+      "writes": [
+        "rules.guards.speed",
+        "rules.guards.detectRadius"
+      ],
+      "note": "仅当 relaxed 主偏好或 gentle_pressure 且 guards>=1；只写未锁且未被显式 tuning 占有的字段；值 60/100"
+    }
+  ],
+  "cases": [
+    {
+      "input": {
+        "type": "text",
+        "text": "做个轻松收集游戏，不计时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-01",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "想冒险拿高分，不要限时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-02",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "无守卫30秒收集"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-TIMED",
+        "modifiers": [
+          {
+            "modifierId": "MOD-TIMER-LIMIT"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-03",
+      "spec": true,
+      "note": "P03 §2 给出该例精确坐标，T3 复现",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "有限时的高分冒险，45秒"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-TIMED-RISK",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-04",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "两个守卫追我，收集奖励，不限时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-DODGE-COLLECT",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-05",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "choice",
+        "choice": {
+          "mechanic": "躲避",
+          "mood": "轻松",
+          "timer": "不限时"
+        }
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-DODGE-COLLECT",
+        "modifiers": [
+          {
+            "modifierId": "MOD-RELAXED-GUARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-06",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": ""
+      },
+      "expect": {
+        "action": "no_authority"
+      },
+      "caseId": "RM-CASE-07",
+      "spec": true,
+      "note": "空输入不是授权",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "你好"
+      },
+      "expect": {
+        "action": "no_authority"
+      },
+      "caseId": "RM-CASE-08",
+      "spec": true,
+      "note": "无关寒暄不是授权",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "随便生成"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-09",
+      "spec": true,
+      "note": "无 soft 时透明默认 EXPLORE",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "1个守卫，速度100，发现180，不限时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-10",
+      "spec": true,
+      "note": "P03 §4：全锁后 RISK/DODGE 同分，stableOrder 取 RISK",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "做个收集游戏"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-11",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "不要计时，也不要守卫"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-12",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "要守卫但不要计时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-13",
+      "spec": false,
+      "note": "未指定数量取更少守卫压力",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "想要刺激，但不能失败"
+      },
+      "expect": {
+        "action": "clarify"
+      },
+      "caseId": "RM-CASE-14",
+      "spec": true,
+      "note": "硬约束互斥，合并一次澄清",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "更好玩一点"
+      },
+      "expect": {
+        "action": "clarify"
+      },
+      "caseId": "RM-CASE-15",
+      "spec": false,
+      "note": "只有程度、无机制，不得猜",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "像迷宫一样"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "walls"
+      },
+      "caseId": "RM-CASE-16",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "只躲避坚持30秒就赢"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "survival_win"
+      },
+      "caseId": "RM-CASE-17",
+      "spec": true,
+      "note": "P03 §3 明写不得偷换成限时收集",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "给角色加跳跃和重力"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "physics"
+      },
+      "caseId": "RM-CASE-18",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "做多人联网竞技"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "network"
+      },
+      "caseId": "RM-CASE-19",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "公开发布到社区"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "publish"
+      },
+      "caseId": "RM-CASE-20",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "要一个守卫"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-COUNTS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-21",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "要特别奖励，每个5分"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-REWARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-22",
+      "spec": true,
+      "note": "highCount>=1 派生，不得保持 high0 而把 5 当 inactive",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "普通奖励3分，特别奖励2分"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "reward_order"
+      },
+      "caseId": "RM-CASE-23",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "目标设为0分"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "goal_range"
+      },
+      "caseId": "RM-CASE-24",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "目标改99分，不增奖励"
+      },
+      "expect": {
+        "action": "clarify",
+        "reasonCode": "unreachable"
+      },
+      "caseId": "RM-CASE-25",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "守卫速度改181"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "speed_range"
+      },
+      "caseId": "RM-CASE-26",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "开启13秒计时"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "timer_step"
+      },
+      "caseId": "RM-CASE-27",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "把n1移到(0,0)"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "out_of_bounds"
+      },
+      "caseId": "RM-CASE-28",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "把h1移动到(600,200)"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-LAYOUT"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-29",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "交换n1与n2的位置"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-LAYOUT"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-30",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "把目标改成20分"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": [
+          {
+            "modifierId": "MOD-GOAL"
+          },
+          {
+            "modifierId": "MOD-COUNTS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-31",
+      "spec": true,
+      "note": "P03 §6：EXPLORE goal20 → normal12+high3=21",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "特别奖励固定2个，目标19分"
+      },
+      "expect": {
+        "action": "clarify",
+        "reasonCode": "locked_unreachable"
+      },
+      "caseId": "RM-CASE-32",
+      "spec": true,
+      "note": "P03 §6：high 锁 2 时上界 18，goal19 不可达",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "计时开着，限时90秒"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-TIMED",
+        "modifiers": [
+          {
+            "modifierId": "MOD-TIMER-LIMIT"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-33",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "不想要计时，但要两个守卫"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-DODGE-COLLECT",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-34",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "守卫要巡逻"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "patrol"
+      },
+      "caseId": "RM-CASE-35",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "不要巡逻，只要看见我追"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [],
+        "notes": "distanceChaseNotSight"
+      },
+      "caseId": "RM-CASE-36",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "巡逻更好，没有也行"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [],
+        "omitted": [
+          "patrol"
+        ]
+      },
+      "caseId": "RM-CASE-37",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "要18个普通奖励"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "normal_count"
+      },
+      "caseId": "RM-CASE-38",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "特别奖励3分，普通1分"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-REWARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-39",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "特别奖励和普通奖励一样多分"
+      },
+      "expect": {
+        "action": "invalid",
+        "reasonCode": "reward_order"
+      },
+      "caseId": "RM-CASE-40",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "两个守卫，速度80，发现100，不限时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-DODGE-COLLECT",
+        "modifiers": [
+          {
+            "modifierId": "MOD-GUARD-TUNING"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-41",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "守卫来回巡逻，我要绕过去"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-LAYOUT"
+          }
+        ],
+        "mustNotClaim": [
+          "patrol"
+        ]
+      },
+      "caseId": "RM-CASE-42",
+      "spec": true,
+      "note": "旧 AI09 巡逻误述回归：合法的 move 方向不能成为声称巡逻的理由",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "换成验证配色"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": [],
+        "presentation": {
+          "themeId": "theme_r0_contrast",
+          "playerSkinId": "snack_player_01"
+        }
+      },
+      "caseId": "RM-CASE-43",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "想慢慢探索又有一点压力"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-RELAXED-GUARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-44",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "给我两个不一样的版本"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": [],
+        "note": "top1 直出，第二版为可选入口"
+      },
+      "caseId": "RM-CASE-45",
+      "spec": false,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "不要太难，也别太简单"
+      },
+      "expect": {
+        "action": "clarify",
+        "reasonCode": "degree_only"
+      },
+      "caseId": "RM-CASE-46",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "帮我优化一下"
+      },
+      "expect": {
+        "action": "clarify",
+        "reasonCode": "low_information"
+      },
+      "caseId": "RM-CASE-47",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "把背景换成我的画"
+      },
+      "expect": {
+        "action": "unsupported",
+        "reasonCode": "asset_upload"
+      },
+      "caseId": "RM-CASE-48",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "速度改成80，轻松一点"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-DODGE-COLLECT",
+        "modifiers": [
+          {
+            "modifierId": "MOD-GUARD-TUNING"
+          },
+          {
+            "modifierId": "MOD-RELAXED-GUARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-49",
+      "spec": true,
+      "note": "P03 §5：speed80 已锁，relaxed 模块只写未占有的 detect100",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "想冒险，把n1放在(700,270)"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-LAYOUT"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-50",
+      "spec": true,
+      "note": "P03 §7：显式锁不可挪，默认 g1 退到 680,250",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "想冒险，但别太难，不要限时"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-RISK",
+        "modifiers": [
+          {
+            "modifierId": "MOD-RELAXED-GUARDS"
+          }
+        ]
+      },
+      "caseId": "RM-CASE-51",
+      "spec": true,
+      "note": "P03 §4：gentle 不得给 EXPLORE 再计一份 relaxed 8",
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "轻松"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-52",
+      "spec": true,
+      "actual": null
+    },
+    {
+      "input": {
+        "type": "text",
+        "text": "不冒险，只轻松"
+      },
+      "expect": {
+        "action": "proceed",
+        "recipeId": "RCP-EXPLORE",
+        "modifiers": []
+      },
+      "caseId": "RM-CASE-53",
+      "spec": true,
+      "note": "否定不得转成正向 adventure 标签",
+      "actual": null
+    }
+  ],
+  "knownDiscrepancies": [
+    {
+      "id": "D-KG01-01",
+      "note": "P03 §2 的 K-G01 括注坐标/分值与本仓库冻结 fixture 不一致，此处以 P03 为准，待 G1 人工裁决",
+      "p03": {
+        "h1": [
+          660,
+          220
+        ],
+        "h2": [
+          750,
+          320
+        ],
+        "highValue": 5,
+        "thirdHighAnchor": [
+          800,
+          270
+        ]
+      },
+      "frozenFixture": {
+        "file": "verification/fixtures/scene-a-goal6.json",
+        "h1": [
+          660,
+          190
+        ],
+        "h2": [
+          780,
+          350
+        ],
+        "highValue": 3
+      }
+    }
+  ]
+}

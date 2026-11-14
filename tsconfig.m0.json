@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "dist-m0" },
+  "include": ["src/domain/**/*.ts", "src/runtime/**/*.ts", "src/m0/**/*.ts", "verification/m0/**/*.ts"]
+}

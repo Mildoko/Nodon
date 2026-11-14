@@ -1,0 +1,119 @@
+/** M0 配方目录：类型 + 载入 + 形状校验。目录真源 = config/recipe-catalogue.json（由 tools/m0/make-catalogue.mjs 生成）。 */
+import { readFileSync } from 'node:fs';
+import { DomainError } from '../domain/index.js';
+import type { EntityKind, Presentation, Rules } from '../domain/index.js';
+
+export interface Point { readonly x: number; readonly y: number }
+export interface LayoutAnchors {
+  readonly player: readonly (readonly [number, number])[];
+  readonly guard: readonly (readonly [number, number])[];
+  readonly high: readonly (readonly [number, number])[];
+  readonly normal: readonly (readonly [number, number])[];
+}
+export interface Layout { readonly layoutStrategyId: string; readonly name: string; readonly anchors: LayoutAnchors }
+export type Counts = Readonly<Record<EntityKind, number>>;
+export interface RecipeDefaults {
+  readonly counts: Counts;
+  readonly rules: Rules;
+  readonly layoutStrategyId: string;
+}
+export interface Recipe {
+  readonly recipeId: string;
+  readonly name: string;
+  readonly stableOrder: number;
+  readonly signature: { readonly guards: { readonly min: number; readonly max: number }; readonly timer: boolean };
+  readonly defaults: RecipeDefaults;
+}
+export interface Modifier { readonly modifierId: string; readonly writes: readonly string[]; readonly note: string }
+export type CaseAction = 'proceed' | 'unsupported' | 'clarify' | 'invalid' | 'no_authority';
+export interface SelectionCase {
+  readonly caseId: string;
+  readonly input: { readonly type: 'text'; readonly text: string } | { readonly type: 'choice'; readonly choice: Readonly<Record<string, string>> };
+  readonly expect: {
+    readonly action: CaseAction; readonly recipeId?: string;
+    readonly modifiers?: readonly { readonly modifierId: string }[];
+    readonly reasonCode?: string; readonly notes?: string; readonly presentation?: Presentation;
+    readonly omitted?: readonly string[]; readonly mustNotClaim?: readonly string[];
+  };
+  readonly spec: boolean;
+  readonly actual: null;
+  readonly note?: string;
+}
+export interface Catalogue {
+  readonly catalogueVersion: string;
+  readonly runtimeVersion: string;
+  readonly formatVersion: string;
+  readonly catalogVersion: string;
+  readonly world: { readonly worldId: 'rect_960_540'; readonly width: 960; readonly height: 540;
+    readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number; readonly grid: number };
+  readonly radii: Readonly<Record<EntityKind, number>>;
+  readonly spacingExtra: number;
+  readonly allowedPresentations: readonly Presentation[];
+  readonly defaultPresentation: Presentation;
+  readonly entityIdPattern: Readonly<Record<EntityKind, string>>;
+  readonly budgets: { readonly maxTotal: number; readonly player: number; readonly guard: number;
+    readonly normal: number; readonly high: number; readonly goalMax: number; readonly scoreCeiling: number };
+  readonly softTags: readonly string[];
+  readonly softWeights: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly tieBreak: readonly string[];
+  readonly layouts: readonly Layout[];
+  readonly recipes: readonly Recipe[];
+  readonly modifiers: readonly Modifier[];
+  readonly cases: readonly SelectionCase[];
+  readonly knownDiscrepancies: readonly { readonly id: string; readonly note: string }[];
+}
+
+export const CATALOGUE_PATH = 'config/recipe-catalogue.json';
+
+export function loadCatalogue(path: string = CATALOGUE_PATH): Catalogue {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  assertCatalogueShape(parsed);
+  return parsed;
+}
+function fail(message: string): never {
+  throw new DomainError('E_CATALOGUE', [{ code: 'E_CATALOGUE', path: '/', message }]);
+}
+export function assertCatalogueShape(input: unknown): asserts input is Catalogue {
+  if (input === null || typeof input !== 'object') fail('catalogue must be an object');
+  const c = input as Catalogue;
+  if (c.catalogueVersion !== 'collect-chase-recipes@1-m0') fail(`unexpected catalogueVersion ${String(c.catalogueVersion)}`);
+  if (c.recipes.length !== 5) fail(`recipes must be 5, got ${c.recipes.length}`);
+  if (c.modifiers.length !== 7) fail(`modifiers must be 7, got ${c.modifiers.length}`);
+  if (c.layouts.length !== 4) fail(`layouts must be 4, got ${c.layouts.length}`);
+  if (c.cases.length !== 53) fail(`cases must be 53, got ${c.cases.length}`);
+  if (c.softTags.length !== 6) fail(`softTags must be 6, got ${c.softTags.length}`);
+  const recipeIds = new Set(c.recipes.map(r => r.recipeId));
+  if (recipeIds.size !== c.recipes.length) fail('duplicate recipeId');
+  const layoutIds = new Set(c.layouts.map(l => l.layoutStrategyId));
+  for (const recipe of c.recipes) {
+    if (!layoutIds.has(recipe.defaults.layoutStrategyId)) fail(`${recipe.recipeId} references unknown layout`);
+    for (const tag of c.softTags) {
+      const row = c.softWeights[tag];
+      if (!row) fail(`softWeights missing tag ${tag}`);
+      for (const id of recipeIds) if (typeof row[id] !== 'number') fail(`softWeights[${tag}][${id}] missing`);
+    }
+  }
+  const modifierIds = new Set(c.modifiers.map(m => m.modifierId));
+  const caseIds = new Set<string>();
+  for (const item of c.cases) {
+    if (caseIds.has(item.caseId)) fail(`duplicate caseId ${item.caseId}`);
+    caseIds.add(item.caseId);
+    if (item.actual !== null) fail(`${item.caseId} actual must stay null in a design-expectation catalogue`);
+    if (item.expect.action === 'proceed') {
+      if (!item.expect.recipeId || !recipeIds.has(item.expect.recipeId)) fail(`${item.caseId} unknown recipeId`);
+    }
+    for (const modifier of item.expect.modifiers ?? []) {
+      if (!modifierIds.has(modifier.modifierId)) fail(`${item.caseId} unknown modifier ${modifier.modifierId}`);
+    }
+  }
+}
+export function recipeById(catalogue: Catalogue, recipeId: string): Recipe {
+  const recipe = catalogue.recipes.find(r => r.recipeId === recipeId);
+  if (!recipe) fail(`unknown recipe ${recipeId}`);
+  return recipe;
+}
+export function layoutById(catalogue: Catalogue, layoutId: string): Layout {
+  const layout = catalogue.layouts.find(l => l.layoutStrategyId === layoutId);
+  if (!layout) fail(`unknown layout ${layoutId}`);
+  return layout;
+}
