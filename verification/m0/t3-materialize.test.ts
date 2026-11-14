@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canonicalSHA256, validateDocument, validatePlayability, type Document, type Entity } from '../../src/domain/index.js';
+import { collectRules } from './rules-helper.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief, parseChoice } from '../../src/m0/brief.js';
 import { decideCase, select } from '../../src/m0/select.js';
@@ -33,11 +34,11 @@ test('T3-01 K-G01 复现（P03 §2 精确坐标与规则）', () => {
     n7: ['normal', 410, 440],
     n8: ['normal', 540, 440],
   });
-  assert.equal(document.project.rules.goal.targetScore, 6);
-  assert.deepEqual(document.project.rules.rewards, { normalValue: 1, highValue: 5 });
-  assert.deepEqual(document.project.rules.guards, { speed: 100, detectRadius: 180 });
-  assert.equal(document.project.rules.timer.enabled, false);
-  assert.equal(document.project.rules.timer.limit, 45);
+  assert.equal(collectRules(document).goal.targetScore, 6);
+  assert.deepEqual(collectRules(document).rewards, { normalValue: 1, highValue: 5 });
+  assert.deepEqual(collectRules(document).guards, { speed: 100, detectRadius: 180 });
+  assert.equal(collectRules(document).timer.enabled, false);
+  assert.equal(collectRules(document).timer.limit, 45);
   assert.equal(record.goal.requested, null);
   assert.equal(record.goal.changedCounts, false);
 });
@@ -63,7 +64,7 @@ test('T3-02 RM-CASE-50 布局退让：锁点不动，默认守卫退到 680,250'
 test('T3-03 goal 补足：EXPLORE goal20 → 12 普通 + 3 特别 = 21', () => {
   const { document, record } = materializeText('把目标改成20分');
   assert.equal(record.recipeId, 'RCP-EXPLORE');
-  assert.equal(document.project.rules.goal.targetScore, 20);
+  assert.equal(collectRules(document).goal.targetScore, 20);
   const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<string, number>;
   for (const entity of document.project.scene.entities) counts[entity.kind] = (counts[entity.kind] ?? 0) + 1;
   assert.equal(counts.normal, 12);
@@ -75,10 +76,10 @@ test('T3-03 goal 补足：EXPLORE goal20 → 12 普通 + 3 特别 = 21', () => {
 
 test('T3-04 目标未指定时取 min(base, 总分) 且不低于 1', () => {
   const { document } = materializeText('做个收集游戏');
-  assert.equal(document.project.rules.goal.targetScore, 4);
+  assert.equal(collectRules(document).goal.targetScore, 4);
   const timed = materializeText('无守卫30秒收集').document;
-  assert.equal(timed.project.rules.goal.targetScore, 6);
-  assert.equal(timed.project.rules.timer.limit, 30);
+  assert.equal(collectRules(timed).goal.targetScore, 6);
+  assert.equal(collectRules(timed).timer.limit, 30);
 });
 
 test('T3-05 被否定的奖励类别必须清零，且 high>normal 仍然成立', () => {
@@ -86,8 +87,8 @@ test('T3-05 被否定的奖励类别必须清零，且 high>normal 仍然成立'
   const highs = document.project.scene.entities.filter(entity => entity.kind === 'high').length;
   assert.equal(highs, 0);
   assert.deepEqual(record.forbiddenKinds, ['high']);
-  assert.equal(document.project.rules.rewards.normalValue, 3);
-  assert.ok(document.project.rules.rewards.highValue > 3, 'inactive highValue 仍须 > normalValue');
+  assert.equal(collectRules(document).rewards.normalValue, 3);
+  assert.ok(collectRules(document).rewards.highValue > 3, 'inactive highValue 仍须 > normalValue');
   assert.equal(validatePlayability(document).playable, true);
 });
 
@@ -105,12 +106,17 @@ test('T3-06 全部 31 条 proceed 用例都必须材料化成功且可玩', () =
       if (!validatePlayability(document).playable) failures.push(`${item.caseId}: not playable`);
       if (record.recipeId !== decision.recipeId) failures.push(`${item.caseId}: recipe drift`);
       if (document.project.semanticHash !== record.semanticHash) failures.push(`${item.caseId}: hash drift`);
-      if (document.project.rules.goal.targetScore > record.goal.totalScore) failures.push(`${item.caseId}: goal > total`);
+      if (document.runtimeVersion === 'collect-chase@1') {
+        if (document.project.rules.goal.targetScore > record.goal.totalScore) failures.push(`${item.caseId}: goal > total`);
+      } else if (document.project.rules.survive.seconds < 10) {
+        failures.push(`${item.caseId}: survive seconds`);
+      }
     } catch (error) {
       failures.push(`${item.caseId}: ${(error as Error).message}`);
     }
   }
-  assert.equal(count, 31, `proceed 用例数应固定为 31，实际 ${count}`);
+  // 53 条里有 1 条（RM-CASE-17）随 survive 上线从 unsupported 变成 proceed → 32
+  assert.equal(count, 32, `proceed 用例数应为 32，实际 ${count}`);
   assert.deepEqual(failures, []);
 });
 
@@ -181,7 +187,7 @@ test('T3-11 锁点与交换同时出现必须拒绝，不得移动作者锁点�
 test('T3-12 goal 补足必须完备：锁量 12/3 时靠分值达到 60（verifier T3-R1 N5）', () => {
   const { document, record } = materializeText('2个守卫，12个普通，3个特别，目标60分');
   assert.equal(record.goal.totalScore, 60);
-  assert.equal(document.project.rules.goal.targetScore, 60);
+  assert.equal(collectRules(document).goal.targetScore, 60);
   assert.equal(record.goal.changedValues, true);
   assert.equal(validatePlayability(document).playable, true);
 });
@@ -200,7 +206,7 @@ test('T3-13 可达性上界必须扣除被禁止类别（verifier T3-R1 N4）', 
 test('T3-14 goal 补足不得把被禁止的类别加回来（verifier T3-R2 N1）', () => {
   const high = materializeText('不要特别奖励，目标20分');
   assert.equal(high.document.project.scene.entities.filter(entity => entity.kind === 'high').length, 0);
-  assert.ok(high.document.project.rules.goal.targetScore <= high.record.goal.totalScore);
+  assert.ok(collectRules(high.document).goal.targetScore <= high.record.goal.totalScore);
   const normal = materializeText('目标20分，不要普通奖励');
   assert.equal(normal.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 0);
   assert.ok(normal.record.goal.totalScore >= 20);
@@ -272,7 +278,7 @@ test('T3-18 伪造决策（writeSet 含未应用 modifier）必须被一致性�
 test('T3-19 brief 的计时开关与守卫数量必须真的落地（verifier T3-R4 N1/N2）', () => {
   // 合法路径：签名筛选保证一致
   const untimed = materializeText('做个收集游戏，不计时');
-  assert.equal(untimed.document.project.rules.timer.enabled, false);
+  assert.equal(collectRules(untimed.document).timer.enabled, false);
   // 伪造决策：brief 说不计时，决策却给 TIMED ⇒ 必须拒绝
   const brief = parseBrief('做个收集游戏，不计时');
   assert.throws(() => materialize(catalogue, brief, { action: 'proceed', recipeId: 'RCP-TIMED', modifiers: [], writeSet: {} }),

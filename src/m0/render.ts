@@ -31,7 +31,7 @@ export function loadEmbeddedArt(packId?: string, registryPath?: string): Embedde
     accessories: pack.accessories, variants: pack.variants, defaultVariantId: pack.defaultVariantId,
   };
 }
-import { createRun, snapshotRun, type RunContext } from '../runtime/index.js';
+import { createRunAny, snapshotRun, type RunContext } from '../runtime/index.js';
 import type { BrowserBundle } from './bundle.js';
 import { bundleHash } from './bundle.js';
 
@@ -52,7 +52,7 @@ export function preparePlayableRun(document: Document, bundle: BrowserBundle, ru
     inputSource: 'catalog_machine',
     executionClass: 'automation_test',
   };
-  return { context, initial: snapshotRun(createRun(document, context).state) };
+  return { context, initial: snapshotRun(createRunAny(document, context).state) };
 }
 
 const PLAYER_SCRIPT = (
@@ -78,6 +78,10 @@ const COLORS = ACTIVE.colors;
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
 const TAU = Math.PI * 2;
+// 玩法族：按文档选择 tick 实现（新增玩法只在这里加分支）
+const SURVIVE = DOC.runtimeVersion === 'survive@1';
+const SURVIVE_SECONDS = SURVIVE ? DOC.project.rules.survive.seconds : 0;
+const stepTick = SURVIVE ? stepSurvive : stepRun;
 const ZOOM = 2;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
@@ -111,7 +115,7 @@ function refreshHeld() {
 }
 function tickOnce(direction) {
   if (state.status !== 'running') return null;
-  const result = stepRun(state, direction);
+  const result = stepTick(state, direction);
   state = result.state;
   if (result.events.length > 0) {
     events = events.concat(result.events);
@@ -150,7 +154,7 @@ function playEventSound(event) {
   if (event.kind === 'reward_collected') { blip(660, 990, 0.09, 'sine', 0.16); return; }
   if (event.kind !== 'round_ended') return;
   const reason = event.actualValues ? event.actualValues.reason : null;
-  if (reason === 'win') { blip(523, 784, 0.18, 'triangle', 0.18); }
+  if (reason === 'win' || reason === 'survived') { blip(523, 784, 0.18, 'triangle', 0.18); }
   else if (reason === 'caught') { blip(300, 110, 0.3, 'sawtooth', 0.16); }
   else { blip(240, 200, 0.2, 'square', 0.12); }
 }
@@ -281,11 +285,22 @@ function draw() {
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  hud.textContent = '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
-    ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') +
-    (state.terminal ? ' · ' + (state.terminal.reason === 'win' ? '达成目标' : state.terminal.reason === 'caught' ? '被抓住' : '超时') : '');
+  const elapsed = state.tick / 60;
+  const terminalText = state.terminal === null ? '' :
+    state.terminal.reason === 'win' ? ' · 达成目标' :
+    state.terminal.reason === 'survived' ? ' · 活下来了' :
+    state.terminal.reason === 'caught' ? ' · 被抓住' : ' · 超时';
+  hud.textContent = SURVIVE
+    ? '坚持 ' + elapsed.toFixed(1) + ' / ' + SURVIVE_SECONDS + ' 秒' + (paused ? ' · 已暂停' : '') + terminalText
+    : '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
+      ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') + terminalText;
   if (!DOC_INTACT) return; // 完整性错误提示优先，不被每帧状态覆盖
-  if (state.terminal) status.textContent = '本局结束（' + state.terminal.reason + '）。按 R 重来。';
+  if (state.terminal) {
+    const reasonText = state.terminal.reason === 'survived' ? '活下来了' :
+      state.terminal.reason === 'win' ? '达成目标' :
+      state.terminal.reason === 'caught' ? '被抓住' : '超时';
+    status.textContent = '本局结束（' + reasonText + '）。按 R 重来。';
+  }
   else status.textContent = paused ? '点击「开始/继续」后可用方向键或 WASD 移动。' : '进行中…';
 }
 function frame(now) {

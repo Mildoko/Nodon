@@ -17,13 +17,21 @@ export const presentationSchema = object({ themeId: { enum: ['theme_snack', 'the
 export const sceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: {
   type: 'array', minItems: 1, maxItems: 18, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }),
 } });
-export const rulesSchema = object({ goal: object({ targetScore: target }), rewards: rewardsSchema, guards: object({ speed, detectRadius: radius }), timer: timerSchema });
-export const documentSchema = object({
-  formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'collect-chase@1' }, catalogVersion: { const: 'workshop-core@1' },
-  project: object({ projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
-    authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
-    scene: sceneSchema, rules: rulesSchema, presentation: presentationSchema, semanticHash: hashSchema }),
+export const guardsSchema = object({ speed, detectRadius: radius });
+export const rulesSchema = object({ goal: object({ targetScore: target }), rewards: rewardsSchema, guards: guardsSchema, timer: timerSchema });
+/** 生存躲避：没有目标分/奖励，只有"活够 seconds 秒" */
+export const surviveRulesSchema = object({ survive: object({ seconds: integer(10, 300, 5) }), guards: guardsSchema });
+const projectBase = {
+  projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
+  authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
+  scene: sceneSchema, presentation: presentationSchema, semanticHash: hashSchema,
+};
+const documentOf = (runtimeVersion: string, rules: object): object => object({
+  formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: runtimeVersion }, catalogVersion: { const: 'workshop-core@1' },
+  project: object({ ...projectBase, rules }),
 });
+/** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
+export const documentSchema = { oneOf: [documentOf('collect-chase@1', rulesSchema), documentOf('survive@1', surviveRulesSchema)] };
 const op = (name: string, shape: object, extra = {}): object => object({ op: { const: name }, expectedValue: shape, value: shape, ...extra });
 export const operationsSchema = { type: 'array', minItems: 1, maxItems: 3, items: { oneOf: [
   op('set_goal', target), op('set_reward_values', rewardsSchema), op('set_guard_speed', speed), op('set_detect_radius', radius),

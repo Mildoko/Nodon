@@ -16,6 +16,10 @@ export interface BriefPosition { readonly id: string; readonly x: number; readon
 export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
+  /** 玩法族：collect=收集追逐，survive=生存躲避 */
+  readonly mode: 'collect' | 'survive' | 'unknown';
+  /** survive 模式的"活够多少秒" */
+  readonly surviveSeconds: number | undefined;
   readonly goal?: number;
   readonly normalValue?: number;
   readonly highValue?: number;
@@ -149,7 +153,6 @@ function cueState(clauses: readonly Clause[], pattern: RegExp): CueState {
 }
 
 const MECHANISM_RULES: readonly { readonly id: string; readonly pattern: RegExp }[] = [
-  { id: 'survival_win', pattern: /(坚持|撑住|生存|活下去)/ },
   { id: 'walls', pattern: /(迷宫|墙壁|墙体|碰撞墙)/ },
   { id: 'physics', pattern: /(跳跃|重力|抛物线)/ },
   { id: 'network', pattern: /(联网|多人|对战|pvp)/i },
@@ -331,6 +334,14 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     swaps.push([match[1] as string, match[2] as string] as const);
   }
 
+  // ---- 玩法族：生存意图 ----
+  const surviveIntent = /(生存|活下去|活下来|活够|坚持|撑住|不被抓|别被抓|活过)/.test(text)
+    || /(躲|逃)[^，。]{0,6}(\d+|[一二两三四五六七八九十]+)\s*秒/.test(text);
+  const surviveSecondsMatch = text.match(new RegExp(String.raw`(?:坚持|活够|活|生存|撑住|躲|逃)[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*秒`));
+  const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
+  const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
+  const mode: Brief['mode'] = surviveIntent ? 'survive' : 'unknown';
+
   // ---- 软偏好（逐句、跳过否定） ----
   const softTags: SoftTag[] = [];
   const adventureNegated = clauses.some(clause => {
@@ -485,7 +496,8 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(highCount === null ? {} : { high: highCount }),
   };
   return {
-    text, authorized,
+    text, authorized, mode,
+    surviveSeconds,
     ...(goal === null ? {} : { goal }),
     ...(normalValue === null ? {} : { normalValue }),
     ...(highValue === null ? {} : { highValue }),

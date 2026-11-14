@@ -9,7 +9,10 @@
  *   5) 布局：先放全部作者显式锁点，再按 player→guard→high→normal 补位
  *   6) 交给既有 assertDocument 复算 semanticHash + 校验间距/数量
  */
-import { assertDocument, validatePlayability, type Document, type Entity, type EntityKind, type Rules } from '../domain/index.js';
+import {
+  assertDocument, validatePlayability,
+  type CollectChaseRules, type Document, type Entity, type EntityKind, type SurviveRules,
+} from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
 import { PLACEHOLDER_HASH, slotId } from './defaults.js';
@@ -91,7 +94,7 @@ export function bestAssignment(
   fixed?: { readonly counts: { readonly normal: number; readonly high: number } },
 ): Assignment | null {
   const baseCounts = recipe.defaults.counts;
-  const baseRules = recipe.defaults.rules.rewards;
+  const baseRules = (recipe.defaults.rules as { rewards: { normalValue: number; highValue: number } }).rewards;
   const lockedNormalCount = fixed?.counts.normal ?? brief.counts.normal ?? baseCounts.normal;
   const lockedHighCount = fixed?.counts.high ?? brief.counts.high ?? baseCounts.high;
   const lockNormalCount = fixed !== undefined || brief.counts.normal !== undefined || brief.forbiddenKinds.includes('normal');
@@ -192,6 +195,181 @@ export function assertDecisionCoversBrief(
   }
 }
 
+/**
+ * 布局：先放全部作者显式锁点（锁点永不移动），其余按 player→guard→high→normal
+ * 用锚点池补位，锚点非法时在 10 网格上找"距原锚点平方最小、再 y 小 / x 小"的合法点。
+ * 两种玩法族共用同一套布局语义。
+ */
+export function placeScene(
+  catalogue: Catalogue, recipe: Recipe, counts: Record<EntityKind, number>, brief: Brief, steps: string[],
+): { entities: Entity[]; layout: LayoutRepair[] } {
+const layout: LayoutRepair[] = [];
+const layoutDef = catalogue.layouts.find(item => item.layoutStrategyId === recipe.defaults.layoutStrategyId);
+if (layoutDef === undefined) throw new MaterializeError('E_UNKNOWN_LAYOUT', recipe.defaults.layoutStrategyId);
+const locked = new Map<string, { x: number; y: number }>();
+for (const position of brief.positions) locked.set(position.id, { x: position.x, y: position.y });
+
+// 引用派生：把 count 抬到作者引用到的逻辑槽（P03 §3）
+for (const [kind, minimum] of Object.entries(brief.minCounts ?? {}) as [EntityKind, number][]) {
+  if (minimum > counts[kind]) { counts[kind] = minimum; steps.push(`slot_derived:${kind}=${minimum}`); }
+}
+const wanted: { id: string; kind: EntityKind; slot: number }[] = [];
+for (const kind of ORDER) {
+  for (let index = 0; index < counts[kind]; index++) {
+    wanted.push({ id: slotId(kind, index, catalogue.entityIdPattern), kind, slot: index });
+  }
+}
+const placed: Entity[] = [];
+const legal = (kind: EntityKind, x: number, y: number): boolean => placed.every(other => {
+  const minimum = requiredDistance(catalogue, kind, other.kind);
+  return (x - other.x) ** 2 + (y - other.y) ** 2 >= minimum ** 2;
+});
+const push = (id: string, kind: EntityKind, x: number, y: number): void => {
+  placed.push({ id, kind, x, y });
+};
+
+// 4a) 先放全部作者显式锁点（实体必须存在于本配方）
+for (const entity of wanted) {
+  const lock = locked.get(entity.id);
+  if (lock === undefined) continue;
+  if (!legal(entity.kind, lock.x, lock.y)) {
+    throw new MaterializeError('E_LOCKED_POSITION_CONFLICT', entity.id);
+  }
+  push(entity.id, entity.kind, lock.x, lock.y);
+  layout.push({ entityId: entity.id, slotAnchor: [-1, -1], placed: [lock.x, lock.y], reason: 'locked' });
+}
+// 4b) 其余按 slot 顺序：默认锚点优先，否则网格最小距离补位
+for (const entity of wanted) {
+  if (locked.has(entity.id)) continue;
+  const anchor = layoutDef.anchors[entity.kind][entity.slot] ?? [catalogue.world.minX, catalogue.world.minY];
+  const [anchorX, anchorY] = anchor;
+  if (legal(entity.kind, anchorX, anchorY)) {
+    push(entity.id, entity.kind, anchorX, anchorY);
+    continue;
+  }
+  let best: { x: number; y: number; distance: number } | null = null;
+  for (let y = catalogue.world.minY; y <= catalogue.world.maxY; y += catalogue.world.grid) {
+    for (let x = catalogue.world.minX; x <= catalogue.world.maxX; x += catalogue.world.grid) {
+      if (!legal(entity.kind, x, y)) continue;
+      const distance = (x - anchorX) ** 2 + (y - anchorY) ** 2;
+      if (best === null || distance < best.distance || (distance === best.distance && (y < best.y || (y === best.y && x < best.x)))) {
+        best = { x, y, distance };
+      }
+    }
+  }
+  if (best === null) throw new MaterializeError('E_LAYOUT_EXHAUSTED', entity.id);
+  push(entity.id, entity.kind, best.x, best.y);
+  layout.push({ entityId: entity.id, slotAnchor: [anchorX, anchorY], placed: [best.x, best.y], reason: 'grid_search' });
+}
+
+// 4c-a) 锁键必须全部落地，否则视为静默丢弃
+const placedIds = new Set(placed.map(entity => entity.id));
+for (const id of locked.keys()) {
+  if (!placedIds.has(id)) throw new MaterializeError('E_LOCKED_TARGET_MISSING', id);
+}
+// 4c) 显式交换（交换两个已放实体的最终位置）
+for (const [leftId, rightId] of brief.swaps) {
+  const left = placed.find(entity => entity.id === leftId);
+  const right = placed.find(entity => entity.id === rightId);
+  if (left === undefined || right === undefined) throw new MaterializeError('E_SWAP_TARGET', `${leftId}/${rightId}`);
+  // 作者锁点不可被交换移动（P03 §7：显式锁优先）
+  if (locked.has(leftId) || locked.has(rightId)) throw new MaterializeError('E_SWAP_LOCKED', `${leftId}/${rightId}`);
+  const leftPoint = { x: left.x, y: left.y };
+  left.x = right.x; left.y = right.y;
+  right.x = leftPoint.x; right.y = leftPoint.y;
+  // 交换会改变“哪个半径坐在哪个点”，必须重新校验间距
+  for (const entity of placed) {
+    for (const other of placed) {
+      if (entity.id === other.id) continue;
+      const minimum = requiredDistance(catalogue, entity.kind, other.kind);
+      if ((entity.x - other.x) ** 2 + (entity.y - other.y) ** 2 < minimum ** 2) {
+        throw new MaterializeError('E_SWAP_SPACING', `${entity.id}/${other.id}`);
+      }
+    }
+  }
+  layout.push({ entityId: `${leftId}<->${rightId}`, slotAnchor: [leftPoint.x, leftPoint.y], placed: [left.x, left.y], reason: 'swapped' });
+}
+
+  return { entities: placed, layout };
+}
+
+
+/** 生存躲避（survive@1）：没有奖励与目标分，只有"活够秒数"。 */
+export function materializeSurvive(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as SurviveRules;
+  const steps: string[] = [];
+  const counts: Record<EntityKind, number> = {
+    player: 1,
+    guard: brief.counts.guard ?? recipe.defaults.counts.guard,
+    normal: 0,
+    high: 0,
+  };
+  if (brief.exactGuard !== undefined) counts.guard = brief.exactGuard;
+  counts.guard = Math.max(1, Math.min(catalogue.budgets.guard, counts.guard));
+  if (brief.counts.guard !== undefined) steps.push(`count:guard=${counts.guard}`);
+
+  const seconds = brief.surviveSeconds ?? baseRules.survive.seconds;
+  if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
+    throw new MaterializeError('E_SURVIVE_SECONDS', String(seconds));
+  }
+  const rules: SurviveRules = {
+    survive: { seconds },
+    guards: {
+      speed: brief.speed ?? baseRules.guards.speed,
+      detectRadius: brief.detectRadius ?? baseRules.guards.detectRadius,
+    },
+  };
+  // 只允许与生存相关的写集（其余路径属于另一个玩法族）
+  // counts.normal/high 允许出现在写集里，但只接受 0（生存模式没有奖励）
+  const allowed = new Set(['counts.guard', 'counts.normal', 'counts.high',
+    'rules.guards.speed', 'rules.guards.detectRadius', 'scene.entities']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+
+  const { entities, layout } = placeScene(catalogue, recipe, counts, brief, steps);
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'survive@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? `躲开守卫，坚持 ${seconds} 秒。`,
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [...entities].sort((left, right) => (left.id < right.id ? -1 : 1)),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: 0, totalScore: 0, changedCounts: false, changedValues: false, steps },
+      layout,
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 export function materialize(
   catalogue: Catalogue, brief: Brief, decision: Decision, options: MaterializeOptions = {},
 ): MaterializeResult {
@@ -202,19 +380,22 @@ export function materialize(
   if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
+  if (recipe.runtimeVersion === 'survive@1') {
+    return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);
+  }
 
   assertDecisionCoversBrief(brief, writeSet, decision.modifiers ?? []);
 
   // ---- 1) 计数与规则：base 默认 → 写集 ----
   const counts: Record<EntityKind, number> = { ...recipe.defaults.counts };
   const lockedCounts = new Set<EntityKind>();
-  const rules: Rules = {
-    goal: { targetScore: recipe.defaults.rules.goal.targetScore },
-    rewards: { ...recipe.defaults.rules.rewards },
-    guards: { ...recipe.defaults.rules.guards },
-    timer: { ...recipe.defaults.rules.timer },
+  const baseRules = recipe.defaults.rules as CollectChaseRules;
+  const rules: CollectChaseRules = {
+    goal: { targetScore: baseRules.goal.targetScore },
+    rewards: { ...baseRules.rewards },
+    guards: { ...baseRules.guards },
+    timer: { ...baseRules.timer },
   };
-  const layout: LayoutRepair[] = [];
   const steps: string[] = [];
 
   for (const modifierId of decision.modifiers ?? []) {
@@ -250,7 +431,7 @@ export function materialize(
 
   // ---- 2) high > normal 合法性（P03 §6：即使 high 数量为 0 也必须成立）----
   if (rules.rewards.highValue <= rules.rewards.normalValue) {
-    const bumped = Math.max(recipe.defaults.rules.rewards.highValue, rules.rewards.normalValue + 1, 2);
+    const bumped = Math.max(baseRules.rewards.highValue, rules.rewards.normalValue + 1, 2);
     if (bumped > 9) throw new MaterializeError('E_REWARD_ORDER_UNFIXABLE', `${rules.rewards.normalValue}`);
     rules.rewards.highValue = bumped;
     steps.push(`reward_order:highValue=${bumped}`);
@@ -262,7 +443,7 @@ export function materialize(
   let changedCounts = false;
   let changedValues = false;
   if (requestedGoal === null) {
-    rules.goal.targetScore = Math.max(1, Math.min(recipe.defaults.rules.goal.targetScore, totalScore()));
+    rules.goal.targetScore = Math.max(1, Math.min(baseRules.goal.targetScore, totalScore()));
   } else {
     // P03 §6 的固定顺序：先补数量（normal 至 12 → high 至 3），再补分值，最后才做完整枚举兜底
     const room = Math.max(0, catalogue.budgets.maxTotal - 1 - counts.guard);
@@ -299,92 +480,7 @@ export function materialize(
     }
   }
 
-  // ---- 4) 布局：显式锁点优先，再按 player→guard→high→normal 补位 ----
-  const layoutDef = catalogue.layouts.find(item => item.layoutStrategyId === recipe.defaults.layoutStrategyId);
-  if (layoutDef === undefined) throw new MaterializeError('E_UNKNOWN_LAYOUT', recipe.defaults.layoutStrategyId);
-  const locked = new Map<string, { x: number; y: number }>();
-  for (const position of brief.positions) locked.set(position.id, { x: position.x, y: position.y });
-
-  // 引用派生：把 count 抬到作者引用到的逻辑槽（P03 §3）
-  for (const [kind, minimum] of Object.entries(brief.minCounts ?? {}) as [EntityKind, number][]) {
-    if (minimum > counts[kind]) { counts[kind] = minimum; steps.push(`slot_derived:${kind}=${minimum}`); }
-  }
-  const wanted: { id: string; kind: EntityKind; slot: number }[] = [];
-  for (const kind of ORDER) {
-    for (let index = 0; index < counts[kind]; index++) {
-      wanted.push({ id: slotId(kind, index, catalogue.entityIdPattern), kind, slot: index });
-    }
-  }
-  const placed: Entity[] = [];
-  const legal = (kind: EntityKind, x: number, y: number): boolean => placed.every(other => {
-    const minimum = requiredDistance(catalogue, kind, other.kind);
-    return (x - other.x) ** 2 + (y - other.y) ** 2 >= minimum ** 2;
-  });
-  const push = (id: string, kind: EntityKind, x: number, y: number): void => {
-    placed.push({ id, kind, x, y });
-  };
-
-  // 4a) 先放全部作者显式锁点（实体必须存在于本配方）
-  for (const entity of wanted) {
-    const lock = locked.get(entity.id);
-    if (lock === undefined) continue;
-    if (!legal(entity.kind, lock.x, lock.y)) {
-      throw new MaterializeError('E_LOCKED_POSITION_CONFLICT', entity.id);
-    }
-    push(entity.id, entity.kind, lock.x, lock.y);
-    layout.push({ entityId: entity.id, slotAnchor: [-1, -1], placed: [lock.x, lock.y], reason: 'locked' });
-  }
-  // 4b) 其余按 slot 顺序：默认锚点优先，否则网格最小距离补位
-  for (const entity of wanted) {
-    if (locked.has(entity.id)) continue;
-    const anchor = layoutDef.anchors[entity.kind][entity.slot] ?? [catalogue.world.minX, catalogue.world.minY];
-    const [anchorX, anchorY] = anchor;
-    if (legal(entity.kind, anchorX, anchorY)) {
-      push(entity.id, entity.kind, anchorX, anchorY);
-      continue;
-    }
-    let best: { x: number; y: number; distance: number } | null = null;
-    for (let y = catalogue.world.minY; y <= catalogue.world.maxY; y += catalogue.world.grid) {
-      for (let x = catalogue.world.minX; x <= catalogue.world.maxX; x += catalogue.world.grid) {
-        if (!legal(entity.kind, x, y)) continue;
-        const distance = (x - anchorX) ** 2 + (y - anchorY) ** 2;
-        if (best === null || distance < best.distance || (distance === best.distance && (y < best.y || (y === best.y && x < best.x)))) {
-          best = { x, y, distance };
-        }
-      }
-    }
-    if (best === null) throw new MaterializeError('E_LAYOUT_EXHAUSTED', entity.id);
-    push(entity.id, entity.kind, best.x, best.y);
-    layout.push({ entityId: entity.id, slotAnchor: [anchorX, anchorY], placed: [best.x, best.y], reason: 'grid_search' });
-  }
-
-  // 4c-a) 锁键必须全部落地，否则视为静默丢弃
-  const placedIds = new Set(placed.map(entity => entity.id));
-  for (const id of locked.keys()) {
-    if (!placedIds.has(id)) throw new MaterializeError('E_LOCKED_TARGET_MISSING', id);
-  }
-  // 4c) 显式交换（交换两个已放实体的最终位置）
-  for (const [leftId, rightId] of brief.swaps) {
-    const left = placed.find(entity => entity.id === leftId);
-    const right = placed.find(entity => entity.id === rightId);
-    if (left === undefined || right === undefined) throw new MaterializeError('E_SWAP_TARGET', `${leftId}/${rightId}`);
-    // 作者锁点不可被交换移动（P03 §7：显式锁优先）
-    if (locked.has(leftId) || locked.has(rightId)) throw new MaterializeError('E_SWAP_LOCKED', `${leftId}/${rightId}`);
-    const leftPoint = { x: left.x, y: left.y };
-    left.x = right.x; left.y = right.y;
-    right.x = leftPoint.x; right.y = leftPoint.y;
-    // 交换会改变“哪个半径坐在哪个点”，必须重新校验间距
-    for (const entity of placed) {
-      for (const other of placed) {
-        if (entity.id === other.id) continue;
-        const minimum = requiredDistance(catalogue, entity.kind, other.kind);
-        if ((entity.x - other.x) ** 2 + (entity.y - other.y) ** 2 < minimum ** 2) {
-          throw new MaterializeError('E_SWAP_SPACING', `${entity.id}/${other.id}`);
-        }
-      }
-    }
-    layout.push({ entityId: `${leftId}<->${rightId}`, slotAnchor: [leftPoint.x, leftPoint.y], placed: [left.x, left.y], reason: 'swapped' });
-  }
+  const { entities: placedEntities, layout } = placeScene(catalogue, recipe, counts, brief, steps);
 
   // ---- 5) 交给既有校验器：复算 semanticHash + 间距/数量/奖励序 ----
   const draft = {
@@ -401,7 +497,7 @@ export function materialize(
       sourceProject: null,
       scene: {
         worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
-        entities: [...placed].sort((left, right) => (left.id < right.id ? -1 : 1)),
+        entities: [...placedEntities].sort((left, right) => (left.id < right.id ? -1 : 1)),
       },
       rules,
       presentation: brief.presentation ?? catalogue.defaultPresentation,
@@ -436,7 +532,8 @@ export function materialize(
       writeSet,
       forbiddenKinds: brief.forbiddenKinds,
       goal: {
-        requested: requestedGoal, resolved: document.project.rules.goal.targetScore,
+        requested: requestedGoal,
+        resolved: document.runtimeVersion === 'collect-chase@1' ? document.project.rules.goal.targetScore : 0,
         totalScore: playability.totalScore, changedCounts, changedValues, steps,
       },
       layout,

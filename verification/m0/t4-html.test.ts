@@ -6,6 +6,7 @@ import { createContext, runInContext } from 'node:vm';
 import { dirOf, loadPlayer as load, nodeRun, type Segment } from './harness.js';
 import { canonicalJson, canonicalSHA256, type Document } from '../../src/domain/index.js';
 import { createRun, stepRun, snapshotRun, type RunContext } from '../../src/runtime/index.js';
+import { collectRules } from './rules-helper.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
@@ -163,7 +164,7 @@ test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
     const playable = preparePlayableRun(document, bundle);
     const fromNode = runScript(document, playable.context, vector.script);
     const state = fromNode.state as { score: number; tick: number; terminal: { reason: string } | null };
-    const rules = document.project.rules;
+    const rules = collectRules(document);
     if (vector.id === 'smoke') {
       assert.equal(state.tick, 180, 'smoke 向量必须是 180 tick');
       // 语义锚点：这份脚本只向右/下/左走，能领到的奖励数由布局决定，但必须是确定值

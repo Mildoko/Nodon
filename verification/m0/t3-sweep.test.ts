@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validatePlayability, type Document } from '../../src/domain/index.js';
+import { collectRules } from './rules-helper.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief, type Brief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
@@ -56,15 +57,15 @@ test('T3-24 有界扫描：所有 proceed 决策必须可材料化，且显式�
     try {
       const { document, record } = materialize(catalogue, brief, decision);
       if (!validatePlayability(document).playable) failures.push(`${text}: not playable`);
-      if (document.project.rules.goal.targetScore > record.goal.totalScore) failures.push(`${text}: goal > total`);
+      if (collectRules(document).goal.targetScore > record.goal.totalScore) failures.push(`${text}: goal > total`);
       // 显式目标
-      if (brief.goal !== undefined && document.project.rules.goal.targetScore !== brief.goal) failures.push(`${text}: goal`);
+      if (brief.goal !== undefined && collectRules(document).goal.targetScore !== brief.goal) failures.push(`${text}: goal`);
       // 显式分值
-      if (brief.normalValue !== undefined && document.project.rules.rewards.normalValue !== brief.normalValue) failures.push(`${text}: normalValue`);
-      if (brief.highValue !== undefined && document.project.rules.rewards.highValue !== brief.highValue) failures.push(`${text}: highValue`);
+      if (brief.normalValue !== undefined && collectRules(document).rewards.normalValue !== brief.normalValue) failures.push(`${text}: normalValue`);
+      if (brief.highValue !== undefined && collectRules(document).rewards.highValue !== brief.highValue) failures.push(`${text}: highValue`);
       // 计时开关与时长
-      if (brief.timerEnabled !== undefined && document.project.rules.timer.enabled !== brief.timerEnabled) failures.push(`${text}: timerEnabled`);
-      if (brief.timerLimit !== undefined && document.project.rules.timer.limit !== brief.timerLimit) failures.push(`${text}: timerLimit`);
+      if (brief.timerEnabled !== undefined && collectRules(document).timer.enabled !== brief.timerEnabled) failures.push(`${text}: timerEnabled`);
+      if (brief.timerLimit !== undefined && collectRules(document).timer.limit !== brief.timerLimit) failures.push(`${text}: timerLimit`);
       // 守卫存在性
       if (brief.exactGuard !== undefined && countOf(document, 'guard') !== brief.exactGuard) failures.push(`${text}: exactGuard`);
       if (brief.requiresGuard && countOf(document, 'guard') < 1) failures.push(`${text}: requiresGuard`);

@@ -33,7 +33,19 @@ export function validateDocument(input: unknown): DocumentValidation {
   for (const [kind, maximum] of [['guard', 2], ['normal', 12], ['high', 3]] as const) {
     if (counts[kind] > maximum) add('E_ENTITY_COUNT', '/project/scene/entities', `${kind} count exceeds ${maximum}`);
   }
-  if (doc.project.rules.rewards.highValue <= doc.project.rules.rewards.normalValue) add('E_REWARD_ORDER', '/project/rules/rewards/highValue', 'highValue must exceed normalValue');
+  if (doc.runtimeVersion === 'collect-chase@1') {
+    const rules = doc.project.rules;
+    if (rules.rewards.highValue <= rules.rewards.normalValue) {
+      add('E_REWARD_ORDER', '/project/rules/rewards/highValue', 'highValue must exceed normalValue');
+    }
+    if (rules.goal.targetScore > rules.rewards.highValue * counts.high + rules.rewards.normalValue * counts.normal && counts.normal + counts.high === 0) {
+      // 无奖励时目标分必然不可达，交给 playability 报 E_NO_REWARD
+    }
+  } else if (doc.runtimeVersion === 'survive@1') {
+    // 生存模式：必须有威胁，否则"活下来"没有意义
+    if (counts.guard < 1) add('E_NO_THREAT', '/project/scene/entities', 'survive 模式至少需要 1 个守卫');
+    if (counts.normal + counts.high > 0) add('E_SURVIVE_NO_REWARD', '/project/scene/entities', 'survive 模式不领取奖励');
+  }
   if (errors.length) return { valid: false, errors };
   const document = cloneJson(doc); document.project.semanticHash = semanticHash(document);
   return { valid: true, document, errors: [] };
@@ -47,12 +59,17 @@ export function parseDocument(text: string): Document { return assertDocument(pa
 export function validatePlayability(doc: Document): { playable: boolean; totalScore: number; rewardCount: number; errors: ValidationError[] } {
   const valid = validateDocument(doc);
   if (!valid.valid) return { playable: false, totalScore: 0, rewardCount: 0, errors: valid.errors };
-  const { entities } = valid.document.project.scene; const { rules } = valid.document.project;
+  const { entities } = valid.document.project.scene;
+  const errors: ValidationError[] = [];
   let totalScore = 0, rewardCount = 0;
+  if (valid.document.runtimeVersion === 'survive@1') {
+    // 生存模式的可玩性 = 有威胁（守卫数量已由结构校验保证）
+    return { playable: true, totalScore: 0, rewardCount: 0, errors };
+  }
+  const { rules } = valid.document.project;
   for (const entity of entities) {
     if (entity.kind === 'normal' || entity.kind === 'high') { rewardCount++; totalScore += entity.kind === 'normal' ? rules.rewards.normalValue : rules.rewards.highValue; }
   }
-  const errors: ValidationError[] = [];
   if (!rewardCount) errors.push({ code: 'E_NO_REWARD', path: '/project/scene/entities', message: 'At least one reward required for play' });
   if (rules.goal.targetScore > totalScore) errors.push({ code: 'E_UNREACHABLE_GOAL', path: '/project/rules/goal/targetScore', message: 'Target exceeds total reward score' });
   return { playable: errors.length === 0, totalScore, rewardCount, errors };

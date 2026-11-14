@@ -1,10 +1,14 @@
 import { assertDocument, validatePlayability } from './document.js';
 import { canonicalJson, cloneJson } from './json.js';
 import { assertSchema, checkOperations } from './schema.js';
-import { DomainError, type Document, type Operation } from './types.js';
+import { DomainError, type CollectChaseDocument, type Operation } from './types.js';
 
-export function applyOperations(doc: Document, input: unknown): Document {
-  const draft = assertDocument(doc);
+export function applyOperations(doc: CollectChaseDocument, input: unknown): CollectChaseDocument {
+  // AI 补丁只作用于 collect-chase（survive 的补丁合同尚未设计）
+  const draft = assertDocument(doc) as CollectChaseDocument;
+  if (draft.runtimeVersion !== 'collect-chase@1') {
+    throw new DomainError('E_RUNTIME_UNSUPPORTED', [{ code: 'E_RUNTIME_UNSUPPORTED', path: '', message: 'operations 只支持 collect-chase' }]);
+  }
   assertSchema(checkOperations, input);
   const operations = cloneJson(input) as Operation[];
   const fail = (code: string, index: number, message: string, field = ''): never => {
@@ -52,5 +56,5 @@ export function applyOperations(doc: Document, input: unknown): Document {
     const playable = validatePlayability(result);
     if (!playable.playable) throw new DomainError(playable.errors[0]?.code ?? 'E_NOT_PLAYABLE', playable.errors);
   }
-  return result;
+  return result as CollectChaseDocument;
 }

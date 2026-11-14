@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { collectRules } from './rules-helper.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
@@ -23,8 +24,8 @@ const CASES = [
     recipeId: 'RCP-TIMED',
     modifiers: ['MOD-TIMER-LIMIT'],
     check: (result: ReturnType<typeof runDemo>) => {
-      assert.equal(result.document.project.rules.timer.enabled, true);
-      assert.equal(result.document.project.rules.timer.limit, 30);
+      assert.equal(collectRules(result.document).timer.enabled, true);
+      assert.equal(collectRules(result.document).timer.limit, 30);
       assert.equal(result.document.project.scene.entities.filter(entity => entity.kind === 'guard').length, 0);
     },
   },
@@ -33,8 +34,8 @@ const CASES = [
     recipeId: 'RCP-RISK',
     modifiers: [],
     check: (result: ReturnType<typeof runDemo>) => {
-      assert.equal(result.document.project.rules.timer.enabled, false);
-      assert.equal(result.document.project.rules.goal.targetScore, 6);
+      assert.equal(collectRules(result.document).timer.enabled, false);
+      assert.equal(collectRules(result.document).goal.targetScore, 6);
       assert.equal(result.document.project.scene.entities.filter(entity => entity.kind === 'guard').length, 1);
     },
   },
@@ -43,7 +44,7 @@ const CASES = [
     recipeId: 'RCP-DODGE-COLLECT',
     modifiers: ['MOD-RELAXED-GUARDS'],
     check: (result: ReturnType<typeof runDemo>) => {
-      assert.deepEqual(result.document.project.rules.guards, { speed: 60, detectRadius: 100 });
+      assert.deepEqual(collectRules(result.document).guards, { speed: 60, detectRadius: 100 });
       assert.equal(result.document.project.scene.entities.filter(entity => entity.kind === 'guard').length, 2);
     },
   },
@@ -104,8 +105,8 @@ test('T5-04 CLI 路径（npm run m0:demo）真的能写出文件，且与库调�
 });
 
 test('T5-05 不能生成时必须明确拒绝并给出原因码，不得静默产出', () => {
-  for (const [text, reason] of [['只躲避坚持30秒就赢', 'survival_win'], ['更好玩一点', 'low_information'],
-    ['不要2个守卫，不限时', 'ambiguous_input']] as const) {
+  for (const [text, reason] of [['公开发布到社区', 'publish'], ['更好玩一点', 'low_information'],
+    ['不要2个守卫，不限时', 'ambiguous_input'], ['生存加目标10分', 'contradiction']] as const) {
     assert.throws(() => runDemo(text), (error: unknown) => error instanceof DemoRefused
       && error.decision.reasonCode === reason, text);
   }

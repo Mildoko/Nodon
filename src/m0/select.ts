@@ -46,6 +46,7 @@ function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
 }
 /** 被禁止的类别清零后，配方仍必须剩至少一个奖励（否则不可玩）。 */
 function rewardSourceSatisfied(recipe: Recipe, brief: Brief): boolean {
+  if (recipe.runtimeVersion === 'survive@1') return true; // 生存玩法本来就没有奖励
   const normal = brief.forbiddenKinds.includes('normal') ? 0 : (brief.counts.normal ?? recipe.defaults.counts.normal);
   const high = brief.forbiddenKinds.includes('high') ? 0 : (brief.counts.high ?? recipe.defaults.counts.high);
   return normal + high > 0;
@@ -83,6 +84,12 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   if (!brief.authorized) return { action: 'no_authority' };
   if (brief.clarify !== undefined) return { action: 'clarify', reasonCode: brief.clarify };
 
+  // 生存模式与"目标分/奖励分值"互斥（两个玩法族的规则形状不同）
+  if (brief.mode === 'survive'
+    && (brief.goal !== undefined || brief.normalValue !== undefined || brief.highValue !== undefined
+      || (brief.counts.normal ?? 0) > 0 || (brief.counts.high ?? 0) > 0)) {
+    return { action: 'clarify', reasonCode: 'contradiction' };
+  }
   // 同一类别既被明确要求存在、又被明确禁止 ⇒ 真冲突，一次澄清
   for (const kind of brief.forbiddenKinds) {
     if (brief.requiredActiveKinds.includes(kind)) {
@@ -95,12 +102,17 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     return { action: 'clarify', reasonCode: anyLock ? 'locked_unreachable' : 'unreachable' };
   }
 
-  const surviving = catalogue.recipes.filter(recipe =>
-    guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
+  // 玩法族：明确说"生存"就只选 survive 配方；其余情况只在 collect-chase 里选
+  const modeMatches = (recipe: Recipe): boolean =>
+    brief.mode === 'survive' ? recipe.runtimeVersion === 'survive@1' : recipe.runtimeVersion !== 'survive@1';
+  const surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
+    && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
     && rewardSourceSatisfied(recipe, brief));
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
-  if (surviving.length === 0) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+  if (surviving.length === 0) {
+    return { action: 'clarify', reasonCode: brief.mode === 'survive' ? 'survive_unsupported' : 'no_base', hardFiltered };
+  }
 
   const scores = softScores(catalogue, brief, surviving);
   // relaxed 可由 MOD-RELAXED-GUARDS 在有守卫配方上落地，故不参与“软分全 0”冲突判定
@@ -213,14 +225,16 @@ export function modifiersFor(catalogue: Catalogue, brief: Brief, recipe: Recipe)
   const emitted: string[] = [];
   const has = (id: string): boolean => catalogue.modifiers.some((modifier: Modifier) => modifier.modifierId === id);
   const numericCounts = brief.counts.guard !== undefined || brief.counts.normal !== undefined || brief.counts.high !== undefined;
-  const goalNeedsCounts = brief.goal !== undefined && (() => {
+  const isSurvive = recipe.runtimeVersion === 'survive@1';
+  const goalNeedsCounts = !isSurvive && brief.goal !== undefined && (() => {
     const { counts, rules } = recipe.defaults;
-    return counts.normal * rules.rewards.normalValue + counts.high * rules.rewards.highValue < brief.goal;
+    const rewards = (rules as { rewards: { normalValue: number; highValue: number } }).rewards;
+    return counts.normal * rewards.normalValue + counts.high * rewards.highValue < brief.goal;
   })();
   if (numericCounts || goalNeedsCounts || brief.forbiddenKinds.length > 0) emitted.push('MOD-COUNTS');
-  if (brief.normalValue !== undefined || brief.highValue !== undefined) emitted.push('MOD-REWARDS');
-  if (brief.goal !== undefined) emitted.push('MOD-GOAL');
-  if (brief.timerLimit !== undefined) emitted.push('MOD-TIMER-LIMIT');
+  if (!isSurvive && (brief.normalValue !== undefined || brief.highValue !== undefined)) emitted.push('MOD-REWARDS');
+  if (!isSurvive && brief.goal !== undefined) emitted.push('MOD-GOAL');
+  if (!isSurvive && brief.timerLimit !== undefined) emitted.push('MOD-TIMER-LIMIT');
   if ((brief.speed !== undefined || brief.detectRadius !== undefined) && recipe.signature.guards.max >= 1) {
     emitted.push('MOD-GUARD-TUNING');
   }

@@ -65,42 +65,54 @@
       "RCP-RISK": 8,
       "RCP-TIMED": 0,
       "RCP-TIMED-RISK": 8,
-      "RCP-DODGE-COLLECT": 3
+      "RCP-DODGE-COLLECT": 3,
+      "RCP-SURVIVE": 6,
+      "RCP-SURVIVE-HARD": 9
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
       "RCP-RISK": 0,
       "RCP-TIMED": 4,
       "RCP-TIMED-RISK": 0,
-      "RCP-DODGE-COLLECT": 2
+      "RCP-DODGE-COLLECT": 2,
+      "RCP-SURVIVE": 3,
+      "RCP-SURVIVE-HARD": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
       "RCP-RISK": 3,
       "RCP-TIMED": 0,
       "RCP-TIMED-RISK": 3,
-      "RCP-DODGE-COLLECT": 10
+      "RCP-DODGE-COLLECT": 10,
+      "RCP-SURVIVE": 8,
+      "RCP-SURVIVE-HARD": 8
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
       "RCP-RISK": 5,
       "RCP-TIMED": 0,
       "RCP-TIMED-RISK": 5,
-      "RCP-DODGE-COLLECT": 1
+      "RCP-DODGE-COLLECT": 1,
+      "RCP-SURVIVE": 0,
+      "RCP-SURVIVE-HARD": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
       "RCP-RISK": 0,
       "RCP-TIMED": 4,
       "RCP-TIMED-RISK": 2,
-      "RCP-DODGE-COLLECT": 0
+      "RCP-DODGE-COLLECT": 0,
+      "RCP-SURVIVE": 3,
+      "RCP-SURVIVE-HARD": 5
     },
     "open_route": {
       "RCP-EXPLORE": 3,
       "RCP-RISK": 0,
       "RCP-TIMED": 2,
       "RCP-TIMED-RISK": 0,
-      "RCP-DODGE-COLLECT": 0
+      "RCP-DODGE-COLLECT": 0,
+      "RCP-SURVIVE": 1,
+      "RCP-SURVIVE-HARD": 0
     }
   },
   "tieBreak": [
@@ -460,6 +472,7 @@
   "recipes": [
     {
       "recipeId": "RCP-EXPLORE",
+      "runtimeVersion": "collect-chase@1",
       "name": "轻松收集",
       "stableOrder": 0,
       "signature": {
@@ -552,6 +565,7 @@
     },
     {
       "recipeId": "RCP-RISK",
+      "runtimeVersion": "collect-chase@1",
       "name": "冒险争分",
       "stableOrder": 1,
       "signature": {
@@ -674,6 +688,7 @@
     },
     {
       "recipeId": "RCP-TIMED",
+      "runtimeVersion": "collect-chase@1",
       "name": "限时收集",
       "stableOrder": 2,
       "signature": {
@@ -778,6 +793,7 @@
     },
     {
       "recipeId": "RCP-TIMED-RISK",
+      "runtimeVersion": "collect-chase@1",
       "name": "限时冒险",
       "stableOrder": 3,
       "signature": {
@@ -900,6 +916,7 @@
     },
     {
       "recipeId": "RCP-DODGE-COLLECT",
+      "runtimeVersion": "collect-chase@1",
       "name": "躲避收集",
       "stableOrder": 4,
       "signature": {
@@ -1004,6 +1021,122 @@
             "kind": "normal",
             "x": 280,
             "y": 440
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-SURVIVE",
+      "name": "生存躲避",
+      "stableOrder": 5,
+      "runtimeVersion": "survive@1",
+      "signature": {
+        "guards": {
+          "min": 1,
+          "max": 2
+        },
+        "timer": true
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "survive@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 1,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "survive": {
+            "seconds": 20
+          },
+          "guards": {
+            "speed": 100,
+            "detectRadius": 140
+          }
+        },
+        "layoutStrategyId": "LP-DODGE-SPLIT",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-SURVIVE-HARD",
+      "name": "生存·双重追击",
+      "stableOrder": 6,
+      "runtimeVersion": "survive@1",
+      "signature": {
+        "guards": {
+          "min": 2,
+          "max": 2
+        },
+        "timer": true
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "survive@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 2,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "survive": {
+            "seconds": 30
+          },
+          "guards": {
+            "speed": 110,
+            "detectRadius": 160
+          }
+        },
+        "layoutStrategyId": "LP-DODGE-SPLIT",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          },
+          {
+            "id": "g2",
+            "kind": "guard",
+            "x": 700,
+            "y": 120
           }
         ]
       }
@@ -1322,12 +1455,13 @@
         "text": "只躲避坚持30秒就赢"
       },
       "expect": {
-        "action": "unsupported",
-        "reasonCode": "survival_win"
+        "action": "proceed",
+        "recipeId": "RCP-SURVIVE",
+        "modifiers": []
       },
       "caseId": "RM-CASE-17",
-      "spec": true,
-      "note": "P03 §3 明写不得偷换成限时收集",
+      "spec": false,
+      "note": "M0 增加第二个玩法族后，生存胜利成为受支持模式（不再是 unsupported）",
       "actual": null
     },
     {

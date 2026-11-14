@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { collectRules } from './rules-helper.js';
 import { loadCatalogue, loadThemePalettes } from '../../src/m0/catalogue.js';
 import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
@@ -93,7 +94,7 @@ test('L0-04 两个主题的调色板都内联，并按 Document 选择', () => {
   }
   assert.equal(html.includes('DOC.project.presentation.themeId'), true, '必须按 Document 选择主题');
   // 对比主题的文档必须真的引用该主题 id
-  const contrast = { ...documentFor('想冒险拿高分，不要限时') };
+  const contrast = { ...documentFor('想冒险拿高分，不要限时') } as import('../../src/domain/index.js').CollectChaseDocument;
   const withTheme = {
     ...contrast,
     project: { ...contrast.project, presentation: { themeId: 'theme_r0_contrast' as const, playerSkinId: 'snack_player_01' as const } },

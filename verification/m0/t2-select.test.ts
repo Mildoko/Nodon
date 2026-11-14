@@ -33,8 +33,8 @@ test('T2-01 53 条设计预期逐条匹配（spec 与 derived 两组都必须 10
   }
   assert.deepEqual(failures, [], `未通过用例:\n${failures.join('\n')}`);
   const spec = catalogue.cases.filter(item => item.spec).length;
-  assert.equal(spec, 39);
-  assert.equal(catalogue.cases.length - spec, 14);
+  assert.equal(spec, 38, 'RM-CASE-17 随第二个玩法族上线改为派生用例');
+  assert.equal(catalogue.cases.length - spec, 15);
 });
 
 test('T2-02 P03 §4 三条手算算例的软分必须与表格一致', () => {
@@ -46,7 +46,10 @@ test('T2-02 P03 §4 三条手算算例的软分必须与表格一致', () => {
   assert.equal(decision02.softScores?.['RCP-RISK'], 13);
   assert.equal(decision02.softScores?.['RCP-DODGE-COLLECT'], 4);
   assert.equal(decision02.softScores?.['RCP-EXPLORE'], 0);
-  assert.deepEqual([...(decision02.hardFiltered ?? [])].sort(), ['RCP-TIMED', 'RCP-TIMED-RISK'], '计时 base 必须被硬过滤');
+  // 两个计时 base 必须被过滤；生存配方因玩法族不同也一并过滤
+  const filtered = [...(decision02.hardFiltered ?? [])];
+  for (const id of ['RCP-TIMED', 'RCP-TIMED-RISK']) assert.equal(filtered.includes(id), true, `未过滤 ${id}`);
+  for (const id of ['RCP-EXPLORE', 'RCP-RISK', 'RCP-DODGE-COLLECT']) assert.equal(filtered.includes(id), false, `误过滤 ${id}`);
 
   // 算例 2：无守卫 30 秒 → 签名唯一满足 TIMED
   const case03 = catalogue.cases.find(item => item.caseId === 'RM-CASE-03');
@@ -63,13 +66,16 @@ test('T2-02 P03 §4 三条手算算例的软分必须与表格一致', () => {
   assert.equal(decision51.softScores?.['RCP-RISK'], 8);
 });
 
-test('T2-03 反例：只躲避坚持 30 秒就赢必须 unsupported，不得偷换成 TIMED', () => {
+test('T2-03 生存胜利：路由到 survive 玩法族，不得偷换成限时收集', () => {
   const item = catalogue.cases.find(entry => entry.caseId === 'RM-CASE-17');
   assert.ok(item);
   const decision = decideCase(catalogue, item);
-  assert.equal(decision.action, 'unsupported');
-  assert.equal(decision.reasonCode, 'survival_win');
-  assert.equal(decision.recipeId, undefined, '不得落到任何配方');
+  assert.equal(decision.action, 'proceed');
+  assert.equal(decision.recipeId, 'RCP-SURVIVE');
+  assert.equal(decision.recipeId.startsWith('RCP-TIMED'), false, '不得偷换成限时收集');
+  // 明确说"生存"时，不允许落到收集配方
+  const surviveOnly = decideCase(catalogue, { ...item, input: { type: 'text', text: '生存模式，坚持20秒' } } as never);
+  assert.equal(surviveOnly.recipeId, 'RCP-SURVIVE');
 });
 
 test('T2-04 平局按公开规则解，不随机、不看模型 confidence', () => {

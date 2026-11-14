@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { collectRules } from './rules-helper.js';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,13 +23,15 @@ test('T1-01 目录形状与版本冻结', () => {
   assertCatalogueShape(catalogue);
   assert.equal(catalogue.catalogueVersion, 'collect-chase-recipes@1-m0');
   assert.equal(catalogue.runtimeVersion, 'collect-chase@1');
-  assert.equal(catalogue.recipes.length, 5);
+  assert.equal(catalogue.recipes.length, 7, '5 个收集 + 2 个生存');
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').length, 5);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length, 2);
   assert.equal(catalogue.modifiers.length, 7);
   assert.equal(catalogue.layouts.length, 4);
   assert.equal(catalogue.cases.length, 53);
   assert.deepEqual(catalogue.recipes.map(r => r.recipeId),
-    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT']);
-  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4]);
+    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD']);
+  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6]);
 });
 
 test('T1-02 目录半径/世界与 domain 实际实现一致（防漂移）', () => {
@@ -55,13 +58,17 @@ test('T1-03 五个配方默认值与 P03 §2 逐字段一致', () => {
   for (const [recipeId, counts, rules, layout] of expected) {
     const recipe = byId(recipeId);
     assert.deepEqual({ ...recipe.defaults.counts }, counts, `${recipeId} counts`);
-    assert.equal(recipe.defaults.rules.goal.targetScore, rules.goal, `${recipeId} goal`);
-    assert.equal(recipe.defaults.rules.rewards.normalValue, rules.normalValue, `${recipeId} normalValue`);
-    assert.equal(recipe.defaults.rules.rewards.highValue, rules.highValue, `${recipeId} highValue`);
-    assert.equal(recipe.defaults.rules.guards.speed, rules.speed, `${recipeId} speed`);
-    assert.equal(recipe.defaults.rules.guards.detectRadius, rules.detectRadius, `${recipeId} detectRadius`);
-    assert.equal(recipe.defaults.rules.timer.enabled, rules.enabled, `${recipeId} timer.enabled`);
-    assert.equal(recipe.defaults.rules.timer.limit, rules.limit, `${recipeId} timer.limit`);
+    const defaults = recipe.defaults.rules as {
+      goal: { targetScore: number }; rewards: { normalValue: number; highValue: number };
+      guards: { speed: number; detectRadius: number }; timer: { enabled: boolean; limit: number };
+    };
+    assert.equal(defaults.goal.targetScore, rules.goal, `${recipeId} goal`);
+    assert.equal(defaults.rewards.normalValue, rules.normalValue, `${recipeId} normalValue`);
+    assert.equal(defaults.rewards.highValue, rules.highValue, `${recipeId} highValue`);
+    assert.equal(defaults.guards.speed, rules.speed, `${recipeId} speed`);
+    assert.equal(defaults.guards.detectRadius, rules.detectRadius, `${recipeId} detectRadius`);
+    assert.equal(defaults.timer.enabled, rules.enabled, `${recipeId} timer.enabled`);
+    assert.equal(defaults.timer.limit, rules.limit, `${recipeId} timer.limit`);
     assert.equal(recipe.defaults.layoutStrategyId, layout, `${recipeId} layout`);
     assert.equal(recipe.signature.timer, rules.enabled, `${recipeId} signature.timer`);
     assert.ok(counts.guard >= recipe.signature.guards.min && counts.guard <= recipe.signature.guards.max,
@@ -69,7 +76,7 @@ test('T1-03 五个配方默认值与 P03 §2 逐字段一致', () => {
   }
 });
 
-test('T1-04 五个默认作品通过现有 assertDocument 且可玩', () => {
+test('T1-04 七个默认作品（5 收集 + 2 生存）通过现有 assertDocument 且可玩', () => {
   for (const recipe of catalogue.recipes) {
     const document = buildDefaultDocument(catalogue, recipe);
     assert.match(document.project.semanticHash, /^sha256:[0-9a-f]{64}$/);
@@ -78,8 +85,13 @@ test('T1-04 五个默认作品通过现有 assertDocument 且可玩', () => {
     assert.equal(document.project.projectId, `m0-${recipe.recipeId.toLowerCase()}`);
     const playability = validatePlayability(document);
     assert.equal(playability.playable, true, `${recipe.recipeId}: ${JSON.stringify(playability.errors)}`);
-    assert.ok(playability.totalScore >= document.project.rules.goal.targetScore,
-      `${recipe.recipeId} goal ${document.project.rules.goal.targetScore} > total ${playability.totalScore}`);
+    if (document.runtimeVersion === 'collect-chase@1') {
+      assert.ok(playability.totalScore >= document.project.rules.goal.targetScore,
+        `${recipe.recipeId} goal ${document.project.rules.goal.targetScore} > total ${playability.totalScore}`);
+    } else {
+      assert.equal(document.project.rules.survive.seconds >= 10, true, `${recipe.recipeId} 生存秒数`);
+      assert.equal(document.project.scene.entities.some(entity => entity.kind === 'guard'), true, `${recipe.recipeId} 必须有守卫`);
+    }
     const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<EntityKind, number>;
     for (const entity of document.project.scene.entities) counts[entity.kind]++;
     assert.deepEqual(counts, { ...recipe.defaults.counts }, `${recipe.recipeId} entity counts`);
@@ -95,8 +107,8 @@ test('T1-05 K-G01 复现（按 P03 §2 精确钉住，R0 fixture 的差异在 T1
     { project: { scene: { entities: { id: string; kind: EntityKind; x: number; y: number }[] }; rules: Document['project']['rules'] } };
   const fixtureH1 = fixture.project.scene.entities.find(entity => entity.id === 'h1');
   assert.deepEqual([fixtureH1?.x, fixtureH1?.y], [660, 190], 'fixture 侧坐标不应被 M0 改写');
-  assert.equal(fixture.project.rules.rewards.highValue, 3, 'fixture 侧 highValue 不应被 M0 改写');
-  assert.notDeepEqual(document.project.rules.rewards.highValue, fixture.project.rules.rewards.highValue,
+  assert.equal((fixture.project.rules as { rewards: { highValue: number } }).rewards.highValue, 3, 'fixture 侧 highValue 不应被 M0 改写');
+  assert.notDeepEqual(collectRules(document).rewards.highValue, (fixture.project.rules as { rewards: { highValue: number } }).rewards.highValue,
     'K-G01 与 fixture 的 highValue 差异必须仍然存在（否则 D-KG01-01 已过期，需更新登记）');
   assert.deepEqual(coords(document), {
     p: ['player', 80, 270],
@@ -121,15 +133,15 @@ test('T1-06 限时环 RM-CASE-03 布局与 P03 §2 一致', () => {
     ['n1', 160, 160], ['n2', 320, 160], ['n3', 480, 160], ['n4', 640, 160],
     ['n5', 640, 380], ['n6', 480, 380], ['n7', 320, 380], ['n8', 160, 380],
   ]);
-  assert.equal(document.project.rules.timer.enabled, true);
-  assert.equal(document.project.rules.timer.limit, 30);
+  assert.equal(collectRules(document).timer.enabled, true);
+  assert.equal(collectRules(document).timer.limit, 30);
 });
 
 test('T1-07 四个布局的满额锚点池（1/2/3/12）全部合法', () => {
   const full: Record<EntityKind, number> = { player: 1, guard: 2, high: 3, normal: 12 };
   for (const layout of catalogue.layouts) {
     const synthetic: Recipe = {
-      recipeId: 'RCP-SYNTHETIC', name: 'x', stableOrder: 9,
+      recipeId: 'RCP-SYNTHETIC', name: 'x', stableOrder: 9, runtimeVersion: 'collect-chase@1',
       signature: { guards: { min: 1, max: 2 }, timer: false },
       defaults: {
         world: { worldId: 'rect_960_540', width: 960, height: 540 },
@@ -156,10 +168,10 @@ test('T1-08 53 条用例：id 连续、actual 全 null、spec/derived 分层可�
     assert.ok(['proceed', 'unsupported', 'clarify', 'invalid', 'no_authority'].includes(item.expect.action), item.caseId);
   });
   const spec = catalogue.cases.filter(item => item.spec).length;
-  assert.equal(spec, 39, 'spec 来源用例数必须显式固定，改动需同步说明');
-  assert.equal(catalogue.cases.length - spec, 14);
-  // 说明性断言：M0 不允许把用例数的变化藏起来
-  assert.equal(JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')).cases.filter((c: { spec: boolean }) => !c.spec).length, 14);
+  // 39→38：RM-CASE-17（只躲避坚持30秒就赢）随第二个玩法族上线，从 unsupported 改为 proceed，属 M0 派生
+  assert.equal(spec, 38, 'spec 来源用例数必须显式固定，改动需同步说明');
+  assert.equal(catalogue.cases.length - spec, 15);
+  assert.equal(JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')).cases.filter((c: { spec: boolean }) => !c.spec).length, 15);
 });
 
 test('T1-09 关键设计反例被显式登记', () => {
@@ -168,8 +180,9 @@ test('T1-09 关键设计反例被显式登记', () => {
     assert.ok(item, `missing ${id}`);
     return item;
   };
-  assert.equal(byCase('RM-CASE-17').expect.action, 'unsupported');
-  assert.equal(byCase('RM-CASE-17').expect.reasonCode, 'survival_win');
+  // 生存胜利现在是受支持玩法（第二个玩法族），不再是 unsupported
+  assert.equal(byCase('RM-CASE-17').expect.action, 'proceed');
+  assert.equal(byCase('RM-CASE-17').expect.recipeId, 'RCP-SURVIVE');
   assert.equal(byCase('RM-CASE-51').expect.recipeId, 'RCP-RISK');
   assert.deepEqual(byCase('RM-CASE-51').expect.modifiers?.map(m => m.modifierId), ['MOD-RELAXED-GUARDS']);
   assert.equal(byCase('RM-CASE-52').expect.recipeId, 'RCP-EXPLORE');
@@ -197,7 +210,7 @@ test('T1-10 P03 与冻结 fixture 的 K-G01 分歧：裁决侧必须显式、数
   const h1 = risk.defaults.entities.find(entity => entity.id === 'h1');
   assert.deepEqual([h1?.x, h1?.y], record.p03.h1);
   assert.notDeepEqual([h1?.x, h1?.y], record.frozenFixture.h1);
-  assert.equal(risk.defaults.rules.rewards.highValue, record.p03.highValue);
+  assert.equal((risk.defaults.rules as { rewards: { highValue: number } }).rewards.highValue, record.p03.highValue);
 });
 
 test('T1-11 目录内联 defaults 与实际构建出的作品逐点一致', () => {
@@ -207,7 +220,7 @@ test('T1-11 目录内联 defaults 与实际构建出的作品逐点一致', () =
     const inline = [...recipe.defaults.entities].sort((a, b) => (a.id < b.id ? -1 : 1));
     assert.deepEqual(inline, built, `${recipe.recipeId} defaults.entities 与构建结果不一致`);
     assert.deepEqual({ ...recipe.defaults.world }, { worldId: 'rect_960_540', width: 960, height: 540 });
-    assert.equal(recipe.defaults.runtimeVersion, 'collect-chase@1');
+    assert.equal(recipe.defaults.runtimeVersion, document.runtimeVersion);
     assert.deepEqual({ ...recipe.defaults.presentation }, { ...catalogue.defaultPresentation });
   }
 });

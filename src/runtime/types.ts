@@ -34,7 +34,8 @@ export interface ContactWitness {
   readonly contacted: boolean;
 }
 export interface Terminal {
-  readonly reason: 'caught' | 'timeout' | 'win';
+  /** survived：生存模式活够时间 */
+  readonly reason: 'caught' | 'timeout' | 'win' | 'survived';
   readonly caught: boolean; readonly timeout: boolean; readonly goalReached: boolean;
   readonly caughtByEntityIds: readonly string[]; readonly primaryGuardId: string | null;
 }

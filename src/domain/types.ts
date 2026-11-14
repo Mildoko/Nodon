@@ -1,21 +1,43 @@
 export type EntityKind = 'player' | 'guard' | 'normal' | 'high';
 export interface Entity { id: string; kind: EntityKind; x: number; y: number }
 export interface Scene { worldId: 'rect_960_540'; width: 960; height: 540; entities: Entity[] }
-export interface Rules {
+export type RuntimeVersion = 'collect-chase@1' | 'survive@1';
+
+/** 收集追逐（collect-chase@1）的规则 */
+export interface CollectChaseRules {
   goal: { targetScore: number };
   rewards: { normalValue: number; highValue: number };
   guards: { speed: number; detectRadius: number };
   timer: { enabled: boolean; limit: number };
 }
-export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
-export interface Document {
-  formatVersion: '3.0-review.3'; runtimeVersion: 'collect-chase@1'; catalogVersion: 'workshop-core@1';
-  project: {
-    projectId: string; revision: number; title: string; instructions: string; authorNote: string;
-    designIntent: string | null; sourceProject: null; scene: Scene; rules: Rules;
-    presentation: Presentation; semanticHash: string;
-  };
+/** 生存躲避（survive@1）的规则：没有奖励与目标分，只有"活够秒数" */
+export interface SurviveRules {
+  survive: { seconds: number };
+  guards: { speed: number; detectRadius: number };
 }
+/** 兼容别名：现存的 AI 补丁/试验链只作用于 collect-chase */
+export type Rules = CollectChaseRules;
+export type AnyRules = CollectChaseRules | SurviveRules;
+export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
+export interface ProjectBase {
+  projectId: string; revision: number; title: string; instructions: string; authorNote: string;
+  designIntent: string | null; sourceProject: null; scene: Scene;
+  presentation: Presentation; semanticHash: string;
+}
+export interface CollectChaseDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'collect-chase@1'; catalogVersion: 'workshop-core@1';
+  project: ProjectBase & { rules: CollectChaseRules };
+}
+export interface SurviveDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'survive@1'; catalogVersion: 'workshop-core@1';
+  project: ProjectBase & { rules: SurviveRules };
+}
+/** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
+export type Document = CollectChaseDocument | SurviveDocument;
+export const isCollectChase = (document: Document): document is CollectChaseDocument =>
+  document.runtimeVersion === 'collect-chase@1';
+export const isSurvive = (document: Document): document is SurviveDocument =>
+  document.runtimeVersion === 'survive@1';
 export interface ValidationError { code: string; path: string; message: string }
 export class DomainError extends Error {
   readonly code: string;
@@ -34,7 +56,7 @@ export type Operation =
   | { op: 'set_theme'; expectedValue: Presentation; value: Presentation };
 export interface CandidateHashInput {
   projectId: string; requestId: string; baseRevision: number; baseSemanticHash: string;
-  runtimeVersion: 'collect-chase@1'; catalogVersion: 'workshop-core@1';
+  runtimeVersion: RuntimeVersion; catalogVersion: 'workshop-core@1';
   ruleRegistryVersion: 'collect-chase-rules@1'; trialPolicyVersion: 'collect-chase-candidate-trial@2';
   operations: Operation[]; candidateState: { scene: Scene; rules: Rules; presentation: Presentation };
 }

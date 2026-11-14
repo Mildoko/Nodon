@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Ajv } from 'ajv';
 import { DomainError } from '../domain/index.js';
-import type { EntityKind, Presentation, Rules } from '../domain/index.js';
+import type { AnyRules, EntityKind, Presentation, RuntimeVersion } from '../domain/index.js';
 
 export interface Point { readonly x: number; readonly y: number }
 export interface LayoutAnchors {
@@ -15,16 +15,18 @@ export interface Layout { readonly layoutStrategyId: string; readonly name: stri
 export type Counts = Readonly<Record<EntityKind, number>>;
 export interface RecipeDefaults {
   readonly world: { readonly worldId: 'rect_960_540'; readonly width: 960; readonly height: 540 };
-  readonly runtimeVersion: 'collect-chase@1';
+  readonly runtimeVersion: RuntimeVersion;
   readonly presentation: Presentation;
   readonly counts: Counts;
-  readonly rules: Rules;
+  /** collect-chase: {goal,rewards,guards,timer}；survive: {survive,guards} */
+  readonly rules: AnyRules;
   readonly layoutStrategyId: string;
   readonly entities: readonly { readonly id: string; readonly kind: EntityKind; readonly x: number; readonly y: number }[];
 }
 export interface Recipe {
   readonly recipeId: string;
   readonly name: string;
+  readonly runtimeVersion: RuntimeVersion;
   readonly stableOrder: number;
   readonly signature: { readonly guards: { readonly min: number; readonly max: number }; readonly timer: boolean };
   readonly defaults: RecipeDefaults;
@@ -102,7 +104,10 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (input === null || typeof input !== 'object') fail('catalogue must be an object');
   const c = input as Catalogue;
   if (c.catalogueVersion !== 'collect-chase-recipes@1-m0') fail(`unexpected catalogueVersion ${String(c.catalogueVersion)}`);
-  if (c.recipes.length !== 5) fail(`recipes must be 5, got ${c.recipes.length}`);
+  if (c.recipes.length !== 7) fail(`recipes must be 7（5 收集 + 2 生存），got ${c.recipes.length}`);
+  const collectIds = c.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').map(recipe => recipe.recipeId);
+  if (collectIds.length !== 5) fail(`collect-chase 配方必须是 5 个，got ${collectIds.length}`);
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length !== 2) fail('survive 配方必须是 2 个');
   if (c.modifiers.length !== 7) fail(`modifiers must be 7, got ${c.modifiers.length}`);
   if (c.layouts.length !== 4) fail(`layouts must be 4, got ${c.layouts.length}`);
   if (c.cases.length !== 53) fail(`cases must be 53, got ${c.cases.length}`);
@@ -112,6 +117,13 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   const layoutIds = new Set(c.layouts.map(l => l.layoutStrategyId));
   for (const recipe of c.recipes) {
     if (!layoutIds.has(recipe.defaults.layoutStrategyId)) fail(`${recipe.recipeId} references unknown layout`);
+    if (recipe.runtimeVersion !== recipe.defaults.runtimeVersion) fail(`${recipe.recipeId} runtimeVersion 与 defaults 不一致`);
+    if (recipe.runtimeVersion === 'survive@1') {
+      if (!('survive' in recipe.defaults.rules)) fail(`${recipe.recipeId} survive 规则缺少 survive 字段`);
+      if (recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) fail(`${recipe.recipeId} survive 不应有奖励`);
+    } else if (!('goal' in recipe.defaults.rules)) {
+      fail(`${recipe.recipeId} collect-chase 规则缺少 goal`);
+    }
     for (const tag of c.softTags) {
       const row = c.softWeights[tag];
       if (!row) fail(`softWeights missing tag ${tag}`);

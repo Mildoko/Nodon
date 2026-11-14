@@ -1,4 +1,4 @@
-import { assertDocument, DomainError, ENTITY_RADII, validatePlayability } from '../domain/index.js';
+import { assertDocument, DomainError, ENTITY_RADII, validatePlayability, type CollectChaseDocument } from '../domain/index.js';
 import type { Entity } from '../domain/types.js';
 import { asciiCompare, deepFreeze, FrozenMap, FrozenSet } from './immutable.js';
 import { finite, relativeSegmentContact, RuntimeFault } from './geometry.js';
@@ -86,6 +86,9 @@ function diagnosticBase(state: RunState, attemptedTick: number) {
 /** Creates tick zero and one genuine run_started. Document validation is owned by domain. */
 export function createRun(input: unknown, inputContext: RunContext, inputOptions?: RunOptions): RunResult {
   const document = deepFreeze(assertDocument(input));
+  if (document.runtimeVersion !== 'collect-chase@1') {
+    throw new DomainError('E_RUNTIME_UNSUPPORTED', [{ code: 'E_RUNTIME_UNSUPPORTED', path: '/runtimeVersion', message: 'createRun 只处理 collect-chase' }]);
+  }
   const playable = validatePlayability(document);
   if (!playable.playable) throw new DomainError(playable.errors[0]?.code ?? 'E_NOT_PLAYABLE', playable.errors);
   const context = resolveContext(inputContext), options = resolveOptions(inputOptions);
@@ -112,6 +115,7 @@ function at(positions: ReadonlyMap<string, Point>, id: string): Point {
   finite(point.x, point.y); return point;
 }
 function assertNext(state: RunState, positions: ReadonlyMap<string, Point>, collected: ReadonlySet<string>, score: number, chasing: ReadonlySet<string>): void {
+  const rules = (state.document.project.rules as { rewards: { normalValue: number; highValue: number } });
   if (positions.size !== state.document.project.scene.entities.length || !Number.isSafeInteger(score) || score < 0) throw new RuntimeFault('E_RUNTIME_ASSERTION', 'Invalid dynamic state');
   let expectedScore = 0;
   const validRewards = new Set<string>(), validGuards = new Set<string>();
@@ -121,7 +125,7 @@ function assertNext(state: RunState, positions: ReadonlyMap<string, Point>, coll
     if (entity.kind === 'normal' || entity.kind === 'high') {
       validRewards.add(entity.id);
       if (point.x !== entity.x || point.y !== entity.y) throw new RuntimeFault('E_RUNTIME_ASSERTION', 'Reward moved');
-      if (collected.has(entity.id)) expectedScore += entity.kind === 'normal' ? state.document.project.rules.rewards.normalValue : state.document.project.rules.rewards.highValue;
+      if (collected.has(entity.id)) expectedScore += entity.kind === 'normal' ? rules.rewards.normalValue : rules.rewards.highValue;
     } else if (entity.kind === 'guard') validGuards.add(entity.id);
   }
   if ([...collected].some(id => !validRewards.has(id)) || [...chasing].some(id => !validGuards.has(id)) || score !== expectedScore) throw new RuntimeFault('E_RUNTIME_ASSERTION', 'Score or entity membership mismatch');
@@ -129,6 +133,11 @@ function assertNext(state: RunState, positions: ReadonlyMap<string, Point>, coll
 
 /** Pure single fixed tick. The caller owns scheduling, logs, transport, pause diagnostics and IO. */
 export function stepRun(state: RunState, input: Direction): RunResult {
+  // 本实现只处理 collect-chase；survive 走 stepSurvive
+  const collectDocument = state.document as CollectChaseDocument;
+  if (collectDocument.runtimeVersion !== 'collect-chase@1') {
+    throw new RuntimeFault('E_RUNTIME_UNSUPPORTED', 'stepRun 只处理 collect-chase');
+  }
   if (state.status !== 'running' || state.budgetExhausted) return result(state);
   const tick = state.tick + 1;
   try {
@@ -151,7 +160,7 @@ export function stepRun(state: RunState, input: Direction): RunResult {
     };
     const playerStart = at(before, player.id), norm = Math.sqrt(input.x * input.x + input.y * input.y);
     positions.set(player.id, moved(playerStart, norm === 0 ? 0 : input.x / norm * PLAYER_SPEED / 60, norm === 0 ? 0 : input.y / norm * PLAYER_SPEED / 60));
-    const rules = state.document.project.rules;
+    const rules = collectDocument.project.rules;
     for (const guard of guards) {
       const guardStart = at(before, guard.id), dx = playerStart.x - guardStart.x, dy = playerStart.y - guardStart.y;
       const distanceSquared = dx * dx + dy * dy, detectSquared = rules.guards.detectRadius ** 2;

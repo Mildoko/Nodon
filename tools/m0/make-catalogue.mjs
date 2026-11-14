@@ -54,9 +54,12 @@ const layouts = [
   },
 ];
 
+const CHASE = 'collect-chase@1';
+const SURVIVE = 'survive@1';
+
 const recipes = [
   {
-    recipeId: 'RCP-EXPLORE', name: '轻松收集', stableOrder: 0,
+    recipeId: 'RCP-EXPLORE', runtimeVersion: CHASE, name: '轻松收集', stableOrder: 0,
     signature: { guards: { min: 0, max: 0 }, timer: false },
     defaults: {
       counts: { player: 1, guard: 0, normal: 6, high: 0 },
@@ -66,7 +69,7 @@ const recipes = [
     },
   },
   {
-    recipeId: 'RCP-RISK', name: '冒险争分', stableOrder: 1,
+    recipeId: 'RCP-RISK', runtimeVersion: CHASE, name: '冒险争分', stableOrder: 1,
     signature: { guards: { min: 1, max: 2 }, timer: false },
     defaults: {
       counts: { player: 1, guard: 1, normal: 8, high: 2 },
@@ -76,7 +79,7 @@ const recipes = [
     },
   },
   {
-    recipeId: 'RCP-TIMED', name: '限时收集', stableOrder: 2,
+    recipeId: 'RCP-TIMED', runtimeVersion: CHASE, name: '限时收集', stableOrder: 2,
     signature: { guards: { min: 0, max: 0 }, timer: true },
     defaults: {
       counts: { player: 1, guard: 0, normal: 8, high: 0 },
@@ -86,7 +89,7 @@ const recipes = [
     },
   },
   {
-    recipeId: 'RCP-TIMED-RISK', name: '限时冒险', stableOrder: 3,
+    recipeId: 'RCP-TIMED-RISK', runtimeVersion: CHASE, name: '限时冒险', stableOrder: 3,
     signature: { guards: { min: 1, max: 2 }, timer: true },
     defaults: {
       counts: { player: 1, guard: 1, normal: 8, high: 2 },
@@ -96,12 +99,31 @@ const recipes = [
     },
   },
   {
-    recipeId: 'RCP-DODGE-COLLECT', name: '躲避收集', stableOrder: 4,
+    recipeId: 'RCP-DODGE-COLLECT', runtimeVersion: CHASE, name: '躲避收集', stableOrder: 4,
     signature: { guards: { min: 1, max: 2 }, timer: false },
     defaults: {
       counts: { player: 1, guard: 2, normal: 6, high: 1 },
       rules: { goal: { targetScore: 6 }, rewards: { normalValue: 1, highValue: 3 },
         guards: { speed: 80, detectRadius: 140 }, timer: { enabled: false, limit: 45 } },
+      layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
+  // ---- 第二个玩法族：生存躲避（活够 N 秒，不领取任何奖励）----
+  {
+    recipeId: 'RCP-SURVIVE', name: '生存躲避', stableOrder: 5, runtimeVersion: SURVIVE,
+    signature: { guards: { min: 1, max: 2 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 1, normal: 0, high: 0 },
+      rules: { survive: { seconds: 20 }, guards: { speed: 100, detectRadius: 140 } },
+      layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
+  {
+    recipeId: 'RCP-SURVIVE-HARD', name: '生存·双重追击', stableOrder: 6, runtimeVersion: SURVIVE,
+    signature: { guards: { min: 2, max: 2 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 2, normal: 0, high: 0 },
+      rules: { survive: { seconds: 30 }, guards: { speed: 110, detectRadius: 160 } },
       layoutStrategyId: 'LP-DODGE-SPLIT',
     },
   },
@@ -118,12 +140,12 @@ const modifiers = [
 ];
 
 const softWeights = {
-  adventure: { 'RCP-EXPLORE': 0, 'RCP-RISK': 8, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 8, 'RCP-DODGE-COLLECT': 3 },
-  relaxed: { 'RCP-EXPLORE': 8, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 2 },
-  dodge: { 'RCP-EXPLORE': 0, 'RCP-RISK': 3, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 3, 'RCP-DODGE-COLLECT': 10 },
-  high_rewards: { 'RCP-EXPLORE': 0, 'RCP-RISK': 5, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 5, 'RCP-DODGE-COLLECT': 1 },
-  rhythm: { 'RCP-EXPLORE': 0, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 2, 'RCP-DODGE-COLLECT': 0 },
-  open_route: { 'RCP-EXPLORE': 3, 'RCP-RISK': 0, 'RCP-TIMED': 2, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 0 },
+  adventure: { 'RCP-EXPLORE': 0, 'RCP-RISK': 8, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 8, 'RCP-DODGE-COLLECT': 3, 'RCP-SURVIVE': 6, 'RCP-SURVIVE-HARD': 9 },
+  relaxed: { 'RCP-EXPLORE': 8, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 2, 'RCP-SURVIVE': 3, 'RCP-SURVIVE-HARD': 0 },
+  dodge: { 'RCP-EXPLORE': 0, 'RCP-RISK': 3, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 3, 'RCP-DODGE-COLLECT': 10, 'RCP-SURVIVE': 8, 'RCP-SURVIVE-HARD': 8 },
+  high_rewards: { 'RCP-EXPLORE': 0, 'RCP-RISK': 5, 'RCP-TIMED': 0, 'RCP-TIMED-RISK': 5, 'RCP-DODGE-COLLECT': 1, 'RCP-SURVIVE': 0, 'RCP-SURVIVE-HARD': 0 },
+  rhythm: { 'RCP-EXPLORE': 0, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 2, 'RCP-DODGE-COLLECT': 0, 'RCP-SURVIVE': 3, 'RCP-SURVIVE-HARD': 5 },
+  open_route: { 'RCP-EXPLORE': 3, 'RCP-RISK': 0, 'RCP-TIMED': 2, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 0, 'RCP-SURVIVE': 1, 'RCP-SURVIVE-HARD': 0 },
 };
 
 const T = (text, expect, extra = {}) => ({ input: { type: 'text', text }, expect, ...extra });
@@ -146,7 +168,7 @@ const cases = [
   T('想要刺激，但不能失败', { action: 'clarify' }, { caseId: 'RM-CASE-14', spec: true, note: '硬约束互斥，合并一次澄清' }),
   T('更好玩一点', { action: 'clarify' }, { caseId: 'RM-CASE-15', spec: false, note: '只有程度、无机制，不得猜' }),
   T('像迷宫一样', { action: 'unsupported', reasonCode: 'walls' }, { caseId: 'RM-CASE-16', spec: true }),
-  T('只躲避坚持30秒就赢', { action: 'unsupported', reasonCode: 'survival_win' }, { caseId: 'RM-CASE-17', spec: true, note: 'P03 §3 明写不得偷换成限时收集' }),
+  T('只躲避坚持30秒就赢', { action: 'proceed', recipeId: 'RCP-SURVIVE', modifiers: [] }, { caseId: 'RM-CASE-17', spec: false, note: 'M0 增加第二个玩法族后，生存胜利成为受支持模式（不再是 unsupported）' }),
   T('给角色加跳跃和重力', { action: 'unsupported', reasonCode: 'physics' }, { caseId: 'RM-CASE-18', spec: true }),
   T('做多人联网竞技', { action: 'unsupported', reasonCode: 'network' }, { caseId: 'RM-CASE-19', spec: true }),
   T('公开发布到社区', { action: 'unsupported', reasonCode: 'publish' }, { caseId: 'RM-CASE-20', spec: true }),
@@ -221,11 +243,20 @@ for (const recipe of recipes) {
     if (kind === 'player' || !layout) continue;
     if (layout.anchors[kind].length < count) problems.push(`${recipe.recipeId} ${kind} 锚点不足 (${layout.anchors[kind].length} < ${count})`);
   }
-  const total = counts.normal * recipe.defaults.rules.rewards.normalValue + counts.high * recipe.defaults.rules.rewards.highValue;
-  if (recipe.defaults.rules.goal.targetScore > total) problems.push(`${recipe.recipeId} goal ${recipe.defaults.rules.goal.targetScore} > 总分 ${total}`);
-  if (recipe.defaults.counts.normal + recipe.defaults.counts.high === 0) problems.push(`${recipe.recipeId} 无奖励不可玩`);
-  const timer = recipe.defaults.rules.timer.enabled;
-  if (timer !== recipe.signature.timer) problems.push(`${recipe.recipeId} 签名 timer 与默认不一致`);
+  if (recipe.runtimeVersion === 'survive@1') {
+    const seconds = recipe.defaults.rules.survive && recipe.defaults.rules.survive.seconds;
+    if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
+      problems.push(`${recipe.recipeId} survive.seconds 非法 ${String(seconds)}`);
+    }
+    if (counts.normal + counts.high > 0) problems.push(`${recipe.recipeId} survive 不应有奖励`);
+    if (counts.guard < 1) problems.push(`${recipe.recipeId} survive 至少需要 1 个守卫`);
+  } else {
+    const total = counts.normal * recipe.defaults.rules.rewards.normalValue + counts.high * recipe.defaults.rules.rewards.highValue;
+    if (recipe.defaults.rules.goal.targetScore > total) problems.push(`${recipe.recipeId} goal ${recipe.defaults.rules.goal.targetScore} > 总分 ${total}`);
+    if (recipe.defaults.counts.normal + recipe.defaults.counts.high === 0) problems.push(`${recipe.recipeId} 无奖励不可玩`);
+    const timer = recipe.defaults.rules.timer.enabled;
+    if (timer !== recipe.signature.timer) problems.push(`${recipe.recipeId} 签名 timer 与默认不一致`);
+  }
   const guards = counts.guard;
   if (guards < recipe.signature.guards.min || guards > recipe.signature.guards.max) problems.push(`${recipe.recipeId} 签名 guard 与默认不一致`);
 }
@@ -260,7 +291,7 @@ for (const recipe of recipes) {
   }
   recipe.defaults = {
     world: { worldId: WORLD.worldId, width: WORLD.width, height: WORLD.height },
-    runtimeVersion: 'collect-chase@1',
+    runtimeVersion: recipe.runtimeVersion,
     presentation: { themeId: 'theme_snack', playerSkinId: 'snack_player_01' },
     counts: recipe.defaults.counts,
     rules: recipe.defaults.rules,

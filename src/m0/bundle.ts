@@ -59,6 +59,7 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   const immutable = read('immutable.js');
   const geometry = read('geometry.js');
   const runtime = read('runtime.js');
+  const survive = read('survive.js');
   const domainTypes = { path: `${distRoot}/src/domain/types.js`, text: readFileSync(`${distRoot}/src/domain/types.js`, 'utf8') };
   const domainJson = { path: `${distRoot}/src/domain/json.js`, text: readFileSync(`${distRoot}/src/domain/json.js`, 'utf8') };
 
@@ -71,8 +72,9 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     stripModuleSyntax(immutable.text, immutable.path),
     stripModuleSyntax(geometry.text, geometry.path),
     stripModuleSyntax(runtime.text, runtime.path),
+    stripModuleSyntax(survive.text, survive.path),
   ];
-  for (const symbol of ['createRun', 'stepRun', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
+  for (const symbol of ['createRun', 'stepRun', 'createSurviveRun', 'stepSurvive', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
     'FrozenMap', 'FrozenSet', 'deepFreeze', 'RuntimeFault', 'relativeSegmentContact']) {
     if (!new RegExp(`(function|class|const)\\s+${symbol}\\b`).test(parts.join('\n'))) {
       throw new Error(`E_BUNDLE_SYMBOL ${symbol}`);

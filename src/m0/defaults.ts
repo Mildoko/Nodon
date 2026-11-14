@@ -49,7 +49,7 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
   };
   const draft = {
     formatVersion: catalogue.formatVersion,
-    runtimeVersion: catalogue.runtimeVersion,
+    runtimeVersion: recipe.defaults.runtimeVersion,
     catalogVersion: catalogue.catalogVersion,
     project: {
       projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,

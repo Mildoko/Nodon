@@ -4,193 +4,984 @@
   "title": "M0 recipe catalogue",
   "type": "object",
   "additionalProperties": false,
-  "required": ["catalogueVersion", "runtimeVersion", "formatVersion", "catalogVersion", "generatedBy", "world", "radii",
-    "spacingExtra", "allowedPresentations", "defaultPresentation", "entityIdPattern", "budgets", "softTags",
-    "softWeights", "tieBreak", "layouts", "recipes", "modifiers", "cases", "knownDiscrepancies"],
+  "required": [
+    "catalogueVersion",
+    "runtimeVersion",
+    "formatVersion",
+    "catalogVersion",
+    "generatedBy",
+    "world",
+    "radii",
+    "spacingExtra",
+    "allowedPresentations",
+    "defaultPresentation",
+    "entityIdPattern",
+    "budgets",
+    "softTags",
+    "softWeights",
+    "tieBreak",
+    "layouts",
+    "recipes",
+    "modifiers",
+    "cases",
+    "knownDiscrepancies"
+  ],
   "properties": {
-    "catalogueVersion": { "const": "collect-chase-recipes@1-m0" },
-    "runtimeVersion": { "const": "collect-chase@1" },
-    "formatVersion": { "type": "string", "minLength": 1 },
-    "catalogVersion": { "type": "string", "minLength": 1 },
-    "generatedBy": { "type": "string", "minLength": 1 },
-    "sourceOfTruth": { "type": "string", "minLength": 1 },
+    "catalogueVersion": {
+      "const": "collect-chase-recipes@1-m0"
+    },
+    "runtimeVersion": {
+      "const": "collect-chase@1"
+    },
+    "formatVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "catalogVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generatedBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceOfTruth": {
+      "type": "string",
+      "minLength": 1
+    },
     "world": {
-      "type": "object", "additionalProperties": false,
-      "required": ["worldId", "width", "height", "minX", "maxX", "minY", "maxY", "grid"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "worldId",
+        "width",
+        "height",
+        "minX",
+        "maxX",
+        "minY",
+        "maxY",
+        "grid"
+      ],
       "properties": {
-        "worldId": { "const": "rect_960_540" }, "width": { "const": 960 }, "height": { "const": 540 },
-        "minX": { "type": "integer" }, "maxX": { "type": "integer" },
-        "minY": { "type": "integer" }, "maxY": { "type": "integer" }, "grid": { "type": "integer", "minimum": 1 }
+        "worldId": {
+          "const": "rect_960_540"
+        },
+        "width": {
+          "const": 960
+        },
+        "height": {
+          "const": 540
+        },
+        "minX": {
+          "type": "integer"
+        },
+        "maxX": {
+          "type": "integer"
+        },
+        "minY": {
+          "type": "integer"
+        },
+        "maxY": {
+          "type": "integer"
+        },
+        "grid": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "radii": {
-      "type": "object", "additionalProperties": false, "required": ["player", "guard", "normal", "high"],
-      "properties": { "player": { "const": 12 }, "guard": { "const": 14 }, "normal": { "const": 10 }, "high": { "const": 10 } }
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player",
+        "guard",
+        "normal",
+        "high"
+      ],
+      "properties": {
+        "player": {
+          "const": 12
+        },
+        "guard": {
+          "const": 14
+        },
+        "normal": {
+          "const": 10
+        },
+        "high": {
+          "const": 10
+        }
+      }
     },
-    "spacingExtra": { "const": 4 },
+    "spacingExtra": {
+      "const": 4
+    },
     "allowedPresentations": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["themeId", "playerSkinId"],
-        "properties": { "themeId": { "enum": ["theme_snack", "theme_r0_contrast"] }, "playerSkinId": { "const": "snack_player_01" } }
-      }
-    },
-    "defaultPresentation": {
-      "type": "object", "additionalProperties": false, "required": ["themeId", "playerSkinId"],
-      "properties": { "themeId": { "enum": ["theme_snack", "theme_r0_contrast"] }, "playerSkinId": { "const": "snack_player_01" } }
-    },
-    "entityIdPattern": {
-      "type": "object", "additionalProperties": false, "required": ["player", "guard", "high", "normal"],
-      "properties": { "player": { "const": "p" }, "guard": { "const": "g{n}" }, "high": { "const": "h{n}" }, "normal": { "const": "n{n}" } }
-    },
-    "budgets": {
-      "type": "object", "additionalProperties": false,
-      "required": ["maxTotal", "player", "guard", "normal", "high", "goalMax", "scoreCeiling"],
-      "properties": {
-        "maxTotal": { "const": 18 }, "player": { "const": 1 }, "guard": { "const": 2 },
-        "normal": { "const": 12 }, "high": { "const": 3 }, "goalMax": { "const": 99 }, "scoreCeiling": { "type": "integer" }
-      }
-    },
-    "softTags": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
-    "softWeights": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } } },
-    "tieBreak": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
-    "layouts": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/layout" } },
-    "recipes": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/recipe" } },
-    "modifiers": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/modifier" } },
-    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/case" } },
-    "knownDiscrepancies": { "type": "array", "items": { "$ref": "#/definitions/discrepancy" } }
-  },
-  "definitions": {
-    "point": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer" } },
-    "layout": {
-      "type": "object", "additionalProperties": false, "required": ["layoutStrategyId", "name", "anchors"],
-      "properties": {
-        "layoutStrategyId": { "type": "string", "pattern": "^LP-[A-Z-]+$" }, "name": { "type": "string", "minLength": 1 },
-        "anchors": {
-          "type": "object", "additionalProperties": false, "required": ["player", "guard", "high", "normal"],
-          "properties": {
-            "player": { "type": "array", "items": { "$ref": "#/definitions/point" } },
-            "guard": { "type": "array", "items": { "$ref": "#/definitions/point" } },
-            "high": { "type": "array", "items": { "$ref": "#/definitions/point" } },
-            "normal": { "type": "array", "items": { "$ref": "#/definitions/point" } }
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "themeId",
+          "playerSkinId"
+        ],
+        "properties": {
+          "themeId": {
+            "enum": [
+              "theme_snack",
+              "theme_r0_contrast"
+            ]
+          },
+          "playerSkinId": {
+            "const": "snack_player_01"
           }
         }
       }
     },
-    "rules": {
-      "type": "object", "additionalProperties": false, "required": ["goal", "rewards", "guards", "timer"],
+    "defaultPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "themeId",
+        "playerSkinId"
+      ],
       "properties": {
-        "goal": { "type": "object", "additionalProperties": false, "required": ["targetScore"], "properties": { "targetScore": { "type": "integer", "minimum": 1, "maximum": 99 } } },
-        "rewards": { "type": "object", "additionalProperties": false, "required": ["normalValue", "highValue"], "properties": { "normalValue": { "type": "integer", "minimum": 1, "maximum": 3 }, "highValue": { "type": "integer", "minimum": 2, "maximum": 9 } } },
-        "guards": { "type": "object", "additionalProperties": false, "required": ["speed", "detectRadius"], "properties": { "speed": { "type": "integer", "minimum": 20, "maximum": 180 }, "detectRadius": { "type": "integer", "minimum": 60, "maximum": 300 } } },
-        "timer": { "type": "object", "additionalProperties": false, "required": ["enabled", "limit"], "properties": { "enabled": { "type": "boolean" }, "limit": { "type": "integer", "minimum": 15, "maximum": 120 } } }
-      }
-    },
-    "counts": {
-      "type": "object", "additionalProperties": false, "required": ["player", "guard", "normal", "high"],
-      "properties": {
-        "player": { "const": 1 }, "guard": { "type": "integer", "minimum": 0, "maximum": 2 },
-        "normal": { "type": "integer", "minimum": 0, "maximum": 12 }, "high": { "type": "integer", "minimum": 0, "maximum": 3 }
-      }
-    },
-    "recipe": {
-      "type": "object", "additionalProperties": false, "required": ["recipeId", "name", "stableOrder", "signature", "defaults"],
-      "properties": {
-        "recipeId": { "type": "string", "pattern": "^RCP-[A-Z-]+$" }, "name": { "type": "string", "minLength": 1 },
-        "stableOrder": { "type": "integer", "minimum": 0 },
-        "signature": {
-          "type": "object", "additionalProperties": false, "required": ["guards", "timer"],
-          "properties": {
-            "guards": { "type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": { "min": { "type": "integer", "minimum": 0 }, "max": { "type": "integer", "minimum": 0 } } },
-            "timer": { "type": "boolean" }
-          }
+        "themeId": {
+          "enum": [
+            "theme_snack",
+            "theme_r0_contrast"
+          ]
         },
-        "defaults": {
-          "type": "object", "additionalProperties": false,
-          "required": ["world", "runtimeVersion", "presentation", "counts", "rules", "layoutStrategyId", "entities"],
+        "playerSkinId": {
+          "const": "snack_player_01"
+        }
+      }
+    },
+    "entityIdPattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player",
+        "guard",
+        "high",
+        "normal"
+      ],
+      "properties": {
+        "player": {
+          "const": "p"
+        },
+        "guard": {
+          "const": "g{n}"
+        },
+        "high": {
+          "const": "h{n}"
+        },
+        "normal": {
+          "const": "n{n}"
+        }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxTotal",
+        "player",
+        "guard",
+        "normal",
+        "high",
+        "goalMax",
+        "scoreCeiling"
+      ],
+      "properties": {
+        "maxTotal": {
+          "const": 18
+        },
+        "player": {
+          "const": 1
+        },
+        "guard": {
+          "const": 2
+        },
+        "normal": {
+          "const": 12
+        },
+        "high": {
+          "const": 3
+        },
+        "goalMax": {
+          "const": 99
+        },
+        "scoreCeiling": {
+          "type": "integer"
+        }
+      }
+    },
+    "softTags": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "softWeights": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tieBreak": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "layouts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/layout"
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/recipe"
+      }
+    },
+    "modifiers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/modifier"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/case"
+      }
+    },
+    "knownDiscrepancies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/discrepancy"
+      }
+    }
+  },
+  "definitions": {
+    "point": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer"
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "layoutStrategyId",
+        "name",
+        "anchors"
+      ],
+      "properties": {
+        "layoutStrategyId": {
+          "type": "string",
+          "pattern": "^LP-[A-Z-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "anchors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "player",
+            "guard",
+            "high",
+            "normal"
+          ],
           "properties": {
-            "world": {
-              "type": "object", "additionalProperties": false, "required": ["worldId", "width", "height"],
-              "properties": { "worldId": { "const": "rect_960_540" }, "width": { "const": 960 }, "height": { "const": 540 } }
-            },
-            "runtimeVersion": { "const": "collect-chase@1" },
-            "presentation": {
-              "type": "object", "additionalProperties": false, "required": ["themeId", "playerSkinId"],
-              "properties": { "themeId": { "enum": ["theme_snack", "theme_r0_contrast"] }, "playerSkinId": { "const": "snack_player_01" } }
-            },
-            "counts": { "$ref": "#/definitions/counts" },
-            "rules": { "$ref": "#/definitions/rules" },
-            "layoutStrategyId": { "type": "string", "pattern": "^LP-[A-Z-]+$" },
-            "entities": {
-              "type": "array", "minItems": 2, "maxItems": 18,
+            "player": {
+              "type": "array",
               "items": {
-                "type": "object", "additionalProperties": false, "required": ["id", "kind", "x", "y"],
-                "properties": {
-                  "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
-                  "kind": { "enum": ["player", "guard", "normal", "high"] },
-                  "x": { "type": "integer", "minimum": 20, "maximum": 940 },
-                  "y": { "type": "integer", "minimum": 20, "maximum": 520 }
-                }
+                "$ref": "#/definitions/point"
+              }
+            },
+            "guard": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/point"
+              }
+            },
+            "high": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/point"
+              }
+            },
+            "normal": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/point"
               }
             }
           }
         }
       }
     },
-    "modifier": {
-      "type": "object", "additionalProperties": false, "required": ["modifierId", "writes", "note"],
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goal",
+        "rewards",
+        "guards",
+        "timer"
+      ],
       "properties": {
-        "modifierId": { "type": "string", "pattern": "^MOD-[A-Z-]+$" },
-        "writes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
-        "note": { "type": "string", "minLength": 1 }
+        "goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "targetScore"
+          ],
+          "properties": {
+            "targetScore": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          }
+        },
+        "rewards": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "normalValue",
+            "highValue"
+          ],
+          "properties": {
+            "normalValue": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "highValue": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9
+            }
+          }
+        },
+        "guards": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "speed",
+            "detectRadius"
+          ],
+          "properties": {
+            "speed": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 180
+            },
+            "detectRadius": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 300
+            }
+          }
+        },
+        "timer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "limit"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 120
+            }
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player",
+        "guard",
+        "normal",
+        "high"
+      ],
+      "properties": {
+        "player": {
+          "const": 1
+        },
+        "guard": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "normal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "high": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recipeId",
+        "name",
+        "runtimeVersion",
+        "stableOrder",
+        "signature",
+        "defaults"
+      ],
+      "properties": {
+        "recipeId": {
+          "type": "string",
+          "pattern": "^RCP-[A-Z-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stableOrder": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "guards",
+            "timer"
+          ],
+          "properties": {
+            "guards": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "min",
+                "max"
+              ],
+              "properties": {
+                "min": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "timer": {
+              "type": "boolean"
+            }
+          }
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "world",
+            "runtimeVersion",
+            "presentation",
+            "counts",
+            "rules",
+            "layoutStrategyId",
+            "entities"
+          ],
+          "properties": {
+            "world": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "worldId",
+                "width",
+                "height"
+              ],
+              "properties": {
+                "worldId": {
+                  "const": "rect_960_540"
+                },
+                "width": {
+                  "const": 960
+                },
+                "height": {
+                  "const": 540
+                }
+              }
+            },
+            "runtimeVersion": {
+              "enum": [
+                "collect-chase@1",
+                "survive@1"
+              ]
+            },
+            "presentation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "themeId",
+                "playerSkinId"
+              ],
+              "properties": {
+                "themeId": {
+                  "enum": [
+                    "theme_snack",
+                    "theme_r0_contrast"
+                  ]
+                },
+                "playerSkinId": {
+                  "const": "snack_player_01"
+                }
+              }
+            },
+            "counts": {
+              "$ref": "#/definitions/counts"
+            },
+            "rules": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "goal",
+                    "rewards",
+                    "guards",
+                    "timer"
+                  ],
+                  "properties": {
+                    "goal": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "targetScore"
+                      ],
+                      "properties": {
+                        "targetScore": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        }
+                      }
+                    },
+                    "rewards": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "normalValue",
+                        "highValue"
+                      ],
+                      "properties": {
+                        "normalValue": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3
+                        },
+                        "highValue": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 9
+                        }
+                      }
+                    },
+                    "guards": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "speed",
+                        "detectRadius"
+                      ],
+                      "properties": {
+                        "speed": {
+                          "type": "integer",
+                          "minimum": 20,
+                          "maximum": 180
+                        },
+                        "detectRadius": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 300
+                        }
+                      }
+                    },
+                    "timer": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "enabled",
+                        "limit"
+                      ],
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 15,
+                          "maximum": 120
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/definitions/surviveRules"
+                }
+              ]
+            },
+            "layoutStrategyId": {
+              "type": "string",
+              "pattern": "^LP-[A-Z-]+$"
+            },
+            "entities": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 18,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "kind",
+                  "x",
+                  "y"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                  },
+                  "kind": {
+                    "enum": [
+                      "player",
+                      "guard",
+                      "normal",
+                      "high"
+                    ]
+                  },
+                  "x": {
+                    "type": "integer",
+                    "minimum": 20,
+                    "maximum": 940
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 20,
+                    "maximum": 520
+                  }
+                }
+              }
+            }
+          }
+        },
+        "runtimeVersion": {
+          "enum": [
+            "collect-chase@1",
+            "survive@1"
+          ]
+        }
+      }
+    },
+    "modifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modifierId",
+        "writes",
+        "note"
+      ],
+      "properties": {
+        "modifierId": {
+          "type": "string",
+          "pattern": "^MOD-[A-Z-]+$"
+        },
+        "writes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "case": {
-      "type": "object", "additionalProperties": false, "required": ["input", "expect", "spec", "actual", "caseId"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "expect",
+        "spec",
+        "actual",
+        "caseId"
+      ],
       "properties": {
-        "caseId": { "type": "string", "pattern": "^RM-CASE-[0-9]{2}$" },
+        "caseId": {
+          "type": "string",
+          "pattern": "^RM-CASE-[0-9]{2}$"
+        },
         "input": {
           "oneOf": [
-            { "type": "object", "additionalProperties": false, "required": ["type", "text"], "properties": { "type": { "const": "text" }, "text": { "type": "string" } } },
-            { "type": "object", "additionalProperties": false, "required": ["type", "choice"], "properties": { "type": { "const": "choice" }, "choice": { "type": "object", "additionalProperties": { "type": "string" } } } }
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "text"
+              ],
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "choice"
+              ],
+              "properties": {
+                "type": {
+                  "const": "choice"
+                },
+                "choice": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           ]
         },
         "expect": {
-          "type": "object", "additionalProperties": false,
-          "required": ["action"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
           "properties": {
-            "action": { "enum": ["proceed", "unsupported", "clarify", "invalid", "no_authority"] },
-            "recipeId": { "type": "string", "pattern": "^RCP-[A-Z-]+$" },
-            "modifiers": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["modifierId"], "properties": { "modifierId": { "type": "string", "pattern": "^MOD-[A-Z-]+$" } } } },
-            "reasonCode": { "type": "string", "minLength": 1 },
-            "notes": { "type": "string" },
-            "presentation": {
-              "type": "object", "additionalProperties": false, "required": ["themeId", "playerSkinId"],
-              "properties": { "themeId": { "enum": ["theme_snack", "theme_r0_contrast"] }, "playerSkinId": { "const": "snack_player_01" } }
+            "action": {
+              "enum": [
+                "proceed",
+                "unsupported",
+                "clarify",
+                "invalid",
+                "no_authority"
+              ]
             },
-            "omitted": { "type": "array", "items": { "type": "string" } },
-            "mustNotClaim": { "type": "array", "items": { "type": "string" } }
+            "recipeId": {
+              "type": "string",
+              "pattern": "^RCP-[A-Z-]+$"
+            },
+            "modifiers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modifierId"
+                ],
+                "properties": {
+                  "modifierId": {
+                    "type": "string",
+                    "pattern": "^MOD-[A-Z-]+$"
+                  }
+                }
+              }
+            },
+            "reasonCode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "notes": {
+              "type": "string"
+            },
+            "presentation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "themeId",
+                "playerSkinId"
+              ],
+              "properties": {
+                "themeId": {
+                  "enum": [
+                    "theme_snack",
+                    "theme_r0_contrast"
+                  ]
+                },
+                "playerSkinId": {
+                  "const": "snack_player_01"
+                }
+              }
+            },
+            "omitted": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mustNotClaim": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
-        "spec": { "type": "boolean" },
-        "actual": { "type": "null" },
-        "note": { "type": "string" }
+        "spec": {
+          "type": "boolean"
+        },
+        "actual": {
+          "type": "null"
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "discrepancy": {
-      "type": "object", "additionalProperties": false, "required": ["id", "note", "resolution"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "note",
+        "resolution"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "note": { "type": "string", "minLength": 1 },
-        "p03": { "type": "object" },
-        "frozenFixture": { "type": "object" },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "p03": {
+          "type": "object"
+        },
+        "frozenFixture": {
+          "type": "object"
+        },
         "resolution": {
-          "type": "object", "additionalProperties": false, "required": ["side", "rationale", "decidedIn", "pendingHumanConfirm"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "side",
+            "rationale",
+            "decidedIn",
+            "pendingHumanConfirm"
+          ],
           "properties": {
-            "side": { "enum": ["p03", "frozenFixture"] },
-            "rationale": { "type": "string", "minLength": 1 },
-            "decidedIn": { "type": "string", "minLength": 1 },
-            "pendingHumanConfirm": { "type": "boolean" }
+            "side": {
+              "enum": [
+                "p03",
+                "frozenFixture"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1
+            },
+            "decidedIn": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pendingHumanConfirm": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "surviveRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "survive",
+        "guards"
+      ],
+      "properties": {
+        "survive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "seconds": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 300,
+              "multipleOf": 5
+            }
+          }
+        },
+        "guards": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "speed",
+            "detectRadius"
+          ],
+          "properties": {
+            "speed": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 180
+            },
+            "detectRadius": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 300
+            }
           }
         }
       }
