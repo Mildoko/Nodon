@@ -166,7 +166,7 @@ test('T2-09 verifier R1 发现的 4 类语义反转已修（回归锁）', () =>
   const negatedHighDecision = select(catalogue, negatedHigh);
   assert.equal(negatedHighDecision.action, 'proceed');
   assert.equal(negatedHighDecision.recipeId, 'RCP-EXPLORE');
-  assert.deepEqual(sorted(negatedHighDecision.modifiers), 'MOD-REWARDS');
+  assert.deepEqual(sorted(negatedHighDecision.modifiers), 'MOD-COUNTS,MOD-REWARDS');
   // 类别完全缺失时才澄清
   const noCategory = parseBrief('每个4分');
   assert.ok(noCategory.ambiguities.includes('per_unit_category'));

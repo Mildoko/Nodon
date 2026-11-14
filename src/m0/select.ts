@@ -178,7 +178,7 @@ export function modifiersFor(catalogue: Catalogue, brief: Brief, recipe: Recipe)
     const { counts, rules } = recipe.defaults;
     return counts.normal * rules.rewards.normalValue + counts.high * rules.rewards.highValue < brief.goal;
   })();
-  if (numericCounts || goalNeedsCounts) emitted.push('MOD-COUNTS');
+  if (numericCounts || goalNeedsCounts || brief.forbiddenKinds.length > 0) emitted.push('MOD-COUNTS');
   if (brief.normalValue !== undefined || brief.highValue !== undefined) emitted.push('MOD-REWARDS');
   if (brief.goal !== undefined) emitted.push('MOD-GOAL');
   if (brief.timerLimit !== undefined) emitted.push('MOD-TIMER-LIMIT');

@@ -24,13 +24,23 @@ const MUST_PROCEED: readonly (readonly [string, string, string])[] = [
   ['三个特别奖励每个4分', 'RCP-RISK', 'MOD-COUNTS,MOD-REWARDS'],
   ['特别奖励每个4分', 'RCP-RISK', 'MOD-REWARDS'],
   ['两个普通奖励每个1分', 'RCP-EXPLORE', 'MOD-COUNTS,MOD-REWARDS'],
-  ['不要特别奖励，普通奖励3分', 'RCP-EXPLORE', 'MOD-REWARDS'],
+  ['不要特别奖励，普通奖励3分', 'RCP-EXPLORE', 'MOD-COUNTS,MOD-REWARDS'],
   ['三个特别奖励，每个4分', 'RCP-RISK', 'MOD-COUNTS,MOD-REWARDS'],
   ['想冒险，把 n1 放到 (700,270)', 'RCP-RISK', 'MOD-LAYOUT'],
   ['轻松一点、不要守卫、30秒', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['不是不限时，限时30秒', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['限时1分钟', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['限时1.5分钟', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
+  ['不需要限时', 'RCP-EXPLORE', ''],
+  ['不想要限时', 'RCP-EXPLORE', ''],
+  ['不用计时', 'RCP-EXPLORE', ''],
+  ['不需要限时30秒', 'RCP-EXPLORE', ''],
+  ['不要限时1分钟', 'RCP-EXPLORE', ''],
+  ['别限时30秒', 'RCP-EXPLORE', ''],
+  ['不要倒计时', 'RCP-EXPLORE', ''],
+  ['不要特别奖励，想冒险', 'RCP-RISK', 'MOD-COUNTS'],
+  ['两个守卫，不要特别奖励', 'RCP-DODGE-COLLECT', 'MOD-COUNTS'],
+  ['两个守卫，不要普通奖励', 'RCP-DODGE-COLLECT', 'MOD-COUNTS'],
   ['别太乱、守卫要警觉，不限时', 'RCP-RISK', ''],
   ['无敌的守卫追我，不限时', 'RCP-RISK', ''],
   ['帮我优化一下，两个守卫，速度80', 'RCP-DODGE-COLLECT', 'MOD-COUNTS,MOD-GUARD-TUNING'],
@@ -134,4 +144,39 @@ test('T2-16 additive 指标：小数分钟按秒换算且仍受步长约束', ()
   const offGrid = select(catalogue, parseBrief('限时1.4分钟'));
   assert.equal(offGrid.action, 'invalid');
   assert.equal(offGrid.reasonCode, 'timer_step');
+});
+
+test('T2-17 计时维度的否定与丢弃时长（verifier R6 N-1/N-2）', () => {
+  for (const text of ['不需要限时', '不想要限时', '不用计时', '不需要计时', '不要倒计时', '别给我限时']) {
+    const brief = parseBrief(text);
+    assert.equal(brief.timerEnabled, false, text);
+    assert.equal(brief.timerLimit, undefined, `${text} 不得留下被丢弃的时长`);
+    assert.equal(select(catalogue, brief).recipeId, 'RCP-EXPLORE', text);
+  }
+  // 双重否定是「要限时」，不是冲突
+  const doubleNegated = parseBrief('不是不限时，限时30秒');
+  assert.equal(doubleNegated.timerEnabled, true);
+  assert.equal(doubleNegated.timerLimit, 30);
+  assert.equal(select(catalogue, doubleNegated).recipeId, 'RCP-TIMED');
+});
+
+test('T2-18 奖励类别被否定时必须显式清零，不得沿用配方默认（verifier R6 N-3）', () => {
+  const high = parseBrief('不要特别奖励，想冒险');
+  assert.deepEqual([...high.forbiddenKinds], ['high']);
+  const decision = select(catalogue, high);
+  assert.equal(decision.recipeId, 'RCP-RISK');
+  assert.equal((decision.modifiers ?? []).includes('MOD-COUNTS'), true, '禁止某类奖励时必须写 counts');
+  const normal = parseBrief('两个守卫，不要普通奖励');
+  assert.deepEqual([...normal.forbiddenKinds], ['normal']);
+  assert.equal((select(catalogue, normal).modifiers ?? []).includes('MOD-COUNTS'), true);
+});
+
+test('T2-19 引用不存在的实体槽位必须拒绝，不得静默产出布局写', () => {
+  for (const text of ['把 n13 放到 (700,270)', '把 h4 放到 (700,270)', '把 g3 放到 (700,270)']) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'invalid', text);
+    assert.equal(decision.reasonCode, 'entity_not_found', text);
+  }
+  assert.equal(select(catalogue, parseBrief('把 n12 放到 (700,270)')).action, 'proceed');
+  assert.equal(select(catalogue, parseBrief('把 n9 放到 (700,270)')).action, 'proceed');
 });

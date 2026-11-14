@@ -41,6 +41,7 @@ export interface Brief {
     readonly optional: readonly string[];
     readonly descriptive: readonly string[];
   };
+  readonly forbiddenKinds: readonly ('guard' | 'normal' | 'high')[];
   readonly ambiguities: readonly string[];
   readonly invalid?: string;
   readonly unsupported?: string;
@@ -63,7 +64,7 @@ export function toInt(token: string | undefined): number | null {
 }
 const NUM = String.raw`(\d+|[一二两三四五六七八九十]{1,3})`;
 const GREETING = /^(你好|您好|hi|hello|嗨|在吗|谢谢|测试|ok)$/i;
-const NEGATION = /(不要|不需要|不想要|不用|别要|别加|别设|别建|别放|别搞|别来|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
+const NEGATION = /(不要|不需要|不想要|不用|别要|别加|别设|别建|别放|别搞|别来|别给|别让|别弄|别做|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
 const HARD_SEPARATORS = /[，,。;；、！？!?：:\n]/;
 const CJK = /[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/;
 
@@ -95,6 +96,10 @@ export function splitClauses(text: string): Clause[] {
 function negatedBefore(clause: string, index: number): boolean {
   return NEGATION.test(clause.slice(Math.max(0, index - 8), index));
 }
+/** 时长等数值只认「紧邻前置否定」，避免“无守卫30秒”被 8 字窗误伤。 */
+function directlyNegatedBefore(clause: string, index: number): boolean {
+  return /(不要|不需要|不想要|不用|别|没有|没)\s*$/.test(clause.slice(Math.max(0, index - 6), index));
+}
 function suffixedByNegation(clause: string, index: number, length: number): boolean {
   return /^[^，。]{0,4}(不要了|不要|不用了|不需要|取消)/.test(clause.slice(index + length, index + length + 8));
 }
@@ -124,6 +129,22 @@ function firstHit(clauses: readonly Clause[], pattern: RegExp, options: { readon
   return null;
 }
 const num = (hit: Hit | null): number | null => (hit === null ? null : toInt(hit.match[1]));
+
+interface CueState { readonly positive: boolean; readonly negated: boolean }
+/** 在一组子句里检测某个提示词的正向/否定出现。 */
+function cueState(clauses: readonly Clause[], pattern: RegExp): CueState {
+  let positive = false;
+  let negated = false;
+  for (const clause of clauses) {
+    const scan = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+    let match: RegExpExecArray | null;
+    while ((match = scan.exec(clause.text)) !== null) {
+      if (negatedBefore(clause.text, match.index) || suffixedByNegation(clause.text, match.index, match[0].length)) negated = true;
+      else positive = true;
+    }
+  }
+  return { positive, negated };
+}
 
 const MECHANISM_RULES: readonly { readonly id: string; readonly pattern: RegExp }[] = [
   { id: 'survival_win', pattern: /(坚持|撑住|生存|活下去)/ },
@@ -231,30 +252,44 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
 
   // ---- 时长 / 计时 ----
   const unlimitedDoubleNegated = /(不能不限时|不能不计时|不是不限时|并非不限时|不能不设时间)/.test(text);
-  const unlimited = !unlimitedDoubleNegated
-    && /(不限时|不计时|不要计时|不要限时|别计时|别限时|不想要计时|没有计时|时间不限制|不限制时间|别设时间|没有时间限制)/.test(text);
-  const fractional = text.match(/(\d+(?:\.\d+)?)\s*分钟/);
-  const minutes = fractional !== null && fractional[1] !== undefined
-    ? { clause: clauses[0] as Clause, match: [fractional[0], fractional[1]] as unknown as RegExpMatchArray, index: 0 }
-    : firstHit(clauses, new RegExp(String.raw`(?<![.\d])${NUM}\s*分钟`));
-  const secondsInTimerClause = firstHit(clauses, new RegExp(String.raw`${NUM}\s*秒`));
-  const bareDuration = clauses.some(clause => new RegExp(String.raw`^${NUM}\s*秒$`).test(clause.text));
-  const timerCueInSameClause = secondsInTimerClause !== null
-    && /(限时|计时|倒计时|内|完成|收集|挑战)/.test(secondsInTimerClause.clause.text);
-  const plainSeconds = secondsInTimerClause !== null && (timerCueInSameClause || bareDuration);
+  const rawTimerCue = cueState(clauses, /(限时|计时|倒计时)/);
+  const timerCue: CueState = /(不是不限时|不能不限时|并非不限时)/.test(text)
+    ? { positive: true, negated: false }
+    : rawTimerCue;
+  const unlimitedWhitelist = /(不限时|不计时|不要计时|不要限时|别计时|别限时|不想要计时|没有计时|时间不限制|不限制时间|别设时间|没有时间限制)/.test(text);
+  const unlimited = !unlimitedDoubleNegated && (unlimitedWhitelist || timerCue.negated);
+
+  // 时长：取第一个**未被否定**的时长
+  const durationHit = (() => {
+    for (const clause of clauses) {
+      const scan = /(\d+(?:\.\d+)?)\s*(分钟|秒)/g;
+      let match: RegExpExecArray | null;
+      while ((match = scan.exec(clause.text)) !== null) {
+        if (directlyNegatedBefore(clause.text, match.index) || suffixedByNegation(clause.text, match.index, match[0].length)) continue;
+        return { raw: match[1] as string, unit: match[2] as string, clause };
+      }
+    }
+    return null;
+  })();
+  const durationIsTimer = durationHit !== null && (
+    durationHit.unit === '分钟'
+    || /(限时|计时|倒计时|内|完成|收集|挑战)/.test(durationHit.clause.text)
+    || new RegExp(String.raw`^\s*\d+(?:\.\d+)?\s*秒\s*$`).test(durationHit.clause.text));
   let timerLimit: number | null = null;
-  if (minutes !== null) {
-    const raw = minutes.match[1] ?? '';
-    const value = raw.includes('.') ? Math.round(Number(raw) * 60) : (toInt(raw) === null ? null : (toInt(raw) as number) * 60);
+  if (durationIsTimer && durationHit !== null) {
+    const raw = durationHit.raw;
+    const value = raw.includes('.') ? Math.round(Number(raw) * 60) : (toInt(raw) === null ? null : (toInt(raw) as number) * (durationHit.unit === '分钟' ? 60 : 1));
     if (value === null || !Number.isFinite(value)) ambiguities.push('unknown_duration');
     else timerLimit = value;
-  } else if (plainSeconds) timerLimit = toInt(secondsInTimerClause.match[1]);
+  }
 
-  // 双重否定无法安全判定 ⇒ 澄清；但若已解析出明确限时，按语义走（"不是不限时，限时30秒"）
-  if (/不是不|不(?:不限|不设|别不)/.test(text) && timerLimit === null) ambiguities.push('double_negation');
   const noFail = /(不能失败|不会失败|失败不了|不能被?抓)/.test(text);
-  const timerConflict = unlimited && timerLimit !== null;
-  const timerEnabled = unlimited || noFail ? false : timerLimit !== null || /(限时|计时|倒计时)/.test(text) ? true : undefined;
+  // 冲突只认「同一次请求里既有被否定的计时提示、又有正向的计时提示」
+  const timerConflict = timerCue.negated && timerCue.positive;
+  // 计时被关掉时，被丢弃的时长不得再产出 MOD-TIMER-LIMIT
+  let effectiveLimit = timerLimit;
+  if ((unlimited || noFail) && !timerConflict) effectiveLimit = null;
+  const timerEnabled = unlimited || noFail ? false : (timerCue.positive || effectiveLimit !== null) ? true : undefined;
 
   // 「不能失败」同时又要求限时 ⇒ 硬冲突，合并澄清
   const noFailTimerConflict = noFail && timerLimit !== null;
@@ -352,6 +387,19 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   }
   if (requiresGuard) requiredActiveKinds.push('guard');
 
+  const forbiddenKinds: ('guard' | 'normal' | 'high')[] = [];
+  for (const [kind, pattern] of [['high', /(特别|高分)/], ['normal', /普通/]] as const) {
+    for (const clause of clauses) {
+      const scan = new RegExp(pattern.source, 'g');
+      let match: RegExpExecArray | null;
+      while ((match = scan.exec(clause.text)) !== null) {
+        if (!categoryNegated(clause.text, match.index, match[0].length)) continue;
+        // 被否定且**没有**明确正数时才禁止该类（有正数走 countOf 覆盖逻辑）
+        const hasPositiveCount = new RegExp(String.raw`(?<![不别没想需])\d+\s*个?\s*${pattern.source}`).test(clause.text);
+        if (!hasPositiveCount && !forbiddenKinds.includes(kind)) forbiddenKinds.push(kind);
+      }
+    }
+  }
   const presentation: Presentation | undefined = /(验证配色|高对比|对比色)/.test(text)
     ? { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' }
     : undefined;
@@ -361,7 +409,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   if (goal !== null && (goal < 1 || goal > 99)) invalid = 'goal_range';
   if (invalid === undefined && speed !== null && (speed < 20 || speed > 180 || speed % 10 !== 0)) invalid = 'speed_range';
   if (invalid === undefined && detectRadius !== null && (detectRadius < 60 || detectRadius > 300 || detectRadius % 10 !== 0)) invalid = 'detect_range';
-  if (invalid === undefined && timerLimit !== null && (timerLimit < 15 || timerLimit > 120 || timerLimit % 5 !== 0)) invalid = 'timer_step';
+  if (invalid === undefined && effectiveLimit !== null && (effectiveLimit < 15 || effectiveLimit > 120 || effectiveLimit % 5 !== 0)) invalid = 'timer_step';
   if (invalid === undefined && normalCount !== null && (normalCount < 0 || normalCount > 12)) invalid = 'normal_count';
   if (invalid === undefined && highCount !== null && (highCount < 0 || highCount > 3)) invalid = 'high_count';
   if (invalid === undefined && guardCount !== null && (guardCount < 0 || guardCount > 2)) invalid = 'guard_count';
@@ -369,9 +417,16 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   if (invalid === undefined && normalValue !== null && (normalValue < 1 || normalValue > 3)) invalid = 'normal_value_range';
   if (invalid === undefined && highValue !== null && normalValue !== null && highValue <= normalValue) invalid = 'reward_order';
   if (invalid === undefined && /(一样多分|相等分)/.test(text)) invalid = 'reward_order';
+  const slotLimits: Readonly<Record<string, number>> = { n: 12, h: 3, g: 2 };
   for (const position of positions) {
     if (position.x < 20 || position.x > 940 || position.y < 20 || position.y > 520 || position.x % 10 !== 0 || position.y % 10 !== 0) {
       invalid = 'out_of_bounds';
+    }
+    const prefix = position.id[0] ?? '';
+    const index = Number(position.id.slice(1));
+    const limit = slotLimits[prefix];
+    if (invalid === undefined && (limit === undefined || !Number.isSafeInteger(index) || index < 1 || index > limit)) {
+      invalid = 'entity_not_found';
     }
   }
 
@@ -393,12 +448,13 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(speed === null ? {} : { speed }),
     ...(detectRadius === null ? {} : { detectRadius }),
     ...(timerEnabled === undefined ? {} : { timerEnabled }),
-    ...(timerLimit === null ? {} : { timerLimit }),
+    ...(effectiveLimit === null ? {} : { timerLimit: effectiveLimit }),
     counts, ...(exactGuard === undefined ? {} : { exactGuard }), requiresGuard, positions, swaps,
     ...(presentation === undefined ? {} : { presentation }),
     softTags, ...(primaryExperience === undefined ? {} : { primaryExperience }), gentlePressure,
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
+    forbiddenKinds,
     ambiguities,
     ...(invalid === undefined ? {} : { invalid }),
     ...(unsupported === undefined ? {} : { unsupported }),
