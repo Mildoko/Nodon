@@ -325,7 +325,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     if (match !== null) positions.push({ id: match[1] as string, x: Number(match[2]), y: Number(match[3]) });
   }
   const swaps: (readonly [string, string])[] = [];
-  for (const match of text.matchAll(/([nhg]\d+)\s*(?:与|和|跟)\s*([nhg]\d+)\s*的?位置/g)) {
+  for (const match of text.matchAll(/(p|[nhg]\d+)\s*(?:与|和|跟)\s*(p|[nhg]\d+)\s*的?位置/g)) {
     swaps.push([match[1] as string, match[2] as string] as const);
   }
 
@@ -374,6 +374,10 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   }
   if (positions.some(position => position.id.startsWith('h')) || swaps.some(pair => pair.some(id => id.startsWith('h')))) {
     if (!requiredActiveKinds.includes('high')) requiredActiveKinds.push('high');
+  }
+  // 交换/移动 g* 需要该类存在
+  if (positions.some(position => position.id.startsWith('g')) || swaps.some(pair => pair.some(id => id.startsWith('g')))) {
+    if (!requiredActiveKinds.includes('guard')) requiredActiveKinds.push('guard');
   }
   const normalRequested = clauses.some(clause => {
     const scan = /普通/g;

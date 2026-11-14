@@ -162,3 +162,37 @@ test('T3-10 越界/冲突输入由上游拦住，材料化只接受合法决策'
   assert.throws(() => materialize(catalogue, overlapping, select(catalogue, overlapping)),
     (error: unknown) => error instanceof MaterializeError && error.code === 'E_LOCKED_POSITION_CONFLICT');
 });
+
+test('T3-11 锁点与交换同时出现必须拒绝，不得移动作者锁点（verifier T3-R1 N1）', () => {
+  const brief = { ...parseBrief('想冒险，把n1放在(700,270)'), swaps: [['n1', 'n2'] as const] };
+  assert.throws(() => materialize(catalogue, brief, select(catalogue, brief)),
+    (error: unknown) => error instanceof MaterializeError && error.code === 'E_SWAP_LOCKED');
+  // 未锁的交换仍然允许
+  const ok = materializeText('交换p与g1的位置');
+  const entity = (id: string): Entity => {
+    const found = ok.document.project.scene.entities.find(item => item.id === id);
+    assert.ok(found);
+    return found;
+  };
+  assert.deepEqual([entity('p').x, entity('p').y], [700, 270]);
+  assert.deepEqual([entity('g1').x, entity('g1').y], [80, 270]);
+});
+
+test('T3-12 goal 补足必须完备：锁量 12/3 时靠分值达到 60（verifier T3-R1 N5）', () => {
+  const { document, record } = materializeText('2个守卫，12个普通，3个特别，目标60分');
+  assert.equal(record.goal.totalScore, 60);
+  assert.equal(document.project.rules.goal.targetScore, 60);
+  assert.equal(record.goal.changedValues, true);
+  assert.equal(validatePlayability(document).playable, true);
+});
+
+test('T3-13 可达性上界必须扣除被禁止类别（verifier T3-R1 N4）', () => {
+  const brief = parseBrief('不要特别奖励，目标60分');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'clarify');
+  assert.equal(decision.reasonCode, 'unreachable');
+  // 要求某类又禁止同类 ⇒ 直接澄清
+  const both = select(catalogue, parseBrief('想要特别奖励，但不要特别奖励'));
+  assert.equal(both.action, 'clarify');
+  assert.equal(both.reasonCode, 'contradiction');
+});

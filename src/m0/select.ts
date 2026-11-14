@@ -22,12 +22,16 @@ export interface Decision {
 
 /** 上界：只用预算与已锁值推算（P03 §6）。 */
 export function scoreCeiling(catalogue: Catalogue, brief: Brief): number {
-  const normalValueMax = brief.normalValue ?? Math.min(catalogue.budgets.goalMax, Math.min(3, (brief.highValue ?? 9) - 1));
+  const forbidden = new Set(brief.forbiddenKinds);
   const highValueMax = brief.highValue ?? 9;
-  const normalCountMax = brief.counts.normal ?? catalogue.budgets.normal;
-  const highCountMax = brief.counts.high ?? catalogue.budgets.high;
-  const normalValue = Math.max(0, Math.min(normalValueMax, Math.max(0, highValueMax - 1)));
-  return normalCountMax * normalValue + highCountMax * highValueMax;
+  const normalValueMax = brief.normalValue ?? Math.max(0, Math.min(3, highValueMax - 1));
+  const guardCount = brief.counts.guard ?? brief.exactGuard ?? (brief.requiresGuard ? 1 : 0);
+  const room = Math.max(0, catalogue.budgets.maxTotal - 1 - guardCount);
+  const normalCap = forbidden.has('normal') ? 0 : (brief.counts.normal ?? catalogue.budgets.normal);
+  const highCap = forbidden.has('high') ? 0 : (brief.counts.high ?? catalogue.budgets.high);
+  const normalCount = Math.min(normalCap, room);
+  const highCount = Math.min(highCap, room - normalCount);
+  return normalCount * normalValueMax + highCount * highValueMax;
 }
 
 function guardBoundsSatisfied(recipe: Recipe, brief: Brief): boolean {
@@ -73,6 +77,12 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   if (!brief.authorized) return { action: 'no_authority' };
   if (brief.clarify !== undefined) return { action: 'clarify', reasonCode: brief.clarify };
 
+  // 同一类别既被明确要求存在、又被明确禁止 ⇒ 真冲突，一次澄清
+  for (const kind of brief.forbiddenKinds) {
+    if (brief.requiredActiveKinds.includes(kind)) {
+      return { action: 'clarify', reasonCode: 'contradiction' };
+    }
+  }
   if (brief.goal !== undefined && brief.goal > scoreCeiling(catalogue, brief)) {
     const anyLock = brief.normalValue !== undefined || brief.highValue !== undefined
       || brief.counts.normal !== undefined || brief.counts.high !== undefined;

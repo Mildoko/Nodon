@@ -13,7 +13,7 @@ import { assertDocument, validatePlayability, type Document, type Entity, type E
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
 import { PLACEHOLDER_HASH, slotId } from './defaults.js';
-import type { Decision } from './select.js';
+import { scoreCeiling, type Decision } from './select.js';
 
 export class MaterializeError extends Error {
   readonly code: string;
@@ -78,6 +78,78 @@ export function assertNoWriteConflict(writeSet: Readonly<Record<string, readonly
 export function radiusOf(catalogue: Catalogue, kind: EntityKind): number { return catalogue.radii[kind]; }
 export function requiredDistance(catalogue: Catalogue, a: EntityKind, b: EntityKind): number {
   return catalogue.radii[a] + catalogue.radii[b] + catalogue.spacingExtra;
+}
+
+interface Assignment { readonly normalValue: number; readonly highValue: number; readonly normal: number; readonly high: number; readonly steps: readonly string[] }
+
+/**
+ * goal 可达性补足：在预算与锁定约束下**完整枚举** (normalValue, highValue, normal, high)，
+ * 取「总分最小且够用 → 改值最少 → 改量最少 → 数量小 → 分值小」的唯一解（P03 §6 的偏好顺序）。
+ */
+export function bestAssignment(
+  catalogue: Catalogue, brief: Brief, recipe: Recipe, goal: number,
+  fixed?: { readonly counts: { readonly normal: number; readonly high: number } },
+): Assignment | null {
+  const baseCounts = recipe.defaults.counts;
+  const baseRules = recipe.defaults.rules.rewards;
+  const lockedNormalCount = fixed?.counts.normal ?? brief.counts.normal ?? baseCounts.normal;
+  const lockedHighCount = fixed?.counts.high ?? brief.counts.high ?? baseCounts.high;
+  const lockNormalCount = fixed !== undefined || brief.counts.normal !== undefined || brief.forbiddenKinds.includes('normal');
+  const lockHighCount = fixed !== undefined || brief.counts.high !== undefined || brief.forbiddenKinds.includes('high');
+  const normalCap = brief.forbiddenKinds.includes('normal') ? 0 : catalogue.budgets.normal;
+  const highCap = brief.forbiddenKinds.includes('high') ? 0 : catalogue.budgets.high;
+  const guardCount = brief.counts.guard ?? recipe.defaults.counts.guard;
+  const room = Math.max(0, catalogue.budgets.maxTotal - 1 - guardCount);
+  const valueRange = (lock: number | undefined, from: number, to: number): number[] =>
+    lock === undefined ? Array.from({ length: to - from + 1 }, (_, index) => from + index) : [lock];
+
+  let best: { assignment: Assignment; key: readonly number[] } | null = null;
+  for (const normalValue of valueRange(brief.normalValue, 1, 3)) {
+    for (const highValue of valueRange(brief.highValue, 2, 9)) {
+      if (highValue <= normalValue) continue;
+      const normalOptions = lockNormalCount ? [lockedNormalCount] : range(lockedNormalCount, Math.min(normalCap, room));
+      const highOptions = lockHighCount ? [lockedHighCount] : range(lockedHighCount, Math.min(highCap, room));
+      for (const normal of normalOptions) {
+        for (const high of highOptions) {
+          if (normal < 0 || high < 0 || normal > normalCap || high > highCap) continue;
+          if (normal + high > room) continue;
+          if (normal + high === 0) continue;
+          const total = normal * normalValue + high * highValue;
+          if (total < goal) continue;
+          const valuesChanged = (normalValue !== baseRules.normalValue ? 1 : 0) + (highValue !== baseRules.highValue ? 1 : 0);
+          const countsChanged = Math.abs(normal - baseCounts.normal) + Math.abs(high - baseCounts.high);
+          const key = [total, valuesChanged, countsChanged, normal, high, normalValue, highValue];
+          if (best === null || less(key, best.key)) {
+            best = {
+              key,
+              assignment: {
+                normalValue, highValue, normal, high,
+                steps: [
+                  ...(normal === baseCounts.normal ? [] : [`count:normal=${normal}`]),
+                  ...(high === baseCounts.high ? [] : [`count:high=${high}`]),
+                  ...(normalValue === baseRules.normalValue ? [] : [`normalValue=${normalValue}`]),
+                  ...(highValue === baseRules.highValue ? [] : [`highValue=${highValue}`]),
+                ],
+              },
+            };
+          }
+        }
+      }
+    }
+  }
+  return best === null ? null : (best as { assignment: Assignment }).assignment;
+}
+function range(from: number, to: number): number[] {
+  if (to < from) return from <= 0 ? [0] : [from];
+  return Array.from({ length: to - from + 1 }, (_, index) => from + index);
+}
+function less(left: readonly number[], right: readonly number[]): boolean {
+  for (let index = 0; index < left.length; index++) {
+    const a = left[index] ?? 0;
+    const b = right[index] ?? 0;
+    if (a !== b) return a < b;
+  }
+  return false;
 }
 
 export function materialize(
@@ -150,35 +222,37 @@ export function materialize(
   if (requestedGoal === null) {
     rules.goal.targetScore = Math.max(1, Math.min(recipe.defaults.rules.goal.targetScore, totalScore()));
   } else {
-    if (totalScore() < requestedGoal) {
-      const raise = (kind: 'normal' | 'high', limit: number): void => {
-        while (totalScore() < requestedGoal && counts[kind] < limit) {
-          counts[kind] += 1; changedCounts = true;
-          steps.push(`count:${kind}=${counts[kind]}`);
-          if (counts.player + counts.guard + counts.normal + counts.high > catalogue.budgets.maxTotal) {
-            counts[kind] -= 1;
-            throw new MaterializeError('E_ENTITY_BUDGET', kind);
-          }
-        }
-      };
-      if (!lockedCounts.has('normal')) raise('normal', catalogue.budgets.normal);
-      if (totalScore() < requestedGoal && !lockedCounts.has('high')) raise('high', catalogue.budgets.high);
-      if (totalScore() < requestedGoal && brief.normalValue === undefined) {
-        const ceiling = Math.min(3, rules.rewards.highValue - 1);
-        while (totalScore() < requestedGoal && rules.rewards.normalValue < ceiling) {
-          rules.rewards.normalValue += 1; changedValues = true;
-          steps.push(`normalValue=${rules.rewards.normalValue}`);
-        }
-      }
-      if (totalScore() < requestedGoal && brief.highValue === undefined) {
-        while (totalScore() < requestedGoal && rules.rewards.highValue < 9) {
-          rules.rewards.highValue += 1; changedValues = true;
-          steps.push(`highValue=${rules.rewards.highValue}`);
-        }
+    // P03 §6 的固定顺序：先补数量（normal 至 12 → high 至 3），再补分值，最后才做完整枚举兜底
+    const room = Math.max(0, catalogue.budgets.maxTotal - 1 - counts.guard);
+    if (totalScore() < requestedGoal && brief.counts.normal === undefined) {
+      while (totalScore() < requestedGoal && counts.normal < catalogue.budgets.normal && counts.normal + counts.high < room) {
+        counts.normal += 1; changedCounts = true; steps.push(`count:normal=${counts.normal}`);
       }
     }
-    if (totalScore() < rules.goal.targetScore) {
-      throw new MaterializeError('E_GOAL_UNREACHABLE', `${rules.goal.targetScore} > ${totalScore()}`);
+    if (totalScore() < requestedGoal && brief.counts.high === undefined) {
+      while (totalScore() < requestedGoal && counts.high < catalogue.budgets.high && counts.normal + counts.high < room) {
+        counts.high += 1; changedCounts = true; steps.push(`count:high=${counts.high}`);
+      }
+    }
+    const applyAssignment = (assignment: Assignment | null): void => {
+      if (assignment === null) return;
+      if (assignment.normal !== counts.normal || assignment.high !== counts.high) changedCounts = true;
+      if (assignment.normalValue !== rules.rewards.normalValue || assignment.highValue !== rules.rewards.highValue) changedValues = true;
+      counts.normal = assignment.normal;
+      counts.high = assignment.high;
+      rules.rewards.normalValue = assignment.normalValue;
+      rules.rewards.highValue = assignment.highValue;
+      steps.push(...assignment.steps);
+    };
+    if (totalScore() < requestedGoal) {
+      applyAssignment(bestAssignment(catalogue, brief, recipe, requestedGoal, { counts }));
+    }
+    if (totalScore() < requestedGoal) {
+      applyAssignment(bestAssignment(catalogue, brief, recipe, requestedGoal));
+    }
+    rules.goal.targetScore = requestedGoal;
+    if (totalScore() < requestedGoal) {
+      throw new MaterializeError('E_GOAL_UNREACHABLE', `${requestedGoal} > ${totalScore()} (ceiling ${scoreCeiling(catalogue, brief)})`);
     }
   }
 
@@ -242,9 +316,21 @@ export function materialize(
     const left = placed.find(entity => entity.id === leftId);
     const right = placed.find(entity => entity.id === rightId);
     if (left === undefined || right === undefined) throw new MaterializeError('E_SWAP_TARGET', `${leftId}/${rightId}`);
+    // 作者锁点不可被交换移动（P03 §7：显式锁优先）
+    if (locked.has(leftId) || locked.has(rightId)) throw new MaterializeError('E_SWAP_LOCKED', `${leftId}/${rightId}`);
     const leftPoint = { x: left.x, y: left.y };
     left.x = right.x; left.y = right.y;
     right.x = leftPoint.x; right.y = leftPoint.y;
+    // 交换会改变“哪个半径坐在哪个点”，必须重新校验间距
+    for (const entity of placed) {
+      for (const other of placed) {
+        if (entity.id === other.id) continue;
+        const minimum = requiredDistance(catalogue, entity.kind, other.kind);
+        if ((entity.x - other.x) ** 2 + (entity.y - other.y) ** 2 < minimum ** 2) {
+          throw new MaterializeError('E_SWAP_SPACING', `${entity.id}/${other.id}`);
+        }
+      }
+    }
     layout.push({ entityId: `${leftId}<->${rightId}`, slotAnchor: [leftPoint.x, leftPoint.y], placed: [left.x, left.y], reason: 'swapped' });
   }
 
