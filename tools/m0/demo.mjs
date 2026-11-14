@@ -5,8 +5,8 @@ import { Buffer } from 'node:buffer';
 import { dirname, resolve } from 'node:path';
 import { DemoRefused, runDemo } from '../../dist-m0/src/m0/demo.js';
 
-if (!existsSync('dist-m0/src/m0/demo.js')) {
-  console.error('缺少编译产物 dist-m0/，请先执行：npm run m0:build');
+if (!existsSync('config/recipe-catalogue.json') || !existsSync('dist-m0/src/m0/demo.js')) {
+  console.error('请在仓库根目录执行（需要 config/ 与 dist-m0/）：先 npm run m0:build');
   process.exit(2);
 }
 const text = process.argv[2];

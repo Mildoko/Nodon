@@ -16,7 +16,7 @@
 ## 关键真实行为（T3 后）
 
 ```
-npm run m0:html -- "想冒险拿高分，不要限时"   → out/game.html（43 150 字节，双击即玩，零外链）
+npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 869 字节，双击即玩，零外链
 "想冒险拿高分，不要限时"        → RISK，p80,270 g1 700,270 h1 660,220 h2 750,320，goal6/1:5/100:180/不计时
 "想冒险，把n1放在(700,270)"     → 锁点不动，g1 退到 680,250（穷举确认无更近合法点）
 "把目标改成20分"               → EXPLORE，normal 12 + high 3 = 21 ≥ 20
@@ -70,6 +70,14 @@ npm run m0:html -- "想冒险拿高分，不要限时"   → out/game.html（43 
 
 边界之外的自由口语归 M1 模型 phase（P03 §8）。任何扩大 M0 承诺的改动必须同时改上述清单。
 
+## 仓库级工具链状态（重要）
+
+| 命令 | 状态 | 说明 |
+|---|---|---|
+| `npm run m0:build` / `m0:verify` | **绿**（73/73） | M0 用 `tsconfig.m0.json`，只编译 `src/{domain,runtime,m0}` + `verification/m0` |
+| `npm run build` / `typecheck` | **红**（`error TS ×10`） | 基线 `e9c478a` 起 `src/evidence/{run-evidence,compare}.ts` 就不在仓库里（`.gitignore` 的 `evidence/` 误吞），与 M0 无关但未修 |
+| `npm test` | **红（显式失败）** | 已加 `tools/m0/require-dist.mjs` 守卫：无 `dist/` 或 0 条用例时退出码 1，不再静默通过 |
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。
@@ -100,7 +108,7 @@ npm run m0:demo -- "躲避、轻松、不限时" out/dodge.html
 # 显式改动：MOD-RELAXED-GUARDS
 #   · MOD-RELAXED-GUARDS 实际写：rules.guards.speed、rules.guards.detectRadius
 # 成品：6 普通 / 1 特别 / 2 守卫，目标 6 分，计时 关闭
-# 已写出 out/dodge.html（42 682 字节，单文件、离线可玩）
+# 已写出 out/dodge.html（43 401 字节，单文件、离线可玩）
 ```
 
 ## 复现
@@ -108,7 +116,7 @@ npm run m0:demo -- "躲避、轻松、不限时" out/dodge.html
 ```bash
 cd G:/piagent/nodon
 npm ci --ignore-scripts --engine-strict=false
-npm run m0:verify                              # = m0:build + 全部 72 条断言
+npm run m0:verify                              # = m0:build + 全部 73 条断言（每张卡也可单独跑）
 npm run m0:t1 | m0:t2 | m0:t3 | m0:t4 | m0:t5  # 逐 gate
 npm run m0:frozen                              # 重新生成冻结事件向量（只在校验器变更时）
 npm run m0:demo -- "<一句话>" out/x.html        # 端到端

@@ -1,0 +1,5 @@
+# 冻结字节的证据/配置不得做 EOL 转换（Windows core.autocrlf=true 会改变字节哈希）
+verification/fixtures/** -text
+verification/inputs/** -text
+verification/m0/frozen-event-vector.json -text
+config/** -text
