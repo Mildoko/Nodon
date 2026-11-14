@@ -191,7 +191,7 @@ test('L1-08 涂鸦面板的绘图事件真的绑上了（模拟一笔）', () =>
     start: buttonStub(), reset: buttonStub(), sound: buttonStub(),
     name: { value: '小围巾' }, out: { value: '', select: () => {} },
     width: { value: '3', addEventListener: () => {} },
-    undo: buttonStub(), clear: buttonStub(), ghost: buttonStub(),
+    undo: buttonStub(), clear: buttonStub(), ghost: buttonStub(), outline: { ...buttonStub(), classList: { add: () => {}, remove: () => {}, toggle: () => {} } },
     eraser: { ...buttonStub(), classList: { toggle: () => {}, remove: () => {} } },
     export: buttonStub(), copy: buttonStub(),
     'player-host': { hidden: false },

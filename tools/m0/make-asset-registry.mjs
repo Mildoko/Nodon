@@ -2,12 +2,14 @@
 // 用法：node tools/m0/make-asset-registry.mjs  → config/asset-registry.json
 // 零件坐标系统一为 100×100 的归一化盒子，渲染时按实体半径缩放。
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const P = {
   body: '#A9784F', bodyDark: '#8A5A36', snout: '#D9B08C', eye: '#2B2118', light: '#FFFFFF',
   blush: '#F2A6A6', accent: '#F59E0B', leaf: '#4D7C0F', rind: '#15803D', flesh: '#EF4444',
   jaguar: '#D98C3F', jaguarDark: '#A9641F', rosette: '#6B3410', seed: '#1F2937',
+  edge: '#5B3A20', edgeSoft: '#7A5230',
   straw: '#E8B44A', strawDark: '#C08A2A', fabric: '#EF4444', fabricDark: '#B91C1C',
   metal: '#CBD5E1', glass: '#93C5FD', petal: '#F9A8D4', petalCore: '#FDE047', plume: '#F87171',
 };
@@ -17,6 +19,11 @@ const OPS = ['circle', 'ellipse', 'rect', 'polygon', 'line', 'path'];
 const player = {
   box: [100, 100],
   parts: [
+    // 描边（先画深色大一圈，再叠身体）：25px 尺度下靠轮廓认角色
+    { op: 'ellipse', cx: 47, cy: 58, rx: 32.5, ry: 24.5, fill: 'edge' },
+    { op: 'ellipse', cx: 66, cy: 45, rx: 23.5, ry: 19.5, fill: 'edge' },
+    { op: 'ellipse', cx: 57, cy: 28, rx: 7, ry: 8, fill: 'edge' },
+    { op: 'ellipse', cx: 71, cy: 27, rx: 7, ry: 8, fill: 'edge' },
     { op: 'ellipse', cx: 47, cy: 58, rx: 31, ry: 23, fill: 'body' },            // 身体
     { op: 'ellipse', cx: 40, cy: 78, rx: 8, ry: 5, fill: 'bodyDark' },          // 后脚
     { op: 'ellipse', cx: 56, cy: 79, rx: 8, ry: 5, fill: 'bodyDark' },          // 前脚
@@ -27,8 +34,9 @@ const player = {
     { op: 'circle', cx: 78.5, cy: 49, r: 1.4, fill: 'eye' },                    // 鼻孔
     { op: 'circle', cx: 84.5, cy: 49, r: 1.4, fill: 'eye' },
     { op: 'ellipse', cx: 63, cy: 47, rx: 4.5, ry: 3, fill: 'blush' },           // 腮红
-    { op: 'circle', cx: 66, cy: 39, r: 3.4, fill: 'eye' },                      // 眼睛
-    { op: 'circle', cx: 67.2, cy: 38, r: 1.2, fill: 'light' },                  // 高光
+    { op: 'circle', cx: 66, cy: 40, r: 6.2, fill: 'light' },                    // 眼白
+    { op: 'circle', cx: 66, cy: 40.5, r: 3.6, fill: 'eye' },                    // 瞳孔（放大到 7% 盒高）
+    { op: 'circle', cx: 67.4, cy: 38.6, r: 1.5, fill: 'light' },                // 高光
     { op: 'line', x1: 60, y1: 56, x2: 68, y2: 57.5, width: 1.4, fill: 'bodyDark' }, // 嘴
   ],
 };
@@ -37,6 +45,8 @@ const player = {
 const guard = {
   box: [100, 100],
   parts: [
+    { op: 'ellipse', cx: 45, cy: 58, rx: 31.5, ry: 23.5, fill: 'edge' },        // 描边
+    { op: 'ellipse', cx: 68, cy: 45, rx: 22.5, ry: 18.5, fill: 'edge' },
     { op: 'ellipse', cx: 45, cy: 58, rx: 30, ry: 22, fill: 'jaguar' },          // 身体
     { op: 'ellipse', cx: 38, cy: 77, rx: 8, ry: 5, fill: 'jaguarDark' },
     { op: 'ellipse', cx: 54, cy: 78, rx: 8, ry: 5, fill: 'jaguarDark' },
@@ -47,8 +57,10 @@ const guard = {
     { op: 'polygon', points: [[72, 30], [79, 19], [83, 34]], fill: 'jaguarDark' },
     { op: 'ellipse', cx: 68, cy: 45, rx: 21, ry: 17, fill: 'jaguar' },          // 头
     { op: 'ellipse', cx: 82, cy: 51, rx: 8, ry: 6.5, fill: 'snout' },
-    { op: 'circle', cx: 68, cy: 40, r: 3.2, fill: 'eye' },                      // 眼睛
-    { op: 'circle', cx: 78, cy: 41, r: 3.2, fill: 'eye' },
+    { op: 'circle', cx: 68, cy: 40, r: 6.2, fill: 'light' },                    // 眼白
+    { op: 'circle', cx: 68, cy: 40.5, r: 3.6, fill: 'eye' },
+    { op: 'circle', cx: 78, cy: 41, r: 6.2, fill: 'light' },
+    { op: 'circle', cx: 78, cy: 41.5, r: 3.6, fill: 'eye' },
     { op: 'line', x1: 62, y1: 33, x2: 72, y2: 36, width: 2.2, fill: 'rosette' }, // 怒眉
     { op: 'line', x1: 84, y1: 35, x2: 75, y2: 37, width: 2.2, fill: 'rosette' },
     { op: 'line', x1: 82, y1: 52, x2: 93, y2: 48, width: 0.9, fill: 'light' },   // 胡须
@@ -60,6 +72,7 @@ const guard = {
 const normal = {
   box: [100, 100],
   parts: [
+    { op: 'circle', cx: 50, cy: 54, r: 27.5, fill: 'edge' },
     { op: 'circle', cx: 50, cy: 54, r: 26, fill: 'accent' },
     { op: 'polygon', points: [[50, 30], [58, 20], [52, 18]], fill: 'leaf' },     // 叶
     { op: 'line', x1: 50, y1: 30, x2: 50, y2: 24, width: 3, fill: 'leaf' },      // 蒂
@@ -73,6 +86,7 @@ const normal = {
 const high = {
   box: [100, 100],
   parts: [
+    { op: 'polygon', points: [[16, 68], [20, 43], [33, 27], [50, 21], [67, 27], [80, 43], [84, 68]], fill: 'edge' },
     { op: 'polygon', points: [[18, 66], [22, 44], [34, 30], [50, 24], [66, 30], [78, 44], [82, 66]], fill: 'rind' },
     { op: 'polygon', points: [[22, 64], [26, 46], [36, 34], [50, 29], [64, 34], [74, 46], [78, 64]], fill: 'flesh' },
     { op: 'ellipse', cx: 38, cy: 48, rx: 3, ry: 4.5, fill: 'seed' },
@@ -169,7 +183,8 @@ const pack = {
   },
   entities: { player, guard, normal, high },
   // 视觉尺寸 = 碰撞直径 × scale；玩法判定仍用 domain 的半径，绝不影响模拟
-  entityScale: { player: 1.7, guard: 1.7, normal: 1.15, high: 1.3 },
+  // 视觉尺寸 ≈ 碰撞直径的 1.15 倍（之前 1.7 倍会让“看着还没碰到就被抓”）
+  entityScale: { player: 1.15, guard: 1.15, normal: 1.15, high: 1.3 },
   accessories,
   variants,
   defaultVariantId: 'cpb-01',
@@ -218,6 +233,8 @@ for (const variant of variants) {
 }
 if (variants.length < 8) problems.push(`变体过少：${variants.length}`);
 if (!variantIds.has(pack.defaultVariantId)) problems.push('defaultVariantId 指向不存在的变体');
+let kidCount = 0;
+let kidPoints = 0;
 const partCount = Object.values(pack.entities).reduce((sum, entity) => sum + entity.parts.length, 0);
 if (partCount < 30) problems.push(`零件总数过少：${partCount}`);
 if (pack.licence !== 'CC0-1.0') problems.push('本包必须是 CC0-1.0');
@@ -225,21 +242,44 @@ for (const [kind, scale] of Object.entries(pack.entityScale)) {
   if (typeof scale !== 'number' || scale < 0.5 || scale > 3) problems.push(`entityScale.${kind} 越界 ${String(scale)}`);
 }
 
+
+
+// ---- 收编孩子作品（verification/m0/kid-assets/*.json）----
+// 生成器是注册表的唯一作者，孩子作品作为输入文件参与生成，避免"重跑冲掉别人的画"。
+const kidDir = 'verification/m0/kid-assets';
+let defaultVariantId = pack.defaultVariantId;
+if (existsSync(kidDir)) {
+  const files = readdirSync(kidDir).filter(name => name.endsWith('.json')).sort();
+  let highest = 0;
+  for (const file of files) {
+    const drawing = JSON.parse(readFileSync(join(kidDir, file), 'utf8'));
+    const sequence = Number.isSafeInteger(drawing.sequence) ? drawing.sequence : pack.variants.length + 1;
+    const { buildFragment } = await import('../../dist-m0/src/m0/draw.js');
+    const fragment = buildFragment(drawing, P, sequence);
+    if (fragment.accessoryId in pack.accessories) problems.push(`孩子作品重复：${fragment.accessoryId}`);
+    pack.accessories[fragment.accessoryId] = { slot: 'kid', name: fragment.name, parts: fragment.parts };
+    pack.variants.push({ variantId: fragment.variantId, name: fragment.name, accessories: [fragment.accessoryId], paletteOverrides: {} });
+    if (sequence >= highest) { highest = sequence; defaultVariantId = fragment.variantId; }
+    kidCount += 1;
+    kidPoints += fragment.stats.points;
+  }
+}
+
 if (problems.length > 0) {
   console.error('素材包自检失败：');
   for (const problem of problems) console.error(' -', problem);
   process.exit(1);
 }
-
 const hash = (value) => `sha256:${createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex')}`;
 const registry = {
   registryVersion: 'nodon-assets@1',
   generatedBy: 'tools/m0/make-asset-registry.mjs',
   palettes: ['theme_snack', 'theme_r0_contrast'],
   defaultPackId: pack.packId,
-  packs: [{ ...pack, partsHash: hash(pack.entities) }],
+  packs: [{ ...pack, defaultVariantId, partsHash: hash(pack.entities) }],
 };
 writeFileSync('config/asset-registry.json', `${JSON.stringify(registry, null, 2)}\n`, 'utf8');
 console.log(`OK 写出 config/asset-registry.json`);
-console.log(`  pack=${pack.packId} 实体=${Object.keys(pack.entities).length} 基础零件=${partCount} 配件=${Object.keys(accessories).length} 变体=${variants.length} 颜色键=${Object.keys(P).length}`);
+console.log(`  pack=${pack.packId} 实体=${Object.keys(pack.entities).length} 基础零件=${partCount} 手写配件=${Object.keys(pack.accessories).length - kidCount} 变体=${pack.variants.length} 颜色键=${Object.keys(P).length}`);
+console.log(`  孩子作品=${kidCount} 件（${kidPoints} 点）默认外观=${defaultVariantId}`);
 console.log(`  partsHash=${registry.packs[0].partsHash.slice(0, 26)}…`);

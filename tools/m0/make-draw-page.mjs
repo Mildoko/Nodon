@@ -25,7 +25,8 @@ const playerHtml = renderHtml({ document, bundle, playable: preparePlayableRun(d
 const playerScript = playerScriptOf(playerHtml);
 
 // 孩子可用的颜色：直接取自素材包调色板（保证校验一定通过）
-const kidKeys = ['body', 'bodyDark', 'snout', 'straw', 'fabric', 'leaf', 'petal', 'petalCore', 'metal', 'eye'];
+// 默认用 bodyDark：body 与身体同色，画上去会"融进去"看不清
+const kidKeys = ['bodyDark', 'fabric', 'petal', 'leaf', 'straw', 'metal', 'petalCore', 'snout', 'eye', 'body'];
 const swatches = kidKeys
   .filter(key => key in pack.palette)
   .map((key, index) => `<button class="swatch${index === 0 ? ' active' : ''}" data-color="${key}" style="background:${pack.palette[key]}" title="${key}"></button>`)
@@ -71,6 +72,7 @@ ${PLAYER_HOST}
       <button class="act" id="clear">清空</button>
       <button class="act" id="eraser">橡皮</button>
       <button class="act primary" id="ghost">描图底：开</button>
+      <button class="act primary" id="outline">描边：开</button>
     </div>
   </section>
   <aside class="panel preview">
@@ -105,6 +107,7 @@ function toArt(event) {
   return [Math.round(x / KID_STEP) * KID_STEP, Math.round(y / KID_STEP) * KID_STEP];
 }
 let showGhost = true;
+let withOutline = true;
 const GHOST_ALPHA = 0.28;
 // 角色在 100×100 空间里的大小：让卡皮巴拉刚好填满格子（视觉尺寸 = 半径×2×entityScale）
 function ghostRadius() {
@@ -212,6 +215,12 @@ document.querySelectorAll('.swatch').forEach(button => button.addEventListener('
 document.getElementById('width').addEventListener('input', event => { width = Number(event.target.value); });
 document.getElementById('undo').addEventListener('click', () => { strokes.pop(); drawPad(); });
 document.getElementById('clear').addEventListener('click', () => { strokes = []; drawPad(); });
+document.getElementById('outline').addEventListener('click', event => {
+  withOutline = !withOutline;
+  event.target.textContent = '描边：' + (withOutline ? '开' : '关');
+  event.target.classList.toggle('primary', withOutline);
+  drawPad();
+});
 document.getElementById('ghost').addEventListener('click', event => {
   showGhost = !showGhost;
   event.target.textContent = '描图底：' + (showGhost ? '开' : '关');
@@ -222,8 +231,16 @@ document.getElementById('eraser').addEventListener('click', event => {
   erasing = !erasing;
   event.target.classList.toggle('primary', erasing);
 });
+// 描边 = 同一笔先画一层更深更粗的线，再画本色；纯数据，不依赖位图
 window.__m0.partsFromStrokes = function (list) {
-  return list.map(stroke => ({ op: 'path', points: stroke.points, width: stroke.width, fill: stroke.color }));
+  const parts = [];
+  for (const stroke of list) {
+    if (withOutline && stroke.color !== 'body') {
+      parts.push({ op: 'path', points: stroke.points, width: stroke.width + 2, fill: 'edge' });
+    }
+    parts.push({ op: 'path', points: stroke.points, width: stroke.width, fill: stroke.color });
+  }
+  return parts;
 };
 document.getElementById('export').addEventListener('click', () => {
   const name = document.getElementById('name').value.trim();

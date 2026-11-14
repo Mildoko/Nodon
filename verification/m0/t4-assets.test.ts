@@ -175,3 +175,62 @@ test('L2-06 配件与变体：一个身体真的能变出多个角色，且不�
   assert.ok(counts.every(value => value > 0), '每个变体都应画出零件');
   assert.ok(new Set(counts).size >= 2, `不同变体的零件数应不同：${counts.join(',')}`);
 });
+
+test('L3-01 视觉预算：参与判定的实体（玩家/守卫）视觉与碰撞不得脱节（≤1.25 倍）', () => {
+  for (const kind of ['player', 'guard'] as const) {
+    const scale = pack.entityScale[kind];
+    assert.ok(scale <= 1.25, `${kind}: entityScale=${scale} 会让"看着没碰到就被抓"`);
+    assert.ok(scale >= 1, `${kind}: 视觉不应小于碰撞`);
+  }
+  // 奖励不参与碰撞判定，允许稍大一点（更容易被看到），但也不能夸张
+  for (const kind of ['normal', 'high'] as const) {
+    assert.ok(pack.entityScale[kind] <= 1.5, `${kind}: 视觉过大`);
+  }
+});
+
+test('L3-02 小尺寸可读性：眼睛占比 ≥5%，且每个实体都有描边', () => {
+  const player = pack.entities.player.parts;
+  const eye = player.filter(part => part.fill === 'eye' && part.op === 'circle');
+  assert.ok(eye.length > 0, '玩家必须有瞳孔零件');
+  const pupilRadius = Math.max(...eye.map(part => part.r ?? 0));
+  assert.ok(pupilRadius >= 3, `瞳孔半径 ${pupilRadius}% 太小，24px 下看不见`);
+  for (const kind of ['player', 'guard', 'normal', 'high'] as const) {
+    const outlined = pack.entities[kind].parts.some(part => part.fill === 'edge');
+    assert.equal(outlined, true, `${kind} 必须有描边零件（小尺寸靠轮廓认角色）`);
+  }
+});
+
+test('L3-03 相机缩放：世界按 2× 显示，玩法数值不变', () => {
+  const catalogue = loadCatalogue('config/recipe-catalogue.json');
+  const brief = parseBrief('想冒险拿高分，不要限时');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'proceed');
+  const { document } = materialize(catalogue, brief, decision);
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  assert.match(html, /const ZOOM = 2;/, '必须有相机缩放');
+  assert.match(html, /function camera\(\)/, '相机必须跟随玩家并夹在边界内');
+  assert.equal(/setTransform\(scaleX/.test(html), true, '必须用变换把世界放大');
+  // 缩放只影响绘制：事件序列仍与 Node 一致
+  const player = loadPlayer(html);
+  const hash = `sha256:${'d'.repeat(64)}`;
+  const segments = [{ ticks: 120, x: 1, y: 0 }, { ticks: 60, x: 0, y: 1 }];
+  assert.deepEqual(player.runScript(segments).events, nodeRun(document, {
+    runId: 'm0-static', generation: 1, buildHash: hash, runtimeArtifactHash: hash,
+    environmentId: 'm0-static', evidenceSource: 'machine_test',
+    inputSource: 'catalog_machine', executionClass: 'automation_test',
+  }, segments).events);
+});
+
+test('L3-04 孩子素材默认用深一档颜色，并可加描边（否则和身体融在一起）', () => {
+  const html = readFileSync('out/draw.html', 'utf8');
+  // 面板默认选中的色块必须是 bodyDark，不能是 body
+  const first = html.indexOf('class="swatch active" data-color="');
+  assert.ok(first > 0, '找不到默认选中的色块');
+  const color = html.slice(first, first + 120).match(/data-color="([^"]+)"/)?.[1];
+  assert.equal(color, 'bodyDark', `默认颜色是 ${String(color)}，会和身体同色看不清`);
+  assert.equal(html.includes('id="outline"'), true, '必须有描边开关');
+  // 描边实现必须是"同笔加深一层"，不是位图
+  assert.equal(html.includes("fill: 'edge'"), true, '描边必须用 edge 颜色零件');
+  assert.equal(/data:image|base64/.test(html), false, '描边不得引入位图');
+});

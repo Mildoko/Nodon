@@ -78,6 +78,9 @@ const COLORS = ACTIVE.colors;
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
 const TAU = Math.PI * 2;
+const ZOOM = 2;
+const WORLD_W = DOC.project.scene.width;
+const WORLD_H = DOC.project.scene.height;
 
 function rehydrate(snapshot) {
   const positions = new Map();
@@ -226,10 +229,27 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraPar
   return true;
 }
 
+function camera() {
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  const focusX = point ? point.x : WORLD_W / 2;
+  const focusY = point ? point.y : WORLD_H / 2;
+  const viewW = WORLD_W / ZOOM;
+  const viewH = WORLD_H / ZOOM;
+  const left = Math.min(Math.max(focusX - viewW / 2, 0), WORLD_W - viewW);
+  const top = Math.min(Math.max(focusY - viewH / 2, 0), WORLD_H - viewH);
+  return { left: left, top: top, viewW: viewW, viewH: viewH };
+}
 function draw() {
   const ctx = canvasElement.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = COLORS.background;
-  ctx.fillRect(0, 0, DOC.project.scene.width, DOC.project.scene.height);
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  const view = camera();
+  // 世界坐标 → 画布：放大 ZOOM 倍，并把相机视野铺满画布
+  const scaleX = WORLD_W / view.viewW;
+  const scaleY = WORLD_H / view.viewH;
+  ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
   // 背景网格点：让孩子有"地面"感，纯代码、无素材
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
   for (let gx = 40; gx < DOC.project.scene.width; gx += 80) {
@@ -260,6 +280,7 @@ function draw() {
       }
     }
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   hud.textContent = '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
     ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') +
     (state.terminal ? ' · ' + (state.terminal.reason === 'win' ? '达成目标' : state.terminal.reason === 'caught' ? '被抓住' : '超时') : '');
