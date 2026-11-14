@@ -10,7 +10,7 @@
 | G2 | T2 选择器 | `npm run m0:t2` | **31/31 pass**（53/53 用例） | R1 PASS（带 4 缺陷）→ R2–R7 连续 FAIL，逐轮修复 |
 | G3 | T3 材料化 | `npm run m0:t3` | **56/56 pass**（53 用例 + 31 proceed 全量 + 83 条有界扫描） | R1–R5 连续 FAIL（6/3/3/4/2 项），全部修复后冻结边界 |
 | G4 | T4 单文件 HTML | `npm run m0:verify` | **66/66 pass**（含三终局 + CC-SMOKE-01 冻结向量、浏览器↔Node parity、rAF 帧路径） | R1 PASS（9 项非阻塞）→ R2 PASS（8 项）→ 修复后复查 |
-| G5 | T5 端到端 | — | 未开始 | — |
+| G5 | T5 端到端 | `npm run m0:t5` | **72/72 pass**（三句话 → 三个不同可玩文件，CLI 与库逐字节一致） | 待独立验收 |
 
 ## 关键真实行为（T3 后）
 
@@ -76,11 +76,26 @@ npm run m0:html -- "想冒险拿高分，不要限时"   → out/game.html（43 
 4. 未执行：语音、LLM、持久化、真实浏览器手测（渲染/字体/高分屏）、真实儿童可用性。
 5. 证据环境：本机 Node 22.23.4，冻结基线是 Node 24.21.0；确定性尚未在 24 上复证。
 
+## 一句话 → 一个游戏（M0 的最终交付）
+
+```bash
+npm run m0:demo -- "躲避、轻松、不限时" out/dodge.html
+# 你的要求：躲避、轻松、不限时
+# 采用配方：RCP-DODGE-COLLECT（躲避收集）
+# 识别到的偏好：relaxed、dodge
+# 显式改动：MOD-RELAXED-GUARDS
+#   · MOD-RELAXED-GUARDS 实际写：rules.guards.speed、rules.guards.detectRadius
+# 成品：6 普通 / 1 特别 / 2 守卫，目标 6 分，计时 关闭
+# 已写出 out/dodge.html（42 682 字节，单文件、离线可玩）
+```
+
 ## 复现
 
 ```bash
 cd G:/piagent/nodon
 npm ci --ignore-scripts --engine-strict=false
-npm run m0:t1     # G1
-npm run m0:t2     # G1 + G2
+npm run m0:verify                              # = m0:build + 全部 72 条断言
+npm run m0:t1 | m0:t2 | m0:t3 | m0:t4 | m0:t5  # 逐 gate
+npm run m0:frozen                              # 重新生成冻结事件向量（只在校验器变更时）
+npm run m0:demo -- "<一句话>" out/x.html        # 端到端
 ```

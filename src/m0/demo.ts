@@ -1,0 +1,72 @@
+/**
+ * M0 端到端：一句话 → 决策 → Document → 单文件 HTML。
+ * CLI（tools/m0/demo.mjs）与 T5 验收共用这一条路径，避免"演示能跑、验收跑另一条路"。
+ */
+import type { Document } from '../domain/index.js';
+import { loadCatalogue, type Catalogue } from './catalogue.js';
+import { parseBrief, type Brief } from './brief.js';
+import { select, type Decision } from './select.js';
+import { materialize, type MaterializeResult } from './materialize.js';
+import { buildBrowserBundle, bundleHash, type BrowserBundle } from './bundle.js';
+import { preparePlayableRun, renderHtml } from './render.js';
+
+export interface DemoResult {
+  readonly text: string;
+  readonly brief: Brief;
+  readonly decision: Decision;
+  readonly document: Document;
+  readonly record: MaterializeResult['record'];
+  readonly html: string;
+  readonly bundleHash: string;
+  /** 面向人的解释：你说了什么 → 采用什么 → 平台补了什么。 */
+  readonly summary: readonly string[];
+}
+
+export class DemoRefused extends Error {
+  readonly decision: Decision;
+  constructor(text: string, decision: Decision) {
+    super(`${text} → ${decision.action}${decision.reasonCode === undefined ? '' : `/${decision.reasonCode}`}`);
+    this.name = 'DemoRefused';
+    this.decision = decision;
+  }
+}
+
+export function runDemo(text: string, options: {
+  readonly catalogue?: Catalogue;
+  readonly bundle?: BrowserBundle;
+} = {}): DemoResult {
+  const catalogue = options.catalogue ?? loadCatalogue('config/recipe-catalogue.json');
+  const bundle = options.bundle ?? buildBrowserBundle();
+  const brief = parseBrief(text);
+  const decision = select(catalogue, brief);
+  if (decision.action !== 'proceed' || decision.recipeId === undefined) throw new DemoRefused(text, decision);
+  const { document, record } = materialize(catalogue, brief, decision);
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+
+  const recipe = catalogue.recipes.find(item => item.recipeId === decision.recipeId);
+  const summary: string[] = [];
+  summary.push(`你的要求：${text}`);
+  summary.push(`采用配方：${decision.recipeId}（${recipe?.name ?? '?'}）`);
+  if (brief.softTags.length > 0) summary.push(`识别到的偏好：${brief.softTags.join('、')}`);
+  if ((decision.modifiers ?? []).length > 0) {
+    summary.push(`显式改动：${(decision.modifiers ?? []).join('、')}`);
+  }
+  for (const modifierId of decision.modifiers ?? []) {
+    const paths = decision.writeSet?.[modifierId] ?? [];
+    if (paths.length > 0) summary.push(`  · ${modifierId} 实际写：${paths.join('、')}`);
+  }
+  if (record.goal.changedCounts || record.goal.changedValues) {
+    summary.push(`平台补全（为了达到目标分）：${record.goal.steps.join('；')}`);
+  }
+  const repaired = record.layout.filter(item => item.reason === 'grid_search');
+  for (const item of repaired) {
+    summary.push(`布局让位：${item.entityId} 从锚点 (${item.slotAnchor.join(',')}) 退到 (${item.placed.join(',')})`);
+  }
+  if ((decision.unsatisfied ?? []).length > 0) summary.push(`未满足的偏好：${(decision.unsatisfied ?? []).join('、')}`);
+  const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<string, number>;
+  for (const entity of document.project.scene.entities) counts[entity.kind] = (counts[entity.kind] ?? 0) + 1;
+  summary.push(`成品：${counts.normal ?? 0} 普通 / ${counts.high ?? 0} 特别 / ${counts.guard ?? 0} 守卫，` +
+    `目标 ${document.project.rules.goal.targetScore} 分，` +
+    `计时 ${document.project.rules.timer.enabled ? `${document.project.rules.timer.limit} 秒` : '关闭'}`);
+  return { text, brief, decision, document, record, html, bundleHash: bundleHash(bundle), summary };
+}

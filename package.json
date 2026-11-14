@@ -18,9 +18,11 @@
     "m0:t2": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
     "m0:t3": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
     "m0:t4": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
-    "m0:html": "npm run m0:build && node tools/m0/make-html.mjs",
     "m0:verify": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
-    "m0:frozen": "npm run m0:build && node tools/m0/make-frozen-vector.mjs"
+    "m0:frozen": "npm run m0:build && node tools/m0/make-frozen-vector.mjs",
+    "m0:demo": "npm run m0:build && node tools/m0/demo.mjs",
+    "m0:html": "npm run m0:demo --",
+    "m0:t5": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js"
   },
   "dependencies": {
     "ajv": "8.20.0"
