@@ -46,8 +46,8 @@ function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
 }
 /** 被禁止的类别清零后，配方仍必须剩至少一个奖励（否则不可玩）。 */
 function rewardSourceSatisfied(recipe: Recipe, brief: Brief): boolean {
-  const normal = brief.forbiddenKinds.includes('normal') ? 0 : recipe.defaults.counts.normal;
-  const high = brief.forbiddenKinds.includes('high') ? 0 : recipe.defaults.counts.high;
+  const normal = brief.forbiddenKinds.includes('normal') ? 0 : (brief.counts.normal ?? recipe.defaults.counts.normal);
+  const high = brief.forbiddenKinds.includes('high') ? 0 : (brief.counts.high ?? recipe.defaults.counts.high);
   return normal + high > 0;
 }
 function requiredKindsSatisfied(recipe: Recipe, brief: Brief): boolean {

@@ -432,6 +432,15 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   }
   if (new Set(positions.map(position => position.id)).size !== positions.length) positionConflict = true;
   if (swaps.some(pair => pair.some(id => positions.some(position => position.id === id)))) positionConflict = true;
+  // 显式数量与槽位引用互斥：0 个却引用 n1 / 只要 3 个却引用 n12，都属自相矛盾
+  const explicitCounts: Record<'normal' | 'high' | 'guard', number | null> = {
+    normal: normalCount, high: highCount, guard: guardCount,
+  };
+  for (const [kind, minimum] of [['normal', minCounts.normal], ['high', minCounts.high], ['guard', minCounts.guard]] as const) {
+    if (minimum === undefined) continue;
+    const explicit = explicitCounts[kind];
+    if (explicit !== null && explicit < minimum) positionConflict = true;
+  }
   const presentation: Presentation | undefined = /(验证配色|高对比|对比色)/.test(text)
     ? { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' }
     : undefined;

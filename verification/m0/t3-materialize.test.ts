@@ -304,3 +304,23 @@ test('T3-22 第三个 goal 算例（high=3 且 normal=2、goal34 不可达）', 
   assert.equal(decision.action, 'clarify');
   assert.equal(decision.reasonCode, 'locked_unreachable');
 });
+
+test('T3-23 显式 0 个与槽位引用互斥，不得静默抬高作者数量（verifier T3-R5 F-1/F-2）', () => {
+  for (const text of ['0个普通，把n1放在(700,270)', '0个特别，把h3放在(760,300)',
+    '0个普通，交换n1与n2的位置', '0个普通，把n12放在(900,500)']) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'clarify', text);
+    assert.equal(decision.reasonCode, 'contradiction', text);
+  }
+  // 只写 0 个普通、不引用槽位 ⇒ 换到仍有奖励的配方，且数量真的是 0
+  const zeroNormal = materializeText('0个普通');
+  assert.equal(zeroNormal.record.recipeId, 'RCP-RISK');
+  assert.equal(zeroNormal.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 0);
+  // 两类都写 0 ⇒ 没有任何奖励来源，澄清
+  assert.equal(select(catalogue, parseBrief('0个普通，0个特别')).reasonCode, 'no_base');
+  // 后置不变量：显式数量与产物不一致必须报错
+  const brief = parseBrief('3个普通，想冒险');
+  assert.throws(() => materialize(catalogue, brief, {
+    action: 'proceed', recipeId: 'RCP-RISK', modifiers: [], writeSet: {},
+  }), (error: unknown) => error instanceof MaterializeError);
+});

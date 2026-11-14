@@ -418,6 +418,12 @@ export function materialize(
   for (const kind of brief.forbiddenKinds) {
     if (kind !== 'guard' && counts[kind] > 0) throw new MaterializeError('E_FORBIDDEN_VIOLATION', kind);
   }
+  for (const kind of ['normal', 'high', 'guard'] as const) {
+    const explicit = brief.counts[kind];
+    if (explicit !== undefined && counts[kind] !== explicit) {
+      throw new MaterializeError('E_COUNT_MISMATCH', `${kind}: ${counts[kind]} != ${explicit}`);
+    }
+  }
   const document = assertDocument(draft);
   const playability = validatePlayability(document);
   if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
