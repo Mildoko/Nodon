@@ -1,0 +1,87 @@
+/**
+ * M0 浏览器包：把编译后的 runtime 内联成一个自包含脚本。
+ *
+ * 设计取舍（必须显式记录）：
+ * - 浏览器里跑的是**同一份**编译产物 dist-m0/src/runtime/{runtime,geometry,immutable}.js，
+ *   不是重写的第二个引擎；这样 tick 语义、事件形状、终局判定与 Node 完全一致（T4 的 parity 测试会证明）。
+ * - `../domain/index.js` 在浏览器侧被替换为最小 shim：只提供 `ENTITY_RADII` 与 `DomainError`，
+ *   `assertDocument` 原样返回、`validatePlayability` 直接抛错。
+ *   理由：Document 的校验（Ajv/间距/数量）已在 Node 侧完成，浏览器只做渲染与输入，
+ *   不能也不应该再引入一份校验实现（否则就有两份事实）。
+ * - 打包不做通用解析：只处理这三个文件的实际 import/export 形态，并在缺失符号时立刻失败。
+ */
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+export interface BrowserBundle {
+  readonly script: string;
+  readonly sourceFiles: readonly { readonly path: string; readonly sha256: string }[];
+}
+export interface BundleInput {
+  /** dist-m0 根目录（含 src/runtime/*.js） */
+  readonly distRoot?: string;
+}
+
+const DOMAIN_SHIM = [
+  '// ---- domain shim（浏览器不重新校验；Node 侧已完成 Ajv/间距/数量校验）----',
+  'const ENTITY_RADII = Object.freeze({ player: 12, guard: 14, normal: 10, high: 10 });',
+  'class DomainError extends Error {',
+  '  constructor(code, errors) { super(code); this.name = "DomainError"; this.code = code; this.errors = errors || []; }',
+  '}',
+  'function assertDocument(document) { return document; }',
+  'function validatePlayability() { throw new DomainError("E_BROWSER_VALIDATION"); }',
+].join('\n');
+
+function stripModuleSyntax(source: string, file: string, keepImports: readonly RegExp[]): string {
+  const output: string[] = [];
+  for (const line of source.split('\n')) {
+    if (/^import\s/.test(line)) {
+      const keep = keepImports.some(pattern => pattern.test(line));
+      if (!keep) continue;
+    }
+    output.push(line.replace(/^\/\/# sourceMappingURL=.*$/, '').replace(/^export\s+(const|let|function|class|async function)/, '$1')
+      .replace(/^export\s+\{[^}]*\};?\s*$/, '')
+      .replace(/^export\s+default\s+/, ''));
+  }
+  const result = output.join('\n');
+  if (/^import\s/m.test(result) || /^export\s/m.test(result)) {
+    throw new Error(`E_BUNDLE_MODULE_SYNTAX ${file}: 未处理的 import/export`);
+  }
+  return result;
+}
+function sha256(text: string): string { return createHash('sha256').update(text, 'utf8').digest('hex'); }
+
+/** 生成浏览器脚本：immutable → geometry → runtime（顺序固定，保证字节级确定性）。 */
+export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
+  const distRoot = input.distRoot ?? 'dist-m0';
+  const read = (relative: string): { path: string; text: string; sha256: string } => {
+    const path = `${distRoot}/src/runtime/${relative}`;
+    const text = readFileSync(path, 'utf8');
+    return { path, text, sha256: sha256(text) };
+  };
+  const immutable = read('immutable.js');
+  const geometry = read('geometry.js');
+  const runtime = read('runtime.js');
+
+  const parts = [
+    '// Nodon M0 单文件播放器：runtime 与 Node 侧为同一份编译产物',
+    "'use strict';",
+    DOMAIN_SHIM,
+    stripModuleSyntax(immutable.text, immutable.path, []),
+    // 三个文件在同一闭包里按依赖顺序拼接，因此所有 import 都要剥掉
+    stripModuleSyntax(geometry.text, geometry.path, []),
+    stripModuleSyntax(runtime.text, runtime.path, []),
+  ];
+  for (const symbol of ['createRun', 'stepRun', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
+    'FrozenMap', 'FrozenSet', 'deepFreeze', 'RuntimeFault', 'relativeSegmentContact']) {
+    if (!new RegExp(`(function|class|const)\\s+${symbol}\\b`).test(parts.join('\n'))) {
+      throw new Error(`E_BUNDLE_SYMBOL ${symbol}`);
+    }
+  }
+  return {
+    script: parts.join('\n'),
+    sourceFiles: [immutable, geometry, runtime].map(file => ({ path: file.path, sha256: file.sha256 })),
+  };
+}
+
+export function bundleHash(bundle: BrowserBundle): string { return `sha256:${sha256(bundle.script)}`; }

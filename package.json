@@ -16,7 +16,9 @@
     "m0:build": "tsc -p tsconfig.m0.json",
     "m0:t1": "npm run m0:build && node --test dist-m0/verification/m0/t1-catalogue.test.js",
     "m0:t2": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
-    "m0:t3": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js"
+    "m0:t3": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
+    "m0:t4": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js",
+    "m0:html": "npm run m0:build && node tools/m0/make-html.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"
