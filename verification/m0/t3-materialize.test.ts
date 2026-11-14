@@ -196,3 +196,43 @@ test('T3-13 可达性上界必须扣除被禁止类别（verifier T3-R1 N4）', 
   assert.equal(both.action, 'clarify');
   assert.equal(both.reasonCode, 'contradiction');
 });
+
+test('T3-14 goal 补足不得把被禁止的类别加回来（verifier T3-R2 N1）', () => {
+  const high = materializeText('不要特别奖励，目标20分');
+  assert.equal(high.document.project.scene.entities.filter(entity => entity.kind === 'high').length, 0);
+  assert.ok(high.document.project.rules.goal.targetScore <= high.record.goal.totalScore);
+  const normal = materializeText('目标20分，不要普通奖励');
+  assert.equal(normal.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 0);
+  assert.ok(normal.record.goal.totalScore >= 20);
+  // 全量扫：任何含 forbiddenKinds 的 proceed 用例，材料化后该类数量必须为 0
+  const failures: string[] = [];
+  for (const item of catalogue.cases) {
+    const decision = decideCase(catalogue, item);
+    if (decision.action !== 'proceed') continue;
+    const brief = item.input.type === 'text' ? parseBrief(item.input.text) : parseChoice(item.input.choice);
+    const { document } = materialize(catalogue, brief, decision);
+    for (const kind of brief.forbiddenKinds) {
+      if (kind === 'guard') continue;
+      if (document.project.scene.entities.some(entity => entity.kind === kind)) failures.push(`${item.caseId}: ${kind}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('T3-15 禁止全部奖励类别必须上游澄清，不得走到材料化抛错（verifier T3-R2 N2）', () => {
+  const brief = parseBrief('不要普通奖励，也不要特别奖励');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'clarify');
+  // 只禁止一类时，必须选到仍含另一类奖励的配方
+  const single = select(catalogue, parseBrief('不要普通奖励'));
+  assert.equal(single.action, 'proceed');
+  const materialized = materialize(catalogue, parseBrief('不要普通奖励'), single);
+  assert.ok(materialized.document.project.scene.entities.some(entity => entity.kind === 'high'));
+});
+
+test('T3-16 决策未覆盖 brief 的显式约束时必须拒绝（verifier T3-R2 N3）', () => {
+  const brief = parseBrief('特别奖励固定2分，目标19分');
+  assert.throws(() => materialize(catalogue, brief, {
+    action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], writeSet: {},
+  }), (error: unknown) => error instanceof MaterializeError && error.code === 'E_DECISION_BRIEF_MISMATCH');
+});

@@ -105,7 +105,8 @@ function suffixedByNegation(clause: string, index: number, length: number): bool
 }
 function categoryNegated(clause: string, index: number, length: number): boolean {
   if (negatedBefore(clause, index)) return true;
-  return /^[^，。]{0,4}(不要|不需要|也不用|别要|取消)/.test(clause.slice(index + length, index + length + 10));
+  // 后置否定不得跨越转折词（「要特别奖励但不要特别奖励」里前一个“特别”是正向的）
+  return /^[^，。但而却]{0,4}(不要|不需要|也不用|别要|取消)/.test(clause.slice(index + length, index + length + 10));
 }
 function clauseHasCategory(clause: string, pattern: RegExp): boolean {
   const scan = new RegExp(pattern.source.includes('g') ? pattern.source : `${pattern.source}`, 'g');

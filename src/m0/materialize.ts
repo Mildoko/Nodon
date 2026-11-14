@@ -152,6 +152,38 @@ function less(left: readonly number[], right: readonly number[]): boolean {
   return false;
 }
 
+const REQUIRED_PATHS: readonly (readonly [string[], string])[] = [
+  [['rules.goal.targetScore'], 'goal'],
+  [['rules.rewards.normalValue'], 'normalValue'],
+  [['rules.rewards.highValue'], 'highValue'],
+  [['rules.timer.limit'], 'timerLimit'],
+  [['rules.guards.speed'], 'speed'],
+  [['rules.guards.detectRadius'], 'detectRadius'],
+  [['counts.guard'], 'counts.guard'],
+  [['counts.normal'], 'counts.normal'],
+  [['counts.high'], 'counts.high'],
+  [['scene.entities'], 'positions'],
+];
+/** 决策必须覆盖 brief 中的每个显式约束，否则材料化会静默丢弃作者要求。 */
+export function assertDecisionCoversBrief(brief: Brief, writeSet: Readonly<Record<string, readonly string[]>>): void {
+  const covered = new Set<string>();
+  for (const paths of Object.values(writeSet)) for (const path of paths) covered.add(path);
+  const briefValue = (field: string): unknown => {
+    if (field === 'counts.guard') return brief.counts.guard;
+    if (field === 'counts.normal') return brief.counts.normal;
+    if (field === 'counts.high') return brief.counts.high;
+    if (field === 'positions') return brief.positions.length > 0 || brief.swaps.length > 0 ? true : undefined;
+    return (brief as unknown as Record<string, unknown>)[field];
+  };
+  for (const [paths, field] of REQUIRED_PATHS) {
+    const value = briefValue(field);
+    if (value === undefined || value === null || value === false) continue;
+    if (!paths.some(path => covered.has(path))) {
+      throw new MaterializeError('E_DECISION_BRIEF_MISMATCH', `${field} 未被 writeSet 覆盖`);
+    }
+  }
+}
+
 export function materialize(
   catalogue: Catalogue, brief: Brief, decision: Decision, options: MaterializeOptions = {},
 ): MaterializeResult {
@@ -162,6 +194,8 @@ export function materialize(
   if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
+
+  assertDecisionCoversBrief(brief, writeSet);
 
   // ---- 1) 计数与规则：base 默认 → 写集 ----
   const counts: Record<EntityKind, number> = { ...recipe.defaults.counts };
@@ -224,12 +258,13 @@ export function materialize(
   } else {
     // P03 §6 的固定顺序：先补数量（normal 至 12 → high 至 3），再补分值，最后才做完整枚举兜底
     const room = Math.max(0, catalogue.budgets.maxTotal - 1 - counts.guard);
-    if (totalScore() < requestedGoal && brief.counts.normal === undefined) {
+    const forbidden = new Set(brief.forbiddenKinds);
+    if (totalScore() < requestedGoal && brief.counts.normal === undefined && !forbidden.has('normal')) {
       while (totalScore() < requestedGoal && counts.normal < catalogue.budgets.normal && counts.normal + counts.high < room) {
         counts.normal += 1; changedCounts = true; steps.push(`count:normal=${counts.normal}`);
       }
     }
-    if (totalScore() < requestedGoal && brief.counts.high === undefined) {
+    if (totalScore() < requestedGoal && brief.counts.high === undefined && !forbidden.has('high')) {
       while (totalScore() < requestedGoal && counts.high < catalogue.budgets.high && counts.normal + counts.high < room) {
         counts.high += 1; changedCounts = true; steps.push(`count:high=${counts.high}`);
       }

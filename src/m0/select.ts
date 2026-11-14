@@ -44,6 +44,12 @@ function guardBoundsSatisfied(recipe: Recipe, brief: Brief): boolean {
 function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
   return brief.timerEnabled === undefined || recipe.signature.timer === brief.timerEnabled;
 }
+/** 被禁止的类别清零后，配方仍必须剩至少一个奖励（否则不可玩）。 */
+function rewardSourceSatisfied(recipe: Recipe, brief: Brief): boolean {
+  const normal = brief.forbiddenKinds.includes('normal') ? 0 : recipe.defaults.counts.normal;
+  const high = brief.forbiddenKinds.includes('high') ? 0 : recipe.defaults.counts.high;
+  return normal + high > 0;
+}
 function requiredKindsSatisfied(recipe: Recipe, brief: Brief): boolean {
   for (const kind of brief.requiredActiveKinds) {
     if (kind === 'guard' && recipe.signature.guards.max < 1) return false;
@@ -90,7 +96,8 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }
 
   const surviving = catalogue.recipes.filter(recipe =>
-    guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief));
+    guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
+    && rewardSourceSatisfied(recipe, brief));
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
