@@ -130,3 +130,48 @@ test('L2-05 换素材包不改代码：注册第二个包后仍能正常渲染�
   assert.deepEqual(player.runScript(segments).events, nodeRun(document, context, segments).events,
     '换素材包不得改变任何模拟事实');
 });
+
+test('L2-06 配件与变体：一个身体真的能变出多个角色，且不改变模拟', () => {
+  assert.ok(pack.variants.length >= 8, `变体过少：${pack.variants.length}`);
+  assert.ok(Object.keys(pack.accessories).length >= 4, '配件槽过少');
+  // 每个变体引用的配件必须存在，颜色覆盖只能覆盖已定义键
+  for (const variant of pack.variants) {
+    for (const accessoryId of variant.accessories) assert.ok(accessoryId in pack.accessories, accessoryId);
+    for (const [key, value] of Object.entries(variant.paletteOverrides)) {
+      assert.ok(key in pack.palette, key);
+      assert.match(value, /^#[0-9A-Fa-f]{6}$/);
+    }
+  }
+  // 变体之间必须真的不同（不能是 12 个同名副本）
+  const signatures = new Set(pack.variants.map(variant => JSON.stringify([variant.accessories, variant.paletteOverrides])));
+  assert.equal(signatures.size, pack.variants.length, '变体必须互不相同');
+
+  // 渲染层：不同变体应画出不同数量的零件（配件追加）
+  const catalogue = loadCatalogue('config/recipe-catalogue.json');
+  const brief = parseBrief('想冒险拿高分，不要限时');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'proceed');
+  const { document } = materialize(catalogue, brief, decision);
+  const bundle = buildBrowserBundle();
+  const counts: number[] = [];
+  for (const variant of pack.variants.slice(0, 4)) {
+    let fills = 0;
+    const counting = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, property) => (property === 'fill' || property === 'stroke'
+        ? () => { fills += 1; }
+        : property in target ? target[property] : () => undefined),
+      set: (target, property, value) => { target[property] = value; return true; },
+    });
+    const art = loadEmbeddedArt();
+    const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle), art });
+    const player = loadPlayer(html, { context: counting });
+    (player as unknown as { variants(): { variantId: string }[] }).variants();
+    player.snapshot();
+    // 通过 drawPreview 单独画一次该变体，计数零件数
+    const api = player as unknown as { drawPreview(...args: unknown[]): void };
+    api.drawPreview('theme_snack', 'player', 60, 60, 24, variant.variantId);
+    counts.push(fills);
+  }
+  assert.ok(counts.every(value => value > 0), '每个变体都应画出零件');
+  assert.ok(new Set(counts).size >= 2, `不同变体的零件数应不同：${counts.join(',')}`);
+});

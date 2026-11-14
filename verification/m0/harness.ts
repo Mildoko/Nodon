@@ -23,6 +23,9 @@ export interface PlayerApi {
   constants(): { STEP: number; kinds: string[] };
   integrity(): string;
   sound(): boolean;
+  variants(): { variantId: string; name: string; accessories: string[] }[];
+  drawPreview(themeId: string, kind: string, x: number, y: number, radius: number, variantId?: string): void;
+  packInfo(): { packId: string; licence: string; kinds: string[]; variants: number; accessories: string[] };
   toggleSound(): void;
   /** 供帧循环测试：手动取得 rAF 回调 */
   frame(): ((now: number) => void) | null;
@@ -119,6 +122,10 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
     constants: () => plain((raw.constants as unknown as () => { STEP: number; kinds: string[] })()),
     integrity: () => (nodes.status as { textContent: string }).textContent,
     sound: () => (raw.sound as unknown as () => boolean)(),
+    variants: () => plain((raw.variants as unknown as () => { variantId: string; name: string; accessories: string[] }[])()),
+    drawPreview: (themeId: string, kind: string, x: number, y: number, radius: number, variantId?: string) =>
+      (raw.drawPreview as unknown as (...args: unknown[]) => void)(themeId, kind, x, y, radius, variantId),
+    packInfo: () => plain((raw.packInfo as unknown as () => { packId: string; licence: string; kinds: string[]; variants: number; accessories: string[] })()),
     toggleSound: () => (raw.toggleSound as unknown as () => void)(),
     frame: () => frameCallback,
     start: () => (nodes.start as { click(): void }).click(),

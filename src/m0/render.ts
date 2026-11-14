@@ -18,6 +18,9 @@ export interface EmbeddedArt {
   readonly themeOverrides: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly entities: ArtPack['entities'];
   readonly entityScale: Readonly<Record<string, number>>;
+  readonly accessories: ArtPack['accessories'];
+  readonly variants: ArtPack['variants'];
+  readonly defaultVariantId: string;
 }
 export function loadEmbeddedArt(packId?: string, registryPath?: string): EmbeddedArt {
   const registry = loadAssetRegistry(registryPath);
@@ -25,6 +28,7 @@ export function loadEmbeddedArt(packId?: string, registryPath?: string): Embedde
   return {
     packId: pack.packId, licence: pack.licence, palette: pack.palette,
     themeOverrides: pack.themeOverrides, entities: pack.entities, entityScale: pack.entityScale,
+    accessories: pack.accessories, variants: pack.variants, defaultVariantId: pack.defaultVariantId,
   };
 }
 import { createRun, snapshotRun, type RunContext } from '../runtime/index.js';
@@ -152,25 +156,37 @@ const ART = ${JSON.stringify(art)};
 const ART_COLORS = ${'{'}...(ART.palette || ${'{}'})${'}'};
 const ART_SCALE = ART.entityScale || {};
 
-function artColors(themeId) {
-  const override = (ART.themeOverrides || {})[themeId] || {};
-  return Object.assign({}, ART_COLORS, override);
+function artColors(themeId, variant) {
+  const themeOverride = (ART.themeOverrides || {})[themeId] || {};
+  const variantOverride = variant ? (variant.paletteOverrides || {}) : {};
+  return Object.assign({}, ART_COLORS, themeOverride, variantOverride);
 }
+function variantById(variantId) {
+  const list = ART.variants || [];
+  for (const variant of list) if (variant.variantId === variantId) return variant;
+  return null;
+}
+const DEFAULT_VARIANT = variantById(ART.defaultVariantId);
 let COLORS_ART = artColors(DOC.project.presentation.themeId);
 
-function drawArt(ctx, kind, x, y, radius, entityId, flipped) {
+function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId) {
   const art = ART.entities[kind];
   if (!art) return false;
+  const variant = kind === 'player' ? (variantId ? variantById(variantId) : DEFAULT_VARIANT) : null;
   const scale = ART_SCALE[kind] || 1.5;
   const size = radius * 2 * scale;
   const unit = size / (art.box ? art.box[0] : 100);
+  const colors = variant ? artColors(DOC.project.presentation.themeId, variant) : COLORS_ART;
   ctx.save();
   ctx.translate(x, y);
   if (flipped) ctx.scale(-1, 1);
   ctx.translate(-size / 2, -size / 2);
   ctx.scale(unit, unit);
-  for (const part of art.parts) {
-    const color = COLORS_ART[part.fill] || '#888888';
+  const parts = variant && (ART.accessories || {})
+    ? art.parts.concat(variant.accessories.map(id => (ART.accessories[id] || { parts: [] }).parts).flat())
+    : art.parts;
+  for (const part of parts) {
+    const color = colors[part.fill] || '#888888';
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
     if (part.op === 'circle') {
@@ -307,13 +323,22 @@ window.__m0 = {
   held() { return { x: held.x, y: held.y }; },
   sound() { return soundOn; },
   // 预览用：按指定主题绘制一件素材（与游戏内完全同一份实现，无第二套画法）
-  drawPreview(themeId, kind, x, y, radius) {
+  drawPreview(themeId, kind, x, y, radius, variantId) {
     const previous = COLORS_ART;
-    COLORS_ART = artColors(themeId);
-    drawArt(canvasElement.getContext('2d'), kind, x, y, radius, '', false);
+    COLORS_ART = artColors(themeId, null);
+    drawArt(canvasElement.getContext('2d'), kind, x, y, radius, '', false, variantId);
     COLORS_ART = previous;
   },
-  packInfo() { return { packId: ART.packId, licence: ART.licence, kinds: Object.keys(ART.entities), scale: ART_SCALE }; },
+  variants() { return (ART.variants || []).map(variant => ({ variantId: variant.variantId, name: variant.name, accessories: variant.accessories })); },
+  // 只画一件配件（配件槽展示用），与游戏内同一份 drawArt 逻辑
+  drawAccessory(accessoryId, x, y, radius) {
+    const item = (ART.accessories || {})[accessoryId];
+    if (!item) return false;
+    drawArt(canvasElement.getContext('2d'), 'player', x, y, radius, '', false,
+      { variantId: 'accessory-only', accessories: [accessoryId], paletteOverrides: {} });
+    return true;
+  },
+  packInfo() { return { packId: ART.packId, licence: ART.licence, kinds: Object.keys(ART.entities), scale: ART_SCALE, variants: (ART.variants || []).length, accessories: Object.keys(ART.accessories || {}) }; },
   toggleSound() { soundButton.click(); },
   playing() { return state.status; },
   paused() { return paused; },

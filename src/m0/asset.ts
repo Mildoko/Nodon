@@ -26,6 +26,13 @@ export interface Part {
   readonly points?: readonly (readonly [number, number])[];
 }
 export interface EntityArt { readonly box: readonly [number, number]; readonly parts: readonly Part[] }
+export interface Accessory { readonly slot: string; readonly name: string; readonly parts: readonly Part[] }
+export interface Variant {
+  readonly variantId: string;
+  readonly name: string;
+  readonly accessories: readonly string[];
+  readonly paletteOverrides: Readonly<Record<string, string>>;
+}
 export interface ArtPack {
   readonly packId: string;
   readonly name: string;
@@ -37,6 +44,9 @@ export interface ArtPack {
   readonly entities: Readonly<Record<EntityKind, EntityArt>>;
   /** 视觉尺寸 = 碰撞直径 × scale（只影响绘制，不影响模拟） */
   readonly entityScale: Readonly<Record<EntityKind, number>>;
+  readonly accessories: Readonly<Record<string, Accessory>>;
+  readonly variants: readonly Variant[];
+  readonly defaultVariantId: string;
   readonly partsHash: string;
 }
 export interface AssetRegistry {
@@ -87,6 +97,27 @@ export function assertRegistry(input: unknown): asserts input is AssetRegistry {
       const scale = pack.entityScale?.[kind];
       if (typeof scale !== 'number' || !Number.isFinite(scale) || scale < 0.5 || scale > 3) fail(`${at}/entityScale/${kind}`, '必须在 0.5–3');
     }
+    // 配件与变体：可塑性的来源，必须自洽（变体只能引用已登记配件、只能覆盖已定义颜色键）
+    const accessories = pack.accessories as Record<string, Accessory>;
+    for (const [accessoryId, accessory] of Object.entries(accessories)) {
+      if (!Array.isArray(accessory.parts) || accessory.parts.length === 0) fail(`${at}/accessories/${accessoryId}`, '没有零件');
+      for (const [index, part] of accessory.parts.entries()) {
+        if (!(part.fill in pack.palette)) fail(`${at}/accessories/${accessoryId}/${index}/fill`, `颜色键未定义 ${String(part.fill)}`);
+      }
+    }
+    const variantIds = new Set<string>();
+    for (const variant of pack.variants as readonly Variant[]) {
+      if (variantIds.has(variant.variantId)) fail(`${at}/variants`, `重复 ${variant.variantId}`);
+      variantIds.add(variant.variantId);
+      for (const accessoryId of variant.accessories) {
+        if (!(accessoryId in accessories)) fail(`${at}/variants/${variant.variantId}`, `未知配件 ${accessoryId}`);
+      }
+      for (const [key, value] of Object.entries(variant.paletteOverrides)) {
+        if (!(key in pack.palette)) fail(`${at}/variants/${variant.variantId}/${key}`, '覆盖了未定义的颜色键');
+        if (!/^#[0-9A-Fa-f]{6}$/.test(value)) fail(`${at}/variants/${variant.variantId}/${key}`, '需要 #RRGGBB');
+      }
+    }
+    if (!variantIds.has(pack.defaultVariantId)) fail(`${at}/defaultVariantId`, '指向不存在的变体');
     if (pack.partsHash !== partsHashOf(pack)) fail(`${at}/partsHash`, '零件哈希不匹配（素材被改动过）');
   }
   if (!ids.has(registry.defaultPackId)) fail('/defaultPackId', '指向不存在的包');
