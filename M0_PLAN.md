@@ -79,9 +79,12 @@ npm run m0:verify        # 退出码 0 = 通过
 **Gate G2**：53/53 + 三条算例 + 反例 + 纯函数 + **契约三清单（`verification/m0/t2-robustness.test.ts`）**。红 → 停（选择器错，后面材料化再完美也是错的游戏）。
 
 **T2 契约边界（防止验收无底洞）**：M0 的确定性解析器只承诺三件事，全部脚本可判：
-- **C‑1 不许过度澄清**：12 条明确可执行请求必须直接出结果（含顿号分句、空格坐标、中文数字、分钟单位、双重否定）。
-- **C‑2 不许猜方向**：14 条含混/冲突请求必须 `clarify` 且原因码固定（`ambiguous_input` / `contradiction` / `degree_only` / `low_information`）。
-- **C‑3 不许静默反转**：被否定的数量/守卫不得变成肯定。
+- **C‑1 不许过度澄清**：明确可执行请求必须直接出结果（含顿号分句、空格坐标、中文数字、分钟/小数分钟、双重否定）。
+- **C‑2 不许猜方向**：含混/冲突请求必须 `clarify` 且原因码固定（`ambiguous_input` / `contradiction` / `degree_only` / `low_information`）。
+- **C‑3 不许静默反转**：被否定的数量/守卫不得变成肯定——对**全部**已声明否定词（不要/不需要/不想要/别要/不用/没有）成立。
+- **C‑4 写路径不得重叠**：T2 必须输出 `writeSet`（声明写路径收窄为本次实际写路径），供 T3 直接使用。
+
+三张清单的权威版本是 `verification/m0/t2-robustness.test.ts` 的 `MUST_PROCEED` / `MUST_CLARIFY` / `MUST_NOT_INVERT` 常量；本页只描述承诺，不重复计数。
 
 边界之外的自由口语归 **M1 的模型 phase**（P03 §8：一次 phase 输出 `interpretedBrief`，程序只做过滤/排序/材料化与字段校验）。扩大 M0 承诺必须同时改这三张清单，不接受”再找三条新句子就判失败”。
 

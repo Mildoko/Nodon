@@ -30,6 +30,7 @@ const MUST_PROCEED: readonly (readonly [string, string, string])[] = [
   ['轻松一点、不要守卫、30秒', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['不是不限时，限时30秒', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['限时1分钟', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
+  ['限时1.5分钟', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
   ['别太乱、守卫要警觉，不限时', 'RCP-RISK', ''],
   ['无敌的守卫追我，不限时', 'RCP-RISK', ''],
   ['帮我优化一下，两个守卫，速度80', 'RCP-DODGE-COLLECT', 'MOD-COUNTS,MOD-GUARD-TUNING'],
@@ -45,7 +46,6 @@ const MUST_CLARIFY: readonly (readonly [string, string])[] = [
   ['不要3个特别奖励', 'ambiguous_input'],
   ['不要20个普通奖励', 'ambiguous_input'],
   ['每个4分', 'ambiguous_input'],
-  ['限时1.5分钟', 'ambiguous_input'],
   ['不要有追兵，2个守卫，目标20分', 'contradiction'],
   ['两个守卫，不要计时，但是限时45秒', 'contradiction'],
   ['不能失败，限时45秒', 'contradiction'],
@@ -57,7 +57,10 @@ const MUST_CLARIFY: readonly (readonly [string, string])[] = [
 /** C-3：绝不静默反转——否定不得变成肯定。 */
 const MUST_NOT_INVERT: readonly (readonly [string, string])[] = [
   ['不要2个守卫，不限时', 'guard'],
+  ['不需要2个守卫，不限时', 'guard'],
+  ['不想要2个守卫，不限时', 'guard'],
   ['不要追兵，轻松收集', 'guard'],
+  ['不需要追兵，30秒收集', 'guard'],
   ['没有追兵，30秒收集', 'guard'],
 ];
 
@@ -103,4 +106,32 @@ test('T2-14 偏好未被满足时必须显式记录，不得静默丢弃', () =>
   const noGuard = select(catalogue, parseBrief('轻松一点，不要守卫'));
   assert.equal(noGuard.recipeId, 'RCP-EXPLORE');
   assert.deepEqual(noGuard.unsatisfied, ['relaxed_without_guard']);
+});
+
+test('T2-15 两个 modifier 的实际写路径不得重叠（T3 不能撞 E_MODIFIER_WRITE_CONFLICT）', () => {
+  // 单维 tuning：RELAXED 只能写另一个字段
+  const single = select(catalogue, parseBrief('轻松一点，速度100'));
+  assert.deepEqual(sorted(single.modifiers), 'MOD-GUARD-TUNING,MOD-RELAXED-GUARDS');
+  const writeSet = single.writeSet ?? {};
+  assert.deepEqual(writeSet['MOD-GUARD-TUNING'], ['rules.guards.speed']);
+  assert.deepEqual(writeSet['MOD-RELAXED-GUARDS'], ['rules.guards.detectRadius']);
+  const paths: string[] = [];
+  for (const list of Object.values(writeSet)) for (const path of list) {
+    assert.equal(paths.includes(path), false, `写路径重复：${path}`);
+    paths.push(path);
+  }
+  // 双维都显式给出 ⇒ 不 emit RELAXED，并记录未满足
+  const both = select(catalogue, parseBrief('轻松一点，速度100，发现180'));
+  assert.deepEqual(sorted(both.modifiers), 'MOD-GUARD-TUNING');
+  assert.deepEqual(both.unsatisfied, ['relaxed_overridden_by_explicit_tuning']);
+});
+
+test('T2-16 additive 指标：小数分钟按秒换算且仍受步长约束', () => {
+  const half = parseBrief('限时1.5分钟');
+  assert.equal(half.timerLimit, 90);
+  assert.equal(select(catalogue, half).recipeId, 'RCP-TIMED');
+  // 1.4 分钟 = 84 秒，不满足 5 秒步长 ⇒ 拒绝而不是静默取整
+  const offGrid = select(catalogue, parseBrief('限时1.4分钟'));
+  assert.equal(offGrid.action, 'invalid');
+  assert.equal(offGrid.reasonCode, 'timer_step');
 });

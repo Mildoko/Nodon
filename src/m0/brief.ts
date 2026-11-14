@@ -201,7 +201,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const guardCountRaw = countOf('守卫', 'negated_guard_count');
   // 「不要2个守卫，要1个」这类：后文“要N个”在守卫语境下即明确正数
   const positiveGuardless = guardCountRaw === null && /守卫|追/.test(text)
-    ? firstHit(clauses, new RegExp(String.raw`(?<![不别没])要\s*${NUM}\s*个(?!\s*(?:普通|特别|高分))`))
+    ? firstHit(clauses, new RegExp(String.raw`(?<![不别没想需])要\s*${NUM}\s*个(?!\s*(?:普通|特别|高分))`))
     : null;
   if (positiveGuardless !== null) {
     const index = ambiguities.indexOf('negated_guard_count');
@@ -233,8 +233,10 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const unlimitedDoubleNegated = /(不能不限时|不能不计时|不是不限时|并非不限时|不能不设时间)/.test(text);
   const unlimited = !unlimitedDoubleNegated
     && /(不限时|不计时|不要计时|不要限时|别计时|别限时|不想要计时|没有计时|时间不限制|不限制时间|别设时间|没有时间限制)/.test(text);
-  if (/\d+\.\d+\s*分钟/.test(text)) ambiguities.push('fractional_duration');
-  const minutes = firstHit(clauses, new RegExp(String.raw`(?<![.\d])${NUM}\s*分钟`));
+  const fractional = text.match(/(\d+(?:\.\d+)?)\s*分钟/);
+  const minutes = fractional !== null && fractional[1] !== undefined
+    ? { clause: clauses[0] as Clause, match: [fractional[0], fractional[1]] as unknown as RegExpMatchArray, index: 0 }
+    : firstHit(clauses, new RegExp(String.raw`(?<![.\d])${NUM}\s*分钟`));
   const secondsInTimerClause = firstHit(clauses, new RegExp(String.raw`${NUM}\s*秒`));
   const bareDuration = clauses.some(clause => new RegExp(String.raw`^${NUM}\s*秒$`).test(clause.text));
   const timerCueInSameClause = secondsInTimerClause !== null
@@ -242,9 +244,10 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const plainSeconds = secondsInTimerClause !== null && (timerCueInSameClause || bareDuration);
   let timerLimit: number | null = null;
   if (minutes !== null) {
-    const value = toInt(minutes.match[1]);
-    if (value === null) ambiguities.push('unknown_duration');
-    else timerLimit = value * 60;
+    const raw = minutes.match[1] ?? '';
+    const value = raw.includes('.') ? Math.round(Number(raw) * 60) : (toInt(raw) === null ? null : (toInt(raw) as number) * 60);
+    if (value === null || !Number.isFinite(value)) ambiguities.push('unknown_duration');
+    else timerLimit = value;
   } else if (plainSeconds) timerLimit = toInt(secondsInTimerClause.match[1]);
 
   // 双重否定无法安全判定 ⇒ 澄清；但若已解析出明确限时，按语义走（"不是不限时，限时30秒"）

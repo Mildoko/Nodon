@@ -17,6 +17,7 @@ export interface Decision {
   readonly softScores?: Readonly<Record<string, number>>;
   readonly hardFiltered?: readonly string[];
   readonly unsatisfied?: readonly string[];
+  readonly writeSet?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** 上界：只用预算与已锁值推算（P03 §6）。 */
@@ -129,6 +130,27 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }) : tieBreak)[0];
 
   if (!chosen) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+  // 把 modifier 的“声明写路径”收窄成“本次实际写路径”：RELAXED 只写未被显式占有的字段
+  const resolvedWrites: Record<string, readonly string[]> = {
+    'MOD-COUNTS': ['counts.guard', 'counts.normal', 'counts.high'],
+    'MOD-REWARDS': ['rules.rewards.normalValue', 'rules.rewards.highValue'],
+    'MOD-GOAL': ['rules.goal.targetScore'],
+    'MOD-TIMER-LIMIT': ['rules.timer.limit'],
+    'MOD-GUARD-TUNING': [
+      ...(brief.speed === undefined ? [] : ['rules.guards.speed']),
+      ...(brief.detectRadius === undefined ? [] : ['rules.guards.detectRadius']),
+    ],
+    'MOD-LAYOUT': ['scene.entities'],
+    'MOD-RELAXED-GUARDS': [
+      ...(brief.speed === undefined ? ['rules.guards.speed'] : []),
+      ...(brief.detectRadius === undefined ? ['rules.guards.detectRadius'] : []),
+    ],
+  };
+  const writeSet: Record<string, readonly string[]> = {};
+  for (const modifierId of modifiersFor(catalogue, brief, chosen)) {
+    const paths = resolvedWrites[modifierId] ?? [];
+    if (paths.length > 0) writeSet[modifierId] = paths;
+  }
   const unsatisfied: string[] = [];
   const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
   if (relaxedWanted) {
@@ -143,6 +165,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     softScores: scores,
     hardFiltered,
     ...(unsatisfied.length === 0 ? {} : { unsatisfied }),
+    writeSet,
   };
 }
 
