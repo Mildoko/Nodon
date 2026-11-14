@@ -24,7 +24,9 @@
     "m0:html": "npm run m0:demo --",
     "m0:t5": "npm run m0:build && node --test dist-m0/verification/m0/t5-*.test.js",
     "m0:assets": "npm run m0:build && node tools/m0/make-asset-registry.mjs",
-    "m0:preview": "npm run m0:build && node tools/m0/make-preview.mjs"
+    "m0:preview": "npm run m0:build && node tools/m0/make-preview.mjs",
+    "m0:draw": "npm run m0:build && node tools/m0/make-draw-page.mjs",
+    "m0:assets:add": "npm run m0:build && node tools/m0/add-pack.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"

@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { EntityKind } from '../domain/index.js';
 
-export type DrawOp = 'circle' | 'ellipse' | 'rect' | 'polygon' | 'line';
+export type DrawOp = 'circle' | 'ellipse' | 'rect' | 'polygon' | 'line' | 'path';
 export interface Part {
   readonly op: DrawOp;
   readonly fill: string;
@@ -23,7 +23,9 @@ export interface Part {
   readonly x?: number; readonly y?: number; readonly w?: number; readonly h?: number;
   readonly x1?: number; readonly y1?: number; readonly x2?: number; readonly y2?: number;
   readonly width?: number;
+  /** polygon 与 path 共用；孩子涂鸦用 path（折线，不用位图，保证跨平台字节一致） */
   readonly points?: readonly (readonly [number, number])[];
+  readonly closed?: boolean;
 }
 export interface EntityArt { readonly box: readonly [number, number]; readonly parts: readonly Part[] }
 export interface Accessory { readonly slot: string; readonly name: string; readonly parts: readonly Part[] }
@@ -59,6 +61,28 @@ export interface AssetRegistry {
 export const ASSET_REGISTRY_PATH = 'config/asset-registry.json';
 const REQUIRED_ENTITIES: readonly EntityKind[] = ['player', 'guard', 'normal', 'high'];
 
+/** 统一的零件校验：孩子涂鸦生成的 path 也走这里，和手写素材一个标准。 */
+export const PART_LIMITS = Object.freeze({ maxPointsPerPart: 240, maxParts: 120, minX: 0, maxX: 100 });
+
+export function validatePart(part: Part, at: string, pack: Pick<ArtPack, 'palette'>): void {
+  if (!(part.fill in pack.palette)) fail(`${at}/fill`, `颜色键未定义 ${String(part.fill)}`);
+  if (part.op === 'path' || part.op === 'polygon') {
+    const points = part.points ?? [];
+    if (points.length < 2) fail(`${at}/points`, '至少 2 个点');
+    if (points.length > PART_LIMITS.maxPointsPerPart) fail(`${at}/points`, `点数超过 ${PART_LIMITS.maxPointsPerPart}`);
+    for (const [index, point] of points.entries()) {
+      if (!Array.isArray(point) || point.length !== 2) fail(`${at}/points/${index}`, '点必须是 [x,y]');
+      for (const value of point) {
+        if (typeof value !== 'number' || !Number.isFinite(value)) fail(`${at}/points/${index}`, '坐标必须是有限数');
+        if (value < PART_LIMITS.minX || value > PART_LIMITS.maxX) fail(`${at}/points/${index}`, `坐标越界 ${value}`);
+      }
+    }
+  }
+  if (part.op === 'path') {
+    if (part.width === undefined || !(part.width > 0) || part.width > 12) fail(`${at}/width`, '线宽必须在 (0, 12]');
+  }
+}
+
 export function partsHashOf(pack: ArtPack): string {
   return `sha256:${createHash('sha256').update(JSON.stringify(pack.entities), 'utf8').digest('hex')}`;
 }
@@ -91,6 +115,7 @@ export function assertRegistry(input: unknown): asserts input is AssetRegistry {
         if (typeof part.fill !== 'string' || !(part.fill in pack.palette)) {
           fail(`${at}/entities/${kind}/${partIndex}/fill`, `颜色键未定义 ${String(part.fill)}`);
         }
+        validatePart(part, `${at}/entities/${kind}/${partIndex}`, pack);
       }
     }
     for (const kind of REQUIRED_ENTITIES) {
@@ -103,6 +128,7 @@ export function assertRegistry(input: unknown): asserts input is AssetRegistry {
       if (!Array.isArray(accessory.parts) || accessory.parts.length === 0) fail(`${at}/accessories/${accessoryId}`, '没有零件');
       for (const [index, part] of accessory.parts.entries()) {
         if (!(part.fill in pack.palette)) fail(`${at}/accessories/${accessoryId}/${index}/fill`, `颜色键未定义 ${String(part.fill)}`);
+        validatePart(part, `${at}/accessories/${accessoryId}/${index}`, pack);
       }
     }
     const variantIds = new Set<string>();

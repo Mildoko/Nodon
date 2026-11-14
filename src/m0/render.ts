@@ -169,7 +169,7 @@ function variantById(variantId) {
 const DEFAULT_VARIANT = variantById(ART.defaultVariantId);
 let COLORS_ART = artColors(DOC.project.presentation.themeId);
 
-function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId) {
+function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraParts) {
   const art = ART.entities[kind];
   if (!art) return false;
   const variant = kind === 'player' ? (variantId ? variantById(variantId) : DEFAULT_VARIANT) : null;
@@ -182,9 +182,10 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId) {
   if (flipped) ctx.scale(-1, 1);
   ctx.translate(-size / 2, -size / 2);
   ctx.scale(unit, unit);
-  const parts = variant && (ART.accessories || {})
+  let parts = variant && (ART.accessories || {})
     ? art.parts.concat(variant.accessories.map(id => (ART.accessories[id] || { parts: [] }).parts).flat())
     : art.parts;
+  if (Array.isArray(extraParts) && extraParts.length > 0) parts = parts.concat(extraParts);
   for (const part of parts) {
     const color = colors[part.fill] || '#888888';
     ctx.fillStyle = color;
@@ -203,6 +204,18 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId) {
         else ctx.lineTo(points[index][0], points[index][1]);
       }
       ctx.closePath(); ctx.fill();
+    } else if (part.op === 'path') {
+      const points = part.points || [];
+      if (points.length >= 2) {
+        ctx.lineWidth = part.width || 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let index = 1; index < points.length; index += 1) ctx.lineTo(points[index][0], points[index][1]);
+        if (part.closed) { ctx.closePath(); ctx.fill(); }
+        else ctx.stroke();
+      }
     } else if (part.op === 'line') {
       ctx.lineWidth = part.width || 1;
       ctx.lineCap = 'round';
@@ -331,6 +344,14 @@ window.__m0 = {
   },
   variants() { return (ART.variants || []).map(variant => ({ variantId: variant.variantId, name: variant.name, accessories: variant.accessories })); },
   // 只画一件配件（配件槽展示用），与游戏内同一份 drawArt 逻辑
+  // 实时预览：把"正在画的零件"直接叠到角色身上（与正式渲染同一份 drawArt）
+  drawAdHoc(themeId, kind, x, y, radius, extraParts) {
+    const previous = COLORS_ART;
+    COLORS_ART = artColors(themeId, null);
+    drawArt(canvasElement.getContext('2d'), kind, x, y, radius, '', false, null, extraParts);
+    COLORS_ART = previous;
+  },
+  palette() { return ART.palette; },
   drawAccessory(accessoryId, x, y, radius) {
     const item = (ART.accessories || {})[accessoryId];
     if (!item) return false;

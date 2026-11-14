@@ -11,7 +11,7 @@ const P = {
   straw: '#E8B44A', strawDark: '#C08A2A', fabric: '#EF4444', fabricDark: '#B91C1C',
   metal: '#CBD5E1', glass: '#93C5FD', petal: '#F9A8D4', petalCore: '#FDE047', plume: '#F87171',
 };
-const OPS = ['circle', 'ellipse', 'rect', 'polygon', 'line'];
+const OPS = ['circle', 'ellipse', 'rect', 'polygon', 'line', 'path'];
 
 // 卡皮巴拉（玩家）：朝向右侧，圆润，特征是方头、小耳、突出口鼻
 const player = {
