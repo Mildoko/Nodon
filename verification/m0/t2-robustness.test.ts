@@ -22,6 +22,9 @@ const sorted = (values: readonly string[] | undefined): string => [...(values ??
 const MUST_PROCEED: readonly (readonly [string, string, string])[] = [
   ['一个守卫、不限时、目标10分', 'RCP-RISK', 'MOD-COUNTS,MOD-GOAL'],
   ['三个特别奖励每个4分', 'RCP-RISK', 'MOD-COUNTS,MOD-REWARDS'],
+  ['特别奖励每个4分', 'RCP-RISK', 'MOD-REWARDS'],
+  ['两个普通奖励每个1分', 'RCP-EXPLORE', 'MOD-COUNTS,MOD-REWARDS'],
+  ['不要特别奖励，普通奖励3分', 'RCP-EXPLORE', 'MOD-REWARDS'],
   ['三个特别奖励，每个4分', 'RCP-RISK', 'MOD-COUNTS,MOD-REWARDS'],
   ['想冒险，把 n1 放到 (700,270)', 'RCP-RISK', 'MOD-LAYOUT'],
   ['轻松一点、不要守卫、30秒', 'RCP-TIMED', 'MOD-TIMER-LIMIT'],
@@ -42,7 +45,6 @@ const MUST_CLARIFY: readonly (readonly [string, string])[] = [
   ['不要3个特别奖励', 'ambiguous_input'],
   ['不要20个普通奖励', 'ambiguous_input'],
   ['每个4分', 'ambiguous_input'],
-  ['不要特别奖励，普通奖励每个3分', 'ambiguous_input'],
   ['限时1.5分钟', 'ambiguous_input'],
   ['不要有追兵，2个守卫，目标20分', 'contradiction'],
   ['两个守卫，不要计时，但是限时45秒', 'contradiction'],

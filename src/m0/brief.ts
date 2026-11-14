@@ -63,7 +63,7 @@ export function toInt(token: string | undefined): number | null {
 }
 const NUM = String.raw`(\d+|[一二两三四五六七八九十]{1,3})`;
 const GREETING = /^(你好|您好|hi|hello|嗨|在吗|谢谢|测试|ok)$/i;
-const NEGATION = /(不要|不需要|不想要|不用|别|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
+const NEGATION = /(不要|不需要|不想要|不用|别要|别加|别设|别建|别放|别搞|别来|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
 const HARD_SEPARATORS = /[，,。;；、！？!?：:\n]/;
 const CJK = /[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/;
 
@@ -224,8 +224,8 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     const highScope = clauseHasCategory(previous, /(特别|高分)/) || clauseHasCategory(ownPrefix, /(特别|高分)/);
     const normalScope = clauseHasCategory(previous, /普通/) || clauseHasCategory(ownPrefix, /普通/);
     const value = toInt(perUnit.match[1]);
-    if (highScope && highValue === null) highValue = value;
-    else if (normalScope && normalValue === null) normalValue = value;
+    if (highScope) { if (highValue === null) highValue = value; }
+    else if (normalScope) { if (normalValue === null) normalValue = value; }
     else ambiguities.push('per_unit_category');
   }
 
@@ -267,10 +267,15 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     return index >= 0 && !negatedBefore(clause.text, index);
   });
   const guardImplied = speed !== null || detectRadius !== null || patrolMentioned;
-  const exactGuard = guardCount ?? (guardZero || noFail ? 0 : undefined);
   // 「不要2个守卫，要1个」不算冲突（后文正数覆盖）；「不要有追兵，2个守卫」才算
-  const contradictoryGuard = guardZero && guardCount !== null && guardCount > 0 && positiveGuardless === null;
-  const requiresGuard = !guardZero && (guardMentioned || guardImplied);
+  const guardCountSuffixNegated = clauses.some(clause => {
+    const match = clause.text.match(new RegExp(String.raw`${NUM}\s*个?\s*守卫`));
+    return match !== null && suffixedByNegation(clause.text, match.index ?? 0, match[0].length);
+  });
+  const guardAbsent = guardZero || guardCountSuffixNegated;
+  const exactGuard = guardCount ?? (guardAbsent || noFail ? 0 : undefined);
+  const contradictoryGuard = guardAbsent && guardCount !== null && guardCount > 0 && positiveGuardless === null;
+  const requiresGuard = !guardAbsent && (guardMentioned || guardImplied);
 
   // ---- 位置（逐句） ----
   const positions: BriefPosition[] = [];
@@ -315,15 +320,31 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
           : undefined;
 
   const requiredActiveKinds: ('guard' | 'normal' | 'high')[] = [];
-  if (highValue !== null || (highCount !== null && highCount > 0)
-    || firstHit(clauses, /(?:要|加|来)[^，。]{0,6}(?:特别|高分)/, { skipNegated: true }) !== null) {
+  const highRequested = clauses.some(clause => {
+    const scan = /(?:特别|高分)/g;
+    let match: RegExpExecArray | null;
+    while ((match = scan.exec(clause.text)) !== null) {
+      const before = clause.text.slice(0, match.index);
+      if (/(要|加|来)[^，。]{0,4}$/.test(before) && !categoryNegated(clause.text, match.index, match[0].length)) return true;
+    }
+    return false;
+  });
+  if (highValue !== null || (highCount !== null && highCount > 0) || highRequested) {
     requiredActiveKinds.push('high');
   }
   if (positions.some(position => position.id.startsWith('h')) || swaps.some(pair => pair.some(id => id.startsWith('h')))) {
     if (!requiredActiveKinds.includes('high')) requiredActiveKinds.push('high');
   }
-  if (normalValue !== null || (normalCount !== null && normalCount > 0)
-    || firstHit(clauses, /(?:要|加)[^，。]{0,6}普通/, { skipNegated: true }) !== null) {
+  const normalRequested = clauses.some(clause => {
+    const scan = /普通/g;
+    let match: RegExpExecArray | null;
+    while ((match = scan.exec(clause.text)) !== null) {
+      const before = clause.text.slice(0, match.index);
+      if (/(要|加)[^，。]{0,4}$/.test(before) && !categoryNegated(clause.text, match.index, match[0].length)) return true;
+    }
+    return false;
+  });
+  if (normalValue !== null || (normalCount !== null && normalCount > 0) || normalRequested) {
     requiredActiveKinds.push('normal');
   }
   if (requiresGuard) requiredActiveKinds.push('guard');

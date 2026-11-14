@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Catalogue } from '../../src/m0/catalogue.js';
+import { canonicalSHA256 } from '../../src/domain/index.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief, parseChoice } from '../../src/m0/brief.js';
 import { decideCase, scoreCeiling, select } from '../../src/m0/select.js';
@@ -78,8 +79,8 @@ test('T2-04 平局按公开规则解，不随机、不看模型 confidence', () 
   assert.equal(decision.recipeId, 'RCP-RISK');
   assert.equal(decision.softScores?.['RCP-RISK'], 0);
   assert.ok((decision.softScores?.['RCP-DODGE-COLLECT'] ?? -1) === 0, '平局时两者软分都为 0');
-  // 同一输入重复调用必须完全一致
-  assert.equal(JSON.stringify(decideCase(catalogue, item)), JSON.stringify(decision));
+  // 同一输入重复调用必须完全一致（计划要求 canonicalSHA256，不是 JSON 字符串比较）
+  assert.equal(canonicalSHA256(decideCase(catalogue, item) as never), canonicalSHA256(decision as never));
 });
 
 test('T2-05 结论不依赖目录数组顺序（打乱 recipes/layouts 后 53 条仍全过）', () => {
@@ -157,12 +158,19 @@ test('T2-09 verifier R1 发现的 4 类语义反转已修（回归锁）', () =>
   assert.equal(perUnitNormal.highValue, undefined);
   assert.equal(perUnitNormal.invalid, undefined);
   assert.equal(parseBrief('要特别奖励，每个5分').highValue, 5);
-  // 被否定的类别不能给「每个N分」定类 ⇒ 澄清而不是误拒
-  for (const text of ['不要特别奖励，普通奖励每个3分', '特别奖励不要，普通奖励每个2分']) {
-    const brief = parseBrief(text);
-    assert.ok(brief.ambiguities.includes('per_unit_category'), text);
-    assert.equal(select(catalogue, brief).reasonCode, 'ambiguous_input', text);
-  }
+  // 被否定的类别不能被当成必选类别，也不能阻止「普通奖励每个N分」正确归到 normalValue
+  const negatedHigh = parseBrief('不要特别奖励，普通奖励每个3分');
+  assert.equal(negatedHigh.requiredActiveKinds.includes('high'), false, '被否定的特别奖励不得派生成必选');
+  assert.equal(negatedHigh.normalValue, 3);
+  assert.equal(negatedHigh.highValue, undefined);
+  const negatedHighDecision = select(catalogue, negatedHigh);
+  assert.equal(negatedHighDecision.action, 'proceed');
+  assert.equal(negatedHighDecision.recipeId, 'RCP-EXPLORE');
+  assert.deepEqual(sorted(negatedHighDecision.modifiers), 'MOD-REWARDS');
+  // 类别完全缺失时才澄清
+  const noCategory = parseBrief('每个4分');
+  assert.ok(noCategory.ambiguities.includes('per_unit_category'));
+  assert.equal(select(catalogue, noCategory).reasonCode, 'ambiguous_input');
 
   // 4) 「不要计时 + 限时N秒」「不能失败 + 限时」必须合并澄清，而不是产出自相矛盾的决策
   for (const text of ['两个守卫，不要计时，但是限时45秒', '不能失败，限时45秒', '两个守卫，不能被抓住，限时45秒']) {
