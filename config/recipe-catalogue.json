@@ -221,11 +221,11 @@
         "high": [
           [
             660,
-            190
+            220
           ],
           [
-            780,
-            350
+            750,
+            320
           ],
           [
             800,
@@ -470,6 +470,16 @@
         "timer": false
       },
       "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
         "counts": {
           "player": 1,
           "guard": 0,
@@ -493,7 +503,51 @@
             "limit": 45
           }
         },
-        "layoutStrategyId": "LP-OPEN"
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 150,
+            "y": 100
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 280,
+            "y": 100
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 410,
+            "y": 100
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 540,
+            "y": 100
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 150,
+            "y": 440
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 280,
+            "y": 440
+          }
+        ]
       }
     },
     {
@@ -508,6 +562,16 @@
         "timer": false
       },
       "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
         "counts": {
           "player": 1,
           "guard": 1,
@@ -531,7 +595,81 @@
             "limit": 45
           }
         },
-        "layoutStrategyId": "LP-RISK-ROUTE"
+        "layoutStrategyId": "LP-RISK-ROUTE",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          },
+          {
+            "id": "h1",
+            "kind": "high",
+            "x": 660,
+            "y": 220
+          },
+          {
+            "id": "h2",
+            "kind": "high",
+            "x": 750,
+            "y": 320
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 150,
+            "y": 100
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 280,
+            "y": 100
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 410,
+            "y": 100
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 540,
+            "y": 100
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 150,
+            "y": 440
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 280,
+            "y": 440
+          },
+          {
+            "id": "n7",
+            "kind": "normal",
+            "x": 410,
+            "y": 440
+          },
+          {
+            "id": "n8",
+            "kind": "normal",
+            "x": 540,
+            "y": 440
+          }
+        ]
       }
     },
     {
@@ -546,6 +684,16 @@
         "timer": true
       },
       "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
         "counts": {
           "player": 1,
           "guard": 0,
@@ -569,7 +717,63 @@
             "limit": 30
           }
         },
-        "layoutStrategyId": "LP-TIMED-LOOP"
+        "layoutStrategyId": "LP-TIMED-LOOP",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 160,
+            "y": 160
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 320,
+            "y": 160
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 480,
+            "y": 160
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 640,
+            "y": 160
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 640,
+            "y": 380
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 480,
+            "y": 380
+          },
+          {
+            "id": "n7",
+            "kind": "normal",
+            "x": 320,
+            "y": 380
+          },
+          {
+            "id": "n8",
+            "kind": "normal",
+            "x": 160,
+            "y": 380
+          }
+        ]
       }
     },
     {
@@ -584,6 +788,16 @@
         "timer": true
       },
       "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
         "counts": {
           "player": 1,
           "guard": 1,
@@ -607,7 +821,81 @@
             "limit": 45
           }
         },
-        "layoutStrategyId": "LP-RISK-ROUTE"
+        "layoutStrategyId": "LP-RISK-ROUTE",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          },
+          {
+            "id": "h1",
+            "kind": "high",
+            "x": 660,
+            "y": 220
+          },
+          {
+            "id": "h2",
+            "kind": "high",
+            "x": 750,
+            "y": 320
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 150,
+            "y": 100
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 280,
+            "y": 100
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 410,
+            "y": 100
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 540,
+            "y": 100
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 150,
+            "y": 440
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 280,
+            "y": 440
+          },
+          {
+            "id": "n7",
+            "kind": "normal",
+            "x": 410,
+            "y": 440
+          },
+          {
+            "id": "n8",
+            "kind": "normal",
+            "x": 540,
+            "y": 440
+          }
+        ]
       }
     },
     {
@@ -622,6 +910,16 @@
         "timer": false
       },
       "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
         "counts": {
           "player": 1,
           "guard": 2,
@@ -645,7 +943,69 @@
             "limit": 45
           }
         },
-        "layoutStrategyId": "LP-DODGE-SPLIT"
+        "layoutStrategyId": "LP-DODGE-SPLIT",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          },
+          {
+            "id": "g2",
+            "kind": "guard",
+            "x": 700,
+            "y": 120
+          },
+          {
+            "id": "h1",
+            "kind": "high",
+            "x": 760,
+            "y": 420
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 150,
+            "y": 100
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 280,
+            "y": 100
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 410,
+            "y": 100
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 540,
+            "y": 100
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 150,
+            "y": 440
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 280,
+            "y": 440
+          }
+        ]
       }
     }
   ],
@@ -1386,11 +1746,11 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-EXPLORE",
-        "modifiers": [],
-        "note": "top1 直出，第二版为可选入口"
+        "modifiers": []
       },
       "caseId": "RM-CASE-45",
       "spec": false,
+      "note": "top1 直出，第二版为可选入口",
       "actual": null
     },
     {
@@ -1525,7 +1885,7 @@
   "knownDiscrepancies": [
     {
       "id": "D-KG01-01",
-      "note": "P03 §2 的 K-G01 括注坐标/分值与本仓库冻结 fixture 不一致，此处以 P03 为准，待 G1 人工裁决",
+      "note": "P03 的 K-G01 与 R0 冻结 fixture 在 h1/h2 坐标与 highValue 上不一致；M0 目录按 P03 实现（P03 为已采用 v3.1 规格），R0 fixture 保持不变",
       "p03": {
         "h1": [
           660,
@@ -1552,6 +1912,12 @@
           350
         ],
         "highValue": 3
+      },
+      "resolution": {
+        "side": "p03",
+        "rationale": "M0 目录由 P03 规格生成，故目录侧按 P03；R0 冻结 fixture 属旧基线，不由 M0 改写",
+        "decidedIn": "M0 T1 (verifier R1 后修正)",
+        "pendingHumanConfirm": true
       }
     }
   ]

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { ENTITY_RADII, validatePlayability, type Document, type Entity, type EntityKind } from '../../src/domain/index.js';
 import { assertCatalogueShape, loadCatalogue, type Catalogue, type Recipe } from '../../src/m0/catalogue.js';
@@ -86,13 +88,21 @@ test('T1-04 五个默认作品通过现有 assertDocument 且可玩', () => {
   }
 });
 
-test('T1-05 K-G01 复现（RISK 默认布局精确钉住）', () => {
+test('T1-05 K-G01 复现（按 P03 §2 精确钉住，R0 fixture 的差异在 T1-10 登记）', () => {
   const document = buildDefaultDocument(catalogue, byId('RCP-RISK'));
+  // 分歧必须是可见的：这里显式对比 fixture，证明差异存在而非被掩盖
+  const fixture = JSON.parse(readFileSync('verification/fixtures/scene-a-goal6.json', 'utf8')) as
+    { project: { scene: { entities: { id: string; kind: EntityKind; x: number; y: number }[] }; rules: Document['project']['rules'] } };
+  const fixtureH1 = fixture.project.scene.entities.find(entity => entity.id === 'h1');
+  assert.deepEqual([fixtureH1?.x, fixtureH1?.y], [660, 190], 'fixture 侧坐标不应被 M0 改写');
+  assert.equal(fixture.project.rules.rewards.highValue, 3, 'fixture 侧 highValue 不应被 M0 改写');
+  assert.notDeepEqual(document.project.rules.rewards.highValue, fixture.project.rules.rewards.highValue,
+    'K-G01 与 fixture 的 highValue 差异必须仍然存在（否则 D-KG01-01 已过期，需更新登记）');
   assert.deepEqual(coords(document), {
     p: ['player', 80, 270],
     g1: ['guard', 700, 270],
-    h1: ['high', 660, 190],
-    h2: ['high', 780, 350],
+    h1: ['high', 660, 220],
+    h2: ['high', 750, 320],
     n1: ['normal', 150, 100],
     n2: ['normal', 280, 100],
     n3: ['normal', 410, 100],
@@ -122,6 +132,10 @@ test('T1-07 四个布局的满额锚点池（1/2/3/12）全部合法', () => {
       recipeId: 'RCP-SYNTHETIC', name: 'x', stableOrder: 9,
       signature: { guards: { min: 1, max: 2 }, timer: false },
       defaults: {
+        world: { worldId: 'rect_960_540', width: 960, height: 540 },
+        runtimeVersion: 'collect-chase@1',
+        presentation: { themeId: 'theme_snack', playerSkinId: 'snack_player_01' },
+        entities: [],
         counts: full,
         rules: { goal: { targetScore: 1 }, rewards: { normalValue: 1, highValue: 3 },
           guards: { speed: 60, detectRadius: 100 }, timer: { enabled: false, limit: 45 } },
@@ -165,12 +179,51 @@ test('T1-09 关键设计反例被显式登记', () => {
   assert.deepEqual(byCase('RM-CASE-42').expect.mustNotClaim, ['patrol']);
 });
 
-test('T1-10 P03 与冻结 fixture 的 K-G01 分歧必须留在目录里，不许静默选边', () => {
+test('T1-10 P03 与冻结 fixture 的 K-G01 分歧：裁决侧必须显式、数据与裁决一致', () => {
   const discrepancy = catalogue.knownDiscrepancies.find(item => item.id === 'D-KG01-01');
   assert.ok(discrepancy, 'D-KG01-01 must be recorded');
-  assert.match(discrepancy.note, /待 G1 人工裁决/);
-  const record = discrepancy as unknown as { p03: { highValue: number }; frozenFixture: { file: string; highValue: number } };
+  const record = discrepancy as unknown as {
+    p03: { highValue: number; h1: number[] }; frozenFixture: { file: string; highValue: number; h1: number[] };
+  };
   assert.equal(record.p03.highValue, 5);
   assert.equal(record.frozenFixture.highValue, 3);
   assert.equal(record.frozenFixture.file, 'verification/fixtures/scene-a-goal6.json');
+  // 裁决侧 + 依据 + 未闭合的人工确认，三者都必须写出
+  assert.equal(discrepancy.resolution.side, 'p03');
+  assert.ok(discrepancy.resolution.rationale.length > 10);
+  assert.equal(discrepancy.resolution.pendingHumanConfirm, true);
+  // 数据一致性：裁决为 P03 ⇒ RISK 默认必须用 P03 的 h1，且不等于 fixture 的 h1
+  const risk = byId('RCP-RISK');
+  const h1 = risk.defaults.entities.find(entity => entity.id === 'h1');
+  assert.deepEqual([h1?.x, h1?.y], record.p03.h1);
+  assert.notDeepEqual([h1?.x, h1?.y], record.frozenFixture.h1);
+  assert.equal(risk.defaults.rules.rewards.highValue, record.p03.highValue);
+});
+
+test('T1-11 目录内联 defaults 与实际构建出的作品逐点一致', () => {
+  for (const recipe of catalogue.recipes) {
+    const document = buildDefaultDocument(catalogue, recipe);
+    const built = [...document.project.scene.entities].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const inline = [...recipe.defaults.entities].sort((a, b) => (a.id < b.id ? -1 : 1));
+    assert.deepEqual(inline, built, `${recipe.recipeId} defaults.entities 与构建结果不一致`);
+    assert.deepEqual({ ...recipe.defaults.world }, { worldId: 'rect_960_540', width: 960, height: 540 });
+    assert.equal(recipe.defaults.runtimeVersion, 'collect-chase@1');
+    assert.deepEqual({ ...recipe.defaults.presentation }, { ...catalogue.defaultPresentation });
+  }
+});
+
+test('T1-12 JSON Schema 是真正的第一道闸（篡改必须被拒）', () => {
+  const schemaPath = 'config/recipe-catalogue.schema.json';
+  const raw = JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')) as Record<string, unknown>;
+  const dir = mkdtempSync(join(tmpdir(), 'm0-catalogue-'));
+  const tampered = join(dir, 'tampered.json');
+  (raw.radii as Record<string, number>).player = 11;
+  writeFileSync(tampered, JSON.stringify(raw));
+  assert.throws(() => loadCatalogue(tampered, schemaPath), /JSON Schema 校验失败/);
+  const tampered2 = join(dir, 'tampered2.json');
+  const raw2 = JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')) as Record<string, unknown>;
+  (raw2.cases as { actual: null }[])[0]!.actual = null;
+  (raw2.cases as unknown[])[0] = { ...(raw2.cases as object[])[0]!, actual: 'ran' };
+  writeFileSync(tampered2, JSON.stringify(raw2));
+  assert.throws(() => loadCatalogue(tampered2, schemaPath), /JSON Schema 校验失败/);
 });

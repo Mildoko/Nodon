@@ -25,7 +25,7 @@ const layouts = [
     anchors: {
       player: [[80, 270]],
       guard: [[700, 270], [760, 420]],
-      high: [[660, 190], [780, 350], [800, 270]],
+      high: [[660, 220], [750, 320], [800, 270]],
       normal: [[150, 100], [280, 100], [410, 100], [540, 100], [150, 440], [280, 440], [410, 440], [540, 440],
         [670, 100], [670, 440], [800, 100], [800, 440]],
     },
@@ -174,7 +174,7 @@ const cases = [
   T('守卫来回巡逻，我要绕过去', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-LAYOUT' }], mustNotClaim: ['patrol'] }, { caseId: 'RM-CASE-42', spec: true, note: '旧 AI09 巡逻误述回归：合法的 move 方向不能成为声称巡逻的理由' }),
   T('换成验证配色', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], presentation: { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' } }, { caseId: 'RM-CASE-43', spec: false }),
   T('想慢慢探索又有一点压力', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [{ modifierId: 'MOD-RELAXED-GUARDS' }] }, { caseId: 'RM-CASE-44', spec: false }),
-  T('给我两个不一样的版本', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], note: 'top1 直出，第二版为可选入口' }, { caseId: 'RM-CASE-45', spec: false }),
+  T('给我两个不一样的版本', { action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [] }, { caseId: 'RM-CASE-45', spec: false, note: 'top1 直出，第二版为可选入口' }),
   T('不要太难，也别太简单', { action: 'clarify', reasonCode: 'degree_only' }, { caseId: 'RM-CASE-46', spec: true }),
   T('帮我优化一下', { action: 'clarify', reasonCode: 'low_information' }, { caseId: 'RM-CASE-47', spec: true }),
   T('把背景换成我的画', { action: 'unsupported', reasonCode: 'asset_upload' }, { caseId: 'RM-CASE-48', spec: true }),
@@ -245,6 +245,30 @@ if (problems.length) {
   process.exit(1);
 }
 
+// 为每个配方补齐 self-contained defaults：world/runtimeVersion/presentation/entities
+const entityIdFor = (kind, index) => ({ player: 'p', guard: `g${index + 1}`, high: `h${index + 1}`, normal: `n${index + 1}` })[kind];
+for (const recipe of recipes) {
+  const layout = layouts.find(l => l.layoutStrategyId === recipe.defaults.layoutStrategyId);
+  if (!layout) continue;
+  const entities = [];
+  for (const kind of ['player', 'guard', 'high', 'normal']) {
+    for (let i = 0; i < recipe.defaults.counts[kind]; i++) {
+      const anchor = layout.anchors[kind][i];
+      if (!anchor) { problems.push(`${recipe.recipeId} ${kind}${i + 1} 锚点缺失`); continue; }
+      entities.push({ id: entityIdFor(kind, i), kind, x: anchor[0], y: anchor[1] });
+    }
+  }
+  recipe.defaults = {
+    world: { worldId: WORLD.worldId, width: WORLD.width, height: WORLD.height },
+    runtimeVersion: 'collect-chase@1',
+    presentation: { themeId: 'theme_snack', playerSkinId: 'snack_player_01' },
+    counts: recipe.defaults.counts,
+    rules: recipe.defaults.rules,
+    layoutStrategyId: recipe.defaults.layoutStrategyId,
+    entities,
+  };
+}
+
 const catalogue = {
   catalogueVersion: 'collect-chase-recipes@1-m0',
   runtimeVersion: 'collect-chase@1',
@@ -272,9 +296,15 @@ const catalogue = {
   knownDiscrepancies: [
     {
       id: 'D-KG01-01',
-      note: 'P03 §2 的 K-G01 括注坐标/分值与本仓库冻结 fixture 不一致，此处以 P03 为准，待 G1 人工裁决',
+      note: 'P03 的 K-G01 与 R0 冻结 fixture 在 h1/h2 坐标与 highValue 上不一致；M0 目录按 P03 实现（P03 为已采用 v3.1 规格），R0 fixture 保持不变',
       p03: { h1: [660, 220], h2: [750, 320], highValue: 5, thirdHighAnchor: [800, 270] },
       frozenFixture: { file: 'verification/fixtures/scene-a-goal6.json', h1: [660, 190], h2: [780, 350], highValue: 3 },
+      resolution: {
+        side: 'p03',
+        rationale: 'M0 目录由 P03 规格生成，故目录侧按 P03；R0 冻结 fixture 属旧基线，不由 M0 改写',
+        decidedIn: 'M0 T1 (verifier R1 后修正)',
+        pendingHumanConfirm: true,
+      },
     },
   ],
 };

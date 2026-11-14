@@ -1,5 +1,6 @@
 /** M0 配方目录：类型 + 载入 + 形状校验。目录真源 = config/recipe-catalogue.json（由 tools/m0/make-catalogue.mjs 生成）。 */
 import { readFileSync } from 'node:fs';
+import { Ajv } from 'ajv';
 import { DomainError } from '../domain/index.js';
 import type { EntityKind, Presentation, Rules } from '../domain/index.js';
 
@@ -13,9 +14,13 @@ export interface LayoutAnchors {
 export interface Layout { readonly layoutStrategyId: string; readonly name: string; readonly anchors: LayoutAnchors }
 export type Counts = Readonly<Record<EntityKind, number>>;
 export interface RecipeDefaults {
+  readonly world: { readonly worldId: 'rect_960_540'; readonly width: 960; readonly height: 540 };
+  readonly runtimeVersion: 'collect-chase@1';
+  readonly presentation: Presentation;
   readonly counts: Counts;
   readonly rules: Rules;
   readonly layoutStrategyId: string;
+  readonly entities: readonly { readonly id: string; readonly kind: EntityKind; readonly x: number; readonly y: number }[];
 }
 export interface Recipe {
   readonly recipeId: string;
@@ -60,13 +65,32 @@ export interface Catalogue {
   readonly recipes: readonly Recipe[];
   readonly modifiers: readonly Modifier[];
   readonly cases: readonly SelectionCase[];
-  readonly knownDiscrepancies: readonly { readonly id: string; readonly note: string }[];
+  readonly knownDiscrepancies: readonly {
+    readonly id: string; readonly note: string;
+    readonly resolution: { readonly side: 'p03' | 'frozenFixture'; readonly rationale: string;
+      readonly decidedIn: string; readonly pendingHumanConfirm: boolean };
+  }[];
 }
 
 export const CATALOGUE_PATH = 'config/recipe-catalogue.json';
+export const CATALOGUE_SCHEMA_PATH = 'config/recipe-catalogue.schema.json';
 
-export function loadCatalogue(path: string = CATALOGUE_PATH): Catalogue {
+/** 第一道：JSON Schema（Ajv，strict）；第二道：语义形状/交叉引用断言。 */
+let validator: ReturnType<Ajv['compile']> | null = null;
+export function catalogueValidator(schemaPath: string = CATALOGUE_SCHEMA_PATH) {
+  if (validator === null) {
+    const ajv = new Ajv({ allErrors: true, strict: true });
+    validator = ajv.compile(JSON.parse(readFileSync(schemaPath, 'utf8')) as object);
+  }
+  return validator;
+}
+export function loadCatalogue(path: string = CATALOGUE_PATH, schemaPath: string = CATALOGUE_SCHEMA_PATH): Catalogue {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const validate = catalogueValidator(schemaPath);
+  if (!validate(parsed)) {
+    const detail = validate.errors?.map(error => `${error.instancePath || '/'} ${error.message ?? ''}`).join('; ') ?? 'unknown';
+    fail(`JSON Schema 校验失败: ${detail}`);
+  }
   assertCatalogueShape(parsed);
   return parsed;
 }
