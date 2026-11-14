@@ -6,11 +6,12 @@ import { KidAssetError, buildFragment, mergeFragment, validateDrawing } from '..
 
 const args = process.argv.slice(2);
 const file = args[0];
+const asDefault = args.includes('--default');
 const registryFlag = args.indexOf('--registry');
 const registryPath = registryFlag >= 0 ? args[registryFlag + 1] : 'config/asset-registry.json';
 
 if (file === undefined || file.startsWith('--')) {
-  console.error('用法: node tools/m0/add-pack.mjs <涂鸦.json> [--registry config/asset-registry.json]');
+  console.error('用法: node tools/m0/add-pack.mjs <涂鸦.json> [--default] [--registry config/asset-registry.json]');
   process.exit(2);
 }
 if (!existsSync('dist-m0/src/m0/draw.js')) {
@@ -37,7 +38,10 @@ try {
   const fragment = buildFragment(drawing, palette, pack.variants.length + 1);
   const merged = mergeFragment(pack, fragment);
 
-  const nextPack = { ...pack, accessories: merged.accessories, variants: merged.variants };
+  const nextPack = {
+    ...pack, accessories: merged.accessories, variants: merged.variants,
+    defaultVariantId: asDefault ? fragment.variantId : merged.defaultVariantId,
+  };
   nextPack.partsHash = partsHashOf({ ...nextPack, entities: nextPack.entities });
   const nextRegistry = {
     ...registry,
@@ -48,6 +52,7 @@ try {
   writeFileSync(registryPath, `${JSON.stringify(nextRegistry, null, 2)}\n`, 'utf8');
   console.log(`已并入 ${fragment.accessoryId}（${fragment.stats.strokes} 笔 / ${fragment.stats.points} 点）`);
   console.log(`变体 ${fragment.variantId}「${fragment.name}」，包内现在有 ${nextPack.variants.length} 个变体`);
+  if (asDefault) console.log(`已把它设为默认外观：之后生成的游戏里，卡皮巴拉就是「${fragment.name}」`);
   console.log('重新生成预览与游戏：npm run m0:preview && npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html');
 } catch (error) {
   if (error instanceof KidAssetError) {
