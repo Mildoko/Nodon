@@ -142,3 +142,27 @@ export function layoutById(catalogue: Catalogue, layoutId: string): Layout {
   if (!layout) fail(`unknown layout ${layoutId}`);
   return layout;
 }
+
+/** 主题配色（来自 config/catalog.json，供播放器内联；不改 Document 的 presentation 结构）。 */
+export interface ThemePalette {
+  readonly themeId: string;
+  readonly colors: { readonly background: string; readonly player: string; readonly guard: string; readonly normal: string; readonly high: string };
+}
+let paletteCache: readonly ThemePalette[] | null = null;
+export function loadThemePalettes(path = 'config/catalog.json'): readonly ThemePalette[] {
+  if (paletteCache !== null) return paletteCache;
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const themes = (parsed as { themes?: unknown }).themes;
+  if (!Array.isArray(themes) || themes.length === 0) throw new DomainError('E_CATALOGUE', [{ code: 'E_CATALOGUE', path: '/themes', message: 'catalog.json 缺少 themes' }]);
+  paletteCache = themes.map(theme => {
+    const item = theme as { themeId?: string; colors?: Record<string, string> };
+    const colors = item.colors ?? {};
+    for (const key of ['background', 'player', 'guard', 'normal', 'high']) {
+      if (typeof colors[key] !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(colors[key] as string)) {
+        throw new DomainError('E_CATALOGUE', [{ code: 'E_CATALOGUE', path: `/themes/${String(item.themeId)}/colors/${key}`, message: '需要 #RRGGBB' }]);
+      }
+    }
+    return { themeId: String(item.themeId), colors: colors as ThemePalette['colors'] };
+  });
+  return paletteCache;
+}

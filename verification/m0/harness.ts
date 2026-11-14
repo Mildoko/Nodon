@@ -22,6 +22,8 @@ export interface PlayerApi {
   reset(): void;
   constants(): { STEP: number; kinds: string[] };
   integrity(): string;
+  sound(): boolean;
+  toggleSound(): void;
   /** 供帧循环测试：手动取得 rAF 回调 */
   frame(): ((now: number) => void) | null;
   start(): void;
@@ -42,7 +44,7 @@ export function nodeRun(document: Document, context: RunContext, segments: reado
   return { events, state: snapshotRun(state) };
 }
 
-export function loadPlayer(html: string): PlayerApi {
+export function loadPlayer(html: string, options: { readonly context?: object } = {}): PlayerApi {
   const start = html.indexOf('<script>');
   const end = html.lastIndexOf('</script>');
   assert.ok(start >= 0 && end > start, 'script 段缺失');
@@ -53,9 +55,11 @@ export function loadPlayer(html: string): PlayerApi {
   const canvas = {
     width: 960, height: 540,
     focus: () => {},
-    getContext: () => ({
-      fillStyle: '', globalAlpha: 1,
-      beginPath: () => {}, arc: () => {}, fill: () => {}, fillRect: () => {},
+    // 2D 上下文的完备 no-op stub：任何绘图方法都可调用，属性赋值也可接受
+    getContext: () => options.context ?? new Proxy({}, {
+      get: (target: Record<string | symbol, unknown>, property) =>
+        (property in target ? target[property] : () => undefined),
+      set: (target: Record<string | symbol, unknown>, property, value) => { target[property] = value; return true; },
     }),
     addEventListener: (type: string, handler: (event: unknown) => void) => {
       handlers.set(type, [...(handlers.get(type) ?? []), handler]);
@@ -75,6 +79,7 @@ export function loadPlayer(html: string): PlayerApi {
     status: { textContent: '' },
     start: button(),
     reset: button(),
+    sound: button(),
   };
   let frameCallback: ((now: number) => void) | null = null;
   const sandbox: Record<string, unknown> = {
@@ -113,6 +118,8 @@ export function loadPlayer(html: string): PlayerApi {
     reset: () => (nodes.reset as { click(): void }).click(),
     constants: () => plain((raw.constants as unknown as () => { STEP: number; kinds: string[] })()),
     integrity: () => (nodes.status as { textContent: string }).textContent,
+    sound: () => (raw.sound as unknown as () => boolean)(),
+    toggleSound: () => (raw.toggleSound as unknown as () => void)(),
     frame: () => frameCallback,
     start: () => (nodes.start as { click(): void }).click(),
   };

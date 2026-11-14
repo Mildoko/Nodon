@@ -11,7 +11,9 @@
 | G3 | T3 材料化 | `npm run m0:t3` | **25/25**（31 proceed 全量 + 83 条有界扫描） | R1–R5 FAIL（6/3/3/4/2 项），修复后冻结边界 |
 | G4 | T4 单文件 HTML | `npm run m0:t4` | **10/10**（三终局 + CC-SMOKE-01 + parity + rAF 帧路径） | R1 PASS（9 项）→ R2 PASS（8 项）→ 修复 |
 | G5 | T5 端到端 | `npm run m0:t5` | **7/7**（三句话 → 三个可玩文件，CLI↔库逐字节，含 parity） | R1 **PASS**（9 项非阻塞，已修 6 项） |
-| — | 合计 | `npm run m0:verify` | **73/73** | 每张卡脚本独立，可单独复现 |
+| L0 | 视觉/音效层 | 并入 `m0:t4` | 5 条（零件化角色 + 合成音效） | — |
+| L2 | 素材包 | 并入 `m0:t4` | 5 条（CC0 注册表 + 哈希 + 换包不改码） | — |
+| — | 合计 | `npm run m0:verify` | **83/83** | 每张卡脚本独立，可单独复现 |
 
 ## 关键真实行为（T3 后）
 
@@ -77,6 +79,14 @@ npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 86
 | `npm run m0:build` / `m0:verify` | **绿**（73/73） | M0 用 `tsconfig.m0.json`，只编译 `src/{domain,runtime,m0}` + `verification/m0` |
 | `npm run build` / `typecheck` | **红**（`error TS ×10`） | 基线 `e9c478a` 起 `src/evidence/{run-evidence,compare}.ts` 就不在仓库里（`.gitignore` 的 `evidence/` 误吞），与 M0 无关但未修 |
 | `npm test` | **红（显式失败）** | 已加 `tools/m0/require-dist.mjs` 守卫：无 `dist/` 或 0 条用例时退出码 1，不再静默通过 |
+
+## 素材（L2 · 卡皮巴拉果园）
+
+- 包：`capybara-orchard@1`，许可 **CC0-1.0**（本仓库原创，无任何下载文件），41 个零件，4 个实体。
+- 形态：**零件 + 绘图指令 + 调色板**，不是贴图。换配色/换零件即可出新角色；注册表里加一个 `pack` 就能整体换风格，玩法代码一行不改（`L2-05` 断言了这一点）。
+- 注册表：`config/asset-registry.json`（含 `partsHash`，素材被改动会被拒；非 CC0 许可会被拒）。
+- 预览：`npm run m0:preview` → `out/preview.html`（4 实体 × 2 主题 × 3 尺寸）。
+- 没有做：真实 CC0 图片包（Kenney 等）未接入——受网络与许可核验限制，且 capybara 题材的 CC0 图包实际不存在。
 
 ## 未覆盖 / 已知限制
 

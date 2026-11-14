@@ -214,7 +214,10 @@ test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且�
   let frame: ((now: number) => void) | null = null;
   const canvas = {
     width: 960, height: 540, focus: () => {},
-    getContext: () => ({ fillStyle: '', globalAlpha: 1, beginPath: () => {}, arc: () => {}, fill: () => {}, fillRect: () => {} }),
+    getContext: () => new Proxy({}, {
+      get: (target: Record<string | symbol, unknown>, property) => (property in target ? target[property] : () => undefined),
+      set: (target: Record<string | symbol, unknown>, property, value) => { target[property] = value; return true; },
+    }),
     addEventListener: (type: string, handler: (event: unknown) => void) => {
       handlers.set(type, [...(handlers.get(type) ?? []), handler]);
     },
@@ -225,7 +228,8 @@ test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且�
   };
   const startButton = button();
   const nodes: Record<string, unknown> = {
-    'play-canvas': canvas, hud: { textContent: '' }, status: { textContent: '' }, start: startButton, reset: button(),
+    'play-canvas': canvas, hud: { textContent: '' }, status: { textContent: '' },
+    start: startButton, reset: button(), sound: button(),
   };
   const sandbox: Record<string, unknown> = {
     window: { addEventListener: () => {} },

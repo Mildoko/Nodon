@@ -7,6 +7,26 @@
  * - 语义一致：浏览器里跑的是同一份 runtime，事件序列与 Node 侧一致（由 parity 测试证明）。
  */
 import { canonicalJson, type Document } from '../domain/index.js';
+import { loadThemePalettes, type ThemePalette } from './catalogue.js';
+import { loadAssetRegistry, paletteFor, packById, type ArtPack } from './asset.js';
+
+/** 内联进 HTML 的素材视图：只带默认包，减少体积。 */
+export interface EmbeddedArt {
+  readonly packId: string;
+  readonly licence: string;
+  readonly palette: Readonly<Record<string, string>>;
+  readonly themeOverrides: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly entities: ArtPack['entities'];
+  readonly entityScale: Readonly<Record<string, number>>;
+}
+export function loadEmbeddedArt(packId?: string, registryPath?: string): EmbeddedArt {
+  const registry = loadAssetRegistry(registryPath);
+  const pack = packById(registry, packId ?? registry.defaultPackId);
+  return {
+    packId: pack.packId, licence: pack.licence, palette: pack.palette,
+    themeOverrides: pack.themeOverrides, entities: pack.entities, entityScale: pack.entityScale,
+  };
+}
 import { createRun, snapshotRun, type RunContext } from '../runtime/index.js';
 import type { BrowserBundle } from './bundle.js';
 import { bundleHash } from './bundle.js';
@@ -31,21 +51,29 @@ export function preparePlayableRun(document: Document, bundle: BrowserBundle, ru
   return { context, initial: snapshotRun(createRun(document, context).state) };
 }
 
-const PLAYER_SCRIPT = (document: Document, initial: unknown, canonical: { doc: string; initial: string }): string => `
+const PLAYER_SCRIPT = (
+  document: Document, initial: unknown, canonical: { doc: string; initial: string },
+  palettes: readonly ThemePalette[],
+  art: EmbeddedArt,
+): string => `
 const canvasElement = document.getElementById('play-canvas');
 const hud = document.getElementById('hud');
 const status = document.getElementById('status');
 const startButton = document.getElementById('start');
 const resetButton = document.getElementById('reset');
+const soundButton = document.getElementById('sound');
 const DOC = ${JSON.stringify(document)};
 const DOC_CANONICAL = ${JSON.stringify(canonical.doc)};
 const INITIAL = ${JSON.stringify(initial)};
 const INITIAL_CANONICAL = ${JSON.stringify(canonical.initial)};
 // 内嵌文档与初始快照必须与平台构建时一致；这不是防篡改签名，只防误改/随手改
 const DOC_INTACT = canonicalJson(DOC) === DOC_CANONICAL && canonicalJson(INITIAL) === INITIAL_CANONICAL;
-const KIND_STYLE = { player: '#2563EB', guard: '#D94848', normal: '#ECA424', high: '#8B5CF6' };
+const PALETTES = ${JSON.stringify(palettes)};
+const ACTIVE = PALETTES.find(item => item.themeId === DOC.project.presentation.themeId) || PALETTES[0];
+const COLORS = ACTIVE.colors;
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
+const TAU = Math.PI * 2;
 
 function rehydrate(snapshot) {
   const positions = new Map();
@@ -61,6 +89,7 @@ function rehydrate(snapshot) {
 let state = rehydrate(INITIAL);
 let events = [];
 let held = { x: 0, y: 0 };
+let facing = { x: 1, y: 0 };
 let paused = true;
 const keys = new Set();
 
@@ -71,30 +100,135 @@ function refreshHeld() {
   if (keys.has('arrowup') || keys.has('w')) y -= 1;
   if (keys.has('arrowdown') || keys.has('s')) y += 1;
   held = { x: Math.sign(x), y: Math.sign(y) };
+  if (held.x !== 0 || held.y !== 0) facing = { x: held.x, y: held.y };
 }
 function tickOnce(direction) {
   if (state.status !== 'running') return null;
   const result = stepRun(state, direction);
   state = result.state;
-  if (result.events.length > 0) events = events.concat(result.events);
+  if (result.events.length > 0) {
+    events = events.concat(result.events);
+    for (const event of result.events) playEventSound(event);
+  }
   return result;
 }
+// ---- 音效：全部用振荡器合成，不加载任何音频文件 ----
+let audioContext = null;
+let soundOn = true;
+function ensureAudio() {
+  if (audioContext !== null) return audioContext;
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return null;
+  try { audioContext = new Ctor(); } catch (error) { audioContext = null; }
+  return audioContext;
+}
+function blip(fromHz, toHz, seconds, type, volume) {
+  if (!soundOn) return;
+  const audio = ensureAudio();
+  if (!audio) return;
+  const now = audio.currentTime;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(fromHz, now);
+  osc.frequency.linearRampToValueAtTime(toHz, now + seconds);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.linearRampToValueAtTime(0.0001, now + seconds);
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start(now);
+  osc.stop(now + seconds + 0.02);
+}
+function playEventSound(event) {
+  if (event.kind === 'reward_collected') { blip(660, 990, 0.09, 'sine', 0.16); return; }
+  if (event.kind !== 'round_ended') return;
+  const reason = event.actualValues ? event.actualValues.reason : null;
+  if (reason === 'win') { blip(523, 784, 0.18, 'triangle', 0.18); }
+  else if (reason === 'caught') { blip(300, 110, 0.3, 'sawtooth', 0.16); }
+  else { blip(240, 200, 0.2, 'square', 0.12); }
+}
+
+const ART = ${JSON.stringify(art)};
+const ART_COLORS = ${'{'}...(ART.palette || ${'{}'})${'}'};
+const ART_SCALE = ART.entityScale || {};
+
+function artColors(themeId) {
+  const override = (ART.themeOverrides || {})[themeId] || {};
+  return Object.assign({}, ART_COLORS, override);
+}
+let COLORS_ART = artColors(DOC.project.presentation.themeId);
+
+function drawArt(ctx, kind, x, y, radius, entityId, flipped) {
+  const art = ART.entities[kind];
+  if (!art) return false;
+  const scale = ART_SCALE[kind] || 1.5;
+  const size = radius * 2 * scale;
+  const unit = size / (art.box ? art.box[0] : 100);
+  ctx.save();
+  ctx.translate(x, y);
+  if (flipped) ctx.scale(-1, 1);
+  ctx.translate(-size / 2, -size / 2);
+  ctx.scale(unit, unit);
+  for (const part of art.parts) {
+    const color = COLORS_ART[part.fill] || '#888888';
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    if (part.op === 'circle') {
+      ctx.beginPath(); ctx.arc(part.cx, part.cy, part.r, 0, TAU); ctx.fill();
+    } else if (part.op === 'ellipse') {
+      ctx.beginPath(); ctx.ellipse(part.cx, part.cy, part.rx, part.ry, 0, 0, TAU); ctx.fill();
+    } else if (part.op === 'rect') {
+      ctx.fillRect(part.x, part.y, part.w, part.h);
+    } else if (part.op === 'polygon') {
+      ctx.beginPath();
+      const points = part.points || [];
+      for (let index = 0; index < points.length; index += 1) {
+        if (index === 0) ctx.moveTo(points[index][0], points[index][1]);
+        else ctx.lineTo(points[index][0], points[index][1]);
+      }
+      ctx.closePath(); ctx.fill();
+    } else if (part.op === 'line') {
+      ctx.lineWidth = part.width || 1;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(part.x1, part.y1); ctx.lineTo(part.x2, part.y2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
 function draw() {
   const ctx = canvasElement.getContext('2d');
-  ctx.fillStyle = '#FFF9ED';
+  ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, DOC.project.scene.width, DOC.project.scene.height);
+  // 背景网格点：让孩子有"地面"感，纯代码、无素材
+  ctx.fillStyle = 'rgba(0,0,0,0.05)';
+  for (let gx = 40; gx < DOC.project.scene.width; gx += 80) {
+    for (let gy = 40; gy < DOC.project.scene.height; gy += 80) {
+      ctx.beginPath(); ctx.arc(gx, gy, 1.5, 0, TAU); ctx.fill();
+    }
+  }
   for (const kind of KIND_DRAW_ORDER) {
     for (const entity of DOC.project.scene.entities) {
       if (entity.kind !== kind) continue;
       const point = state.positions.get(entity.id);
       if (!point) continue;
       const radius = ENTITY_RADII[kind];
-      ctx.beginPath();
-      ctx.fillStyle = KIND_STYLE[kind] || '#999999';
-      ctx.globalAlpha = state.collectedIds.has(entity.id) ? 0.15 : 1;
-      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      const collected = state.collectedIds.has(entity.id);
+      ctx.globalAlpha = collected ? 0.2 : 1;
+      const flipped = kind === 'player' && facing.x < 0;
+      const flippedGuard = kind === 'guard';
+      const drawn = drawArt(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
+      if (!drawn) {
+        ctx.fillStyle = '#999999';
+        ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, TAU); ctx.fill();
+      }
       ctx.globalAlpha = 1;
+      if (kind === 'guard' && state.chasingGuardIds.has(entity.id)) {
+        ctx.strokeStyle = 'rgba(217,72,72,0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(point.x, point.y, radius * 1.7, 0, TAU); ctx.stroke();
+      }
     }
   }
   hud.textContent = '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
@@ -138,7 +272,12 @@ function loseFocus() { keys.clear(); held = { x: 0, y: 0 }; paused = true; draw(
 canvasElement.addEventListener('blur', loseFocus);
 window.addEventListener('blur', loseFocus);
 document.addEventListener('visibilitychange', () => { if (document.hidden) loseFocus(); });
-startButton.addEventListener('click', () => { paused = false; canvasElement.focus(); });
+startButton.addEventListener('click', () => { ensureAudio(); paused = false; canvasElement.focus(); });
+soundButton.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundButton.textContent = '音效：' + (soundOn ? '开' : '关');
+  if (soundOn) { ensureAudio(); blip(880, 880, 0.05, 'sine', 0.08); }
+});
 resetButton.addEventListener('click', () => {
   state = rehydrate(INITIAL); events = []; keys.clear(); held = { x: 0, y: 0 }; paused = true; accumulator = 0; lastFrame = null; draw();
 });
@@ -166,6 +305,17 @@ window.__m0 = {
   reset() { resetButton.click(); },
   constants() { return { STEP: STEP, kinds: KIND_DRAW_ORDER }; },
   held() { return { x: held.x, y: held.y }; },
+  sound() { return soundOn; },
+  // 预览用：按指定主题绘制一件素材（与游戏内完全同一份实现，无第二套画法）
+  drawPreview(themeId, kind, x, y, radius) {
+    const previous = COLORS_ART;
+    COLORS_ART = artColors(themeId);
+    drawArt(canvasElement.getContext('2d'), kind, x, y, radius, '', false);
+    COLORS_ART = previous;
+  },
+  packInfo() { return { packId: ART.packId, licence: ART.licence, kinds: Object.keys(ART.entities), scale: ART_SCALE }; },
+  toggleSound() { soundButton.click(); },
+  playing() { return state.status; },
   paused() { return paused; },
   press(key) { keys.add(String(key).toLowerCase()); refreshHeld(); },
   release(key) { keys.delete(String(key).toLowerCase()); refreshHeld(); },
@@ -183,6 +333,8 @@ export interface RenderOptions {
   readonly bundle: BrowserBundle;
   readonly playable: PlayableRun;
   readonly title?: string;
+  readonly palettes?: readonly ThemePalette[];
+  readonly art?: EmbeddedArt;
 }
 /** 生成自包含 HTML。内容只取决于入参，不含时间戳/随机数。 */
 export function renderHtml(options: RenderOptions): string {
@@ -190,7 +342,9 @@ export function renderHtml(options: RenderOptions): string {
   const recipeTitle = document.project.title;
   const title = options.title ?? `Nodon M0 · ${recipeTitle}`;
   const canonical = { doc: canonicalJson(document), initial: canonicalJson(playable.initial) };
-  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical)}\n})();`;
+  const palettes = options.palettes ?? loadThemePalettes();
+  const art = options.art ?? loadEmbeddedArt();
+  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical, palettes, art)}\n})();`;
   if (/https?:\/\//.test(script)) throw new Error('E_HTML_EXTERNAL_URL');
   const style = [
     ':root{color-scheme:light}',
@@ -218,6 +372,7 @@ export function renderHtml(options: RenderOptions): string {
     '<p id="status" aria-live="polite"></p>',
     '<button id="start" type="button">开始/继续</button>',
     '<button id="reset" type="button">重来</button>',
+    '<button id="sound" type="button">音效：开</button>',
     '<p>方向键或 WASD 移动；失去焦点会自动暂停。本文件是单文件、离线可玩，不含任何外部请求。</p>',
     '</main>',
     `<script>const canvasElement=document.getElementById('play-canvas');const hud=document.getElementById('hud');const status=document.getElementById('status');const startButton=document.getElementById('start');const resetButton=document.getElementById('reset');\n${script}</script>`,
