@@ -1,0 +1,299 @@
+/**
+ * M0 材料化：brief + 决策 → 完整可玩 Document（P03 §5–§7）。
+ *
+ * 顺序（不可交换）：
+ *   1) 写集冲突检测（路径级，不后写覆盖）
+ *   2) base 默认 → 应用 modifier 实际写路径
+ *   3) high>normal 合法性补正（即使该类数量为 0）
+ *   4) goal 可达性补足（不改作者明确值，不偷降目标）
+ *   5) 布局：先放全部作者显式锁点，再按 player→guard→high→normal 补位
+ *   6) 交给既有 assertDocument 复算 semanticHash + 校验间距/数量
+ */
+import { assertDocument, validatePlayability, type Document, type Entity, type EntityKind, type Rules } from '../domain/index.js';
+import type { Brief } from './brief.js';
+import type { Catalogue, Recipe } from './catalogue.js';
+import { PLACEHOLDER_HASH, slotId } from './defaults.js';
+import type { Decision } from './select.js';
+
+export class MaterializeError extends Error {
+  readonly code: string;
+  constructor(code: string, detail = '') {
+    super(detail === '' ? code : `${code}: ${detail}`);
+    this.name = 'MaterializeError';
+    this.code = code;
+  }
+}
+
+export interface MaterializeOptions {
+  readonly projectId?: string;
+  readonly revision?: number;
+  readonly title?: string;
+  readonly instructions?: string;
+  readonly authorNote?: string;
+  readonly designIntent?: string | null;
+}
+
+export interface LayoutRepair {
+  readonly entityId: string;
+  readonly slotAnchor: readonly [number, number];
+  readonly placed: readonly [number, number];
+  readonly reason: 'locked' | 'anchor_taken' | 'grid_search' | 'swapped';
+}
+
+export interface GoalAdjustment {
+  readonly requested: number | null;
+  readonly resolved: number;
+  readonly totalScore: number;
+  readonly changedCounts: boolean;
+  readonly changedValues: boolean;
+  readonly steps: readonly string[];
+}
+
+export interface MatchingRecord {
+  readonly recipeId: string;
+  readonly modifiers: readonly string[];
+  readonly writeSet: Readonly<Record<string, readonly string[]>>;
+  readonly forbiddenKinds: readonly string[];
+  readonly goal: GoalAdjustment;
+  readonly layout: readonly LayoutRepair[];
+  readonly semanticHash: string;
+}
+
+export interface MaterializeResult { readonly document: Document; readonly record: MatchingRecord }
+
+const ORDER: readonly EntityKind[] = ['player', 'guard', 'high', 'normal'];
+
+/** 两个 modifier 写同一路径 ⇒ 直接拒绝（P03 §5，不采用后写覆盖）。 */
+export function assertNoWriteConflict(writeSet: Readonly<Record<string, readonly string[]>>): void {
+  const owners = new Map<string, string>();
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      const owner = owners.get(path);
+      if (owner !== undefined) throw new MaterializeError('E_MODIFIER_WRITE_CONFLICT', `${owner} / ${modifierId} → ${path}`);
+      owners.set(path, modifierId);
+    }
+  }
+}
+
+export function radiusOf(catalogue: Catalogue, kind: EntityKind): number { return catalogue.radii[kind]; }
+export function requiredDistance(catalogue: Catalogue, a: EntityKind, b: EntityKind): number {
+  return catalogue.radii[a] + catalogue.radii[b] + catalogue.spacingExtra;
+}
+
+export function materialize(
+  catalogue: Catalogue, brief: Brief, decision: Decision, options: MaterializeOptions = {},
+): MaterializeResult {
+  if (decision.action !== 'proceed' || decision.recipeId === undefined) {
+    throw new MaterializeError('E_NOT_PROCEED', String(decision.action));
+  }
+  const recipe = catalogue.recipes.find(item => item.recipeId === decision.recipeId);
+  if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
+  const writeSet = decision.writeSet ?? {};
+  assertNoWriteConflict(writeSet);
+
+  // ---- 1) 计数与规则：base 默认 → 写集 ----
+  const counts: Record<EntityKind, number> = { ...recipe.defaults.counts };
+  const lockedCounts = new Set<EntityKind>();
+  const rules: Rules = {
+    goal: { targetScore: recipe.defaults.rules.goal.targetScore },
+    rewards: { ...recipe.defaults.rules.rewards },
+    guards: { ...recipe.defaults.rules.guards },
+    timer: { ...recipe.defaults.rules.timer },
+  };
+  const layout: LayoutRepair[] = [];
+  const steps: string[] = [];
+
+  for (const modifierId of decision.modifiers ?? []) {
+    const paths = writeSet[modifierId] ?? [];
+    for (const path of paths) {
+      if (path === 'counts.guard' || path === 'counts.normal' || path === 'counts.high') {
+        const kind = path.slice('counts.'.length) as EntityKind;
+        const requested = brief.counts[kind as 'guard' | 'normal' | 'high'];
+        if (requested !== undefined) { counts[kind] = requested; lockedCounts.add(kind); }
+      } else if (path === 'rules.rewards.normalValue') {
+        if (brief.normalValue !== undefined) rules.rewards.normalValue = brief.normalValue;
+      } else if (path === 'rules.rewards.highValue') {
+        if (brief.highValue !== undefined) rules.rewards.highValue = brief.highValue;
+      } else if (path === 'rules.goal.targetScore') {
+        if (brief.goal !== undefined) rules.goal.targetScore = brief.goal;
+      } else if (path === 'rules.timer.limit') {
+        if (brief.timerLimit !== undefined) rules.timer.limit = brief.timerLimit;
+      } else if (path === 'rules.guards.speed') {
+        rules.guards.speed = brief.speed ?? 60;
+      } else if (path === 'rules.guards.detectRadius') {
+        rules.guards.detectRadius = brief.detectRadius ?? 100;
+      }
+    }
+  }
+  // 类别被否定 ⇒ 数量清零（T2 的 forbiddenKinds 在此落地）
+  for (const kind of brief.forbiddenKinds) {
+    if (kind === 'guard') continue;
+    counts[kind] = 0;
+    lockedCounts.add(kind);
+    steps.push(`forbidden:${kind}=0`);
+  }
+  counts.player = 1;
+
+  // ---- 2) high > normal 合法性（P03 §6：即使 high 数量为 0 也必须成立）----
+  if (rules.rewards.highValue <= rules.rewards.normalValue) {
+    const bumped = Math.max(recipe.defaults.rules.rewards.highValue, rules.rewards.normalValue + 1, 2);
+    if (bumped > 9) throw new MaterializeError('E_REWARD_ORDER_UNFIXABLE', `${rules.rewards.normalValue}`);
+    rules.rewards.highValue = bumped;
+    steps.push(`reward_order:highValue=${bumped}`);
+  }
+
+  // ---- 3) goal 可达性补足（P03 §6，作者明确值不改）----
+  const totalScore = (): number => counts.normal * rules.rewards.normalValue + counts.high * rules.rewards.highValue;
+  const requestedGoal = brief.goal ?? null;
+  let changedCounts = false;
+  let changedValues = false;
+  if (requestedGoal === null) {
+    rules.goal.targetScore = Math.max(1, Math.min(recipe.defaults.rules.goal.targetScore, totalScore()));
+  } else {
+    if (totalScore() < requestedGoal) {
+      const raise = (kind: 'normal' | 'high', limit: number): void => {
+        while (totalScore() < requestedGoal && counts[kind] < limit) {
+          counts[kind] += 1; changedCounts = true;
+          steps.push(`count:${kind}=${counts[kind]}`);
+          if (counts.player + counts.guard + counts.normal + counts.high > catalogue.budgets.maxTotal) {
+            counts[kind] -= 1;
+            throw new MaterializeError('E_ENTITY_BUDGET', kind);
+          }
+        }
+      };
+      if (!lockedCounts.has('normal')) raise('normal', catalogue.budgets.normal);
+      if (totalScore() < requestedGoal && !lockedCounts.has('high')) raise('high', catalogue.budgets.high);
+      if (totalScore() < requestedGoal && brief.normalValue === undefined) {
+        const ceiling = Math.min(3, rules.rewards.highValue - 1);
+        while (totalScore() < requestedGoal && rules.rewards.normalValue < ceiling) {
+          rules.rewards.normalValue += 1; changedValues = true;
+          steps.push(`normalValue=${rules.rewards.normalValue}`);
+        }
+      }
+      if (totalScore() < requestedGoal && brief.highValue === undefined) {
+        while (totalScore() < requestedGoal && rules.rewards.highValue < 9) {
+          rules.rewards.highValue += 1; changedValues = true;
+          steps.push(`highValue=${rules.rewards.highValue}`);
+        }
+      }
+    }
+    if (totalScore() < rules.goal.targetScore) {
+      throw new MaterializeError('E_GOAL_UNREACHABLE', `${rules.goal.targetScore} > ${totalScore()}`);
+    }
+  }
+
+  // ---- 4) 布局：显式锁点优先，再按 player→guard→high→normal 补位 ----
+  const layoutDef = catalogue.layouts.find(item => item.layoutStrategyId === recipe.defaults.layoutStrategyId);
+  if (layoutDef === undefined) throw new MaterializeError('E_UNKNOWN_LAYOUT', recipe.defaults.layoutStrategyId);
+  const locked = new Map<string, { x: number; y: number }>();
+  for (const position of brief.positions) locked.set(position.id, { x: position.x, y: position.y });
+
+  const wanted: { id: string; kind: EntityKind; slot: number }[] = [];
+  for (const kind of ORDER) {
+    for (let index = 0; index < counts[kind]; index++) {
+      wanted.push({ id: slotId(kind, index, catalogue.entityIdPattern), kind, slot: index });
+    }
+  }
+  const placed: Entity[] = [];
+  const legal = (kind: EntityKind, x: number, y: number): boolean => placed.every(other => {
+    const minimum = requiredDistance(catalogue, kind, other.kind);
+    return (x - other.x) ** 2 + (y - other.y) ** 2 >= minimum ** 2;
+  });
+  const push = (id: string, kind: EntityKind, x: number, y: number): void => {
+    placed.push({ id, kind, x, y });
+  };
+
+  // 4a) 先放全部作者显式锁点（实体必须存在于本配方）
+  for (const entity of wanted) {
+    const lock = locked.get(entity.id);
+    if (lock === undefined) continue;
+    if (!legal(entity.kind, lock.x, lock.y)) {
+      throw new MaterializeError('E_LOCKED_POSITION_CONFLICT', entity.id);
+    }
+    push(entity.id, entity.kind, lock.x, lock.y);
+    layout.push({ entityId: entity.id, slotAnchor: [-1, -1], placed: [lock.x, lock.y], reason: 'locked' });
+  }
+  // 4b) 其余按 slot 顺序：默认锚点优先，否则网格最小距离补位
+  for (const entity of wanted) {
+    if (locked.has(entity.id)) continue;
+    const anchor = layoutDef.anchors[entity.kind][entity.slot] ?? [catalogue.world.minX, catalogue.world.minY];
+    const [anchorX, anchorY] = anchor;
+    if (legal(entity.kind, anchorX, anchorY)) {
+      push(entity.id, entity.kind, anchorX, anchorY);
+      continue;
+    }
+    let best: { x: number; y: number; distance: number } | null = null;
+    for (let y = catalogue.world.minY; y <= catalogue.world.maxY; y += catalogue.world.grid) {
+      for (let x = catalogue.world.minX; x <= catalogue.world.maxX; x += catalogue.world.grid) {
+        if (!legal(entity.kind, x, y)) continue;
+        const distance = (x - anchorX) ** 2 + (y - anchorY) ** 2;
+        if (best === null || distance < best.distance || (distance === best.distance && (y < best.y || (y === best.y && x < best.x)))) {
+          best = { x, y, distance };
+        }
+      }
+    }
+    if (best === null) throw new MaterializeError('E_LAYOUT_EXHAUSTED', entity.id);
+    push(entity.id, entity.kind, best.x, best.y);
+    layout.push({ entityId: entity.id, slotAnchor: [anchorX, anchorY], placed: [best.x, best.y], reason: 'grid_search' });
+  }
+
+  // 4c) 显式交换（交换两个已放实体的最终位置）
+  for (const [leftId, rightId] of brief.swaps) {
+    const left = placed.find(entity => entity.id === leftId);
+    const right = placed.find(entity => entity.id === rightId);
+    if (left === undefined || right === undefined) throw new MaterializeError('E_SWAP_TARGET', `${leftId}/${rightId}`);
+    const leftPoint = { x: left.x, y: left.y };
+    left.x = right.x; left.y = right.y;
+    right.x = leftPoint.x; right.y = leftPoint.y;
+    layout.push({ entityId: `${leftId}<->${rightId}`, slotAnchor: [leftPoint.x, leftPoint.y], placed: [left.x, left.y], reason: 'swapped' });
+  }
+
+  // ---- 5) 交给既有校验器：复算 semanticHash + 间距/数量/奖励序 ----
+  const draft = {
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: catalogue.runtimeVersion,
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '收集奖励，达到目标分数。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [...placed].sort((left, right) => (left.id < right.id ? -1 : 1)),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  };
+  const document = assertDocument(draft);
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: brief.forbiddenKinds,
+      goal: {
+        requested: requestedGoal, resolved: document.project.rules.goal.targetScore,
+        totalScore: playability.totalScore, changedCounts, changedValues, steps,
+      },
+      layout,
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
+/** 便捷：把 53 条用例中的 proceed 决策直接材料化（供 T3 全量扫）。 */
+export function materializeFromDecision(
+  catalogue: Catalogue, brief: Brief, decision: Decision, options?: MaterializeOptions,
+): MaterializeResult | null {
+  return decision.action === 'proceed' ? materialize(catalogue, brief, decision, options) : null;
+}
