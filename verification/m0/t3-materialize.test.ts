@@ -236,3 +236,35 @@ test('T3-16 决策未覆盖 brief 的显式约束时必须拒绝（verifier T3-R
     action: 'proceed', recipeId: 'RCP-EXPLORE', modifiers: [], writeSet: {},
   }), (error: unknown) => error instanceof MaterializeError && error.code === 'E_DECISION_BRIEF_MISMATCH');
 });
+
+test('T3-17 引用未达槽位必须派生计数，锁点不得被静默丢弃（verifier T3-R3 N-1）', () => {
+  const n9 = materializeText('想冒险，把n9放在(700,270)');
+  assert.equal(n9.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 9);
+  const lockedN9 = n9.document.project.scene.entities.find(entity => entity.id === 'n9');
+  assert.deepEqual([lockedN9?.x, lockedN9?.y], [700, 270]);
+  const h3 = materializeText('把h3放在(760,270)');
+  assert.equal(h3.document.project.scene.entities.filter(entity => entity.kind === 'high').length, 3);
+  assert.deepEqual([h3.document.project.scene.entities.find(e => e.id === 'h3')?.x,
+    h3.document.project.scene.entities.find(e => e.id === 'h3')?.y], [760, 270]);
+  // 禁止某类又要引用该类 ⇒ 上游矛盾澄清
+  for (const text of ['不要普通奖励，把n1放在(500,120)', '不要普通奖励，交换n1与n2的位置']) {
+    assert.equal(select(catalogue, parseBrief(text)).reasonCode, 'contradiction', text);
+  }
+  // 无守卫却要守卫参数 ⇒ 澄清，不得 proceed 后抛错
+  for (const text of ['无守卫，速度80', '速度80，无守卫']) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'clarify', text);
+    assert.equal(decision.reasonCode, 'contradiction', text);
+  }
+});
+
+test('T3-18 伪造决策（writeSet 含未应用 modifier）必须被一致性检查拦住（verifier T3-R3 N-2）', () => {
+  const brief = parseBrief('3个普通，想冒险');
+  assert.throws(() => materialize(catalogue, brief, {
+    action: 'proceed', recipeId: 'RCP-RISK', modifiers: [],
+    writeSet: { 'MOD-COUNTS': ['counts.normal', 'counts.high', 'counts.guard'] },
+  }), (error: unknown) => error instanceof MaterializeError && error.code === 'E_DECISION_BRIEF_MISMATCH');
+  // 正常路径不受影响且真的应用了作者数量
+  const ok = materializeText('3个普通，想冒险');
+  assert.equal(ok.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 3);
+});

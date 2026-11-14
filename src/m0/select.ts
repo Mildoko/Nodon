@@ -157,6 +157,10 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }) : tieBreak)[0];
 
   if (!chosen) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+  // 指定守卫参数却选了无守卫配方 ⇒ 真冲突（不得 proceed 后再抛错）
+  if ((brief.speed !== undefined || brief.detectRadius !== undefined) && chosen.signature.guards.max < 1) {
+    return { action: 'clarify', reasonCode: 'contradiction', softScores: scores, hardFiltered };
+  }
   // 把 modifier 的“声明写路径”收窄成“本次实际写路径”：RELAXED 只写未被显式占有的字段
   const resolvedWrites: Record<string, readonly string[]> = {
     'MOD-COUNTS': ['counts.guard', 'counts.normal', 'counts.high'],
@@ -188,9 +192,6 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }
   const unsatisfied: string[] = [];
   const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
-  if ((brief.speed !== undefined || brief.detectRadius !== undefined) && chosen.signature.guards.max < 1) {
-    unsatisfied.push('guard_tuning_without_guard');
-  }
   if (relaxedWanted) {
     if (chosen.signature.guards.max < 1) unsatisfied.push('relaxed_without_guard');
     else if (brief.speed !== undefined && brief.detectRadius !== undefined) unsatisfied.push('relaxed_overridden_by_explicit_tuning');

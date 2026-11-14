@@ -42,6 +42,7 @@ export interface Brief {
     readonly descriptive: readonly string[];
   };
   readonly forbiddenKinds: readonly ('guard' | 'normal' | 'high')[];
+  readonly minCounts: { readonly normal?: number; readonly high?: number; readonly guard?: number };
   readonly ambiguities: readonly string[];
   readonly invalid?: string;
   readonly unsupported?: string;
@@ -376,6 +377,19 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   if (positions.some(position => position.id.startsWith('h')) || swaps.some(pair => pair.some(id => id.startsWith('h')))) {
     if (!requiredActiveKinds.includes('high')) requiredActiveKinds.push('high');
   }
+  // P03 §3：引用 n<k>/h<k>/g<k> ⇒ 派生该类 count>=k（平台补全，不是静默改数）
+  const minCounts: { normal?: number; high?: number; guard?: number } = {};
+  for (const id of [...positions.map(position => position.id), ...swaps.flat()]) {
+    const prefix = id[0];
+    const index = Number(id.slice(1));
+    if (!Number.isSafeInteger(index) || index < 1) continue;
+    if (prefix === 'n') minCounts.normal = Math.max(minCounts.normal ?? 0, index);
+    if (prefix === 'h') minCounts.high = Math.max(minCounts.high ?? 0, index);
+    if (prefix === 'g') minCounts.guard = Math.max(minCounts.guard ?? 0, index);
+  }
+  if ((minCounts.normal ?? 0) > 0 && !requiredActiveKinds.includes('normal')) requiredActiveKinds.push('normal');
+  if ((minCounts.high ?? 0) > 0 && !requiredActiveKinds.includes('high')) requiredActiveKinds.push('high');
+  if ((minCounts.guard ?? 0) > 0 && !requiredActiveKinds.includes('guard')) requiredActiveKinds.push('guard');
   // 交换/移动 g* 需要该类存在
   if (positions.some(position => position.id.startsWith('g')) || swaps.some(pair => pair.some(id => id.startsWith('g')))) {
     if (!requiredActiveKinds.includes('guard')) requiredActiveKinds.push('guard');
@@ -465,6 +479,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
     forbiddenKinds,
+    minCounts,
     ambiguities,
     ...(invalid === undefined ? {} : { invalid }),
     ...(unsupported === undefined ? {} : { unsupported }),

@@ -165,9 +165,17 @@ const REQUIRED_PATHS: readonly (readonly [string[], string])[] = [
   [['scene.entities'], 'positions'],
 ];
 /** 决策必须覆盖 brief 中的每个显式约束，否则材料化会静默丢弃作者要求。 */
-export function assertDecisionCoversBrief(brief: Brief, writeSet: Readonly<Record<string, readonly string[]>>): void {
+export function assertDecisionCoversBrief(
+  brief: Brief, writeSet: Readonly<Record<string, readonly string[]>>, appliedModifiers: readonly string[] = [],
+): void {
   const covered = new Set<string>();
-  for (const paths of Object.values(writeSet)) for (const path of paths) covered.add(path);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    // 写集里出现的 modifier 必须是决策真的会应用的，否则“覆盖”是假的
+    if (!appliedModifiers.includes(modifierId)) {
+      throw new MaterializeError('E_DECISION_BRIEF_MISMATCH', `writeSet 含未应用的 ${modifierId}`);
+    }
+    for (const path of paths) covered.add(path);
+  }
   const briefValue = (field: string): unknown => {
     if (field === 'counts.guard') return brief.counts.guard;
     if (field === 'counts.normal') return brief.counts.normal;
@@ -195,7 +203,7 @@ export function materialize(
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
 
-  assertDecisionCoversBrief(brief, writeSet);
+  assertDecisionCoversBrief(brief, writeSet, decision.modifiers ?? []);
 
   // ---- 1) 计数与规则：base 默认 → 写集 ----
   const counts: Record<EntityKind, number> = { ...recipe.defaults.counts };
@@ -297,6 +305,10 @@ export function materialize(
   const locked = new Map<string, { x: number; y: number }>();
   for (const position of brief.positions) locked.set(position.id, { x: position.x, y: position.y });
 
+  // 引用派生：把 count 抬到作者引用到的逻辑槽（P03 §3）
+  for (const [kind, minimum] of Object.entries(brief.minCounts ?? {}) as [EntityKind, number][]) {
+    if (minimum > counts[kind]) { counts[kind] = minimum; steps.push(`slot_derived:${kind}=${minimum}`); }
+  }
   const wanted: { id: string; kind: EntityKind; slot: number }[] = [];
   for (const kind of ORDER) {
     for (let index = 0; index < counts[kind]; index++) {
@@ -346,6 +358,11 @@ export function materialize(
     layout.push({ entityId: entity.id, slotAnchor: [anchorX, anchorY], placed: [best.x, best.y], reason: 'grid_search' });
   }
 
+  // 4c-a) 锁键必须全部落地，否则视为静默丢弃
+  const placedIds = new Set(placed.map(entity => entity.id));
+  for (const id of locked.keys()) {
+    if (!placedIds.has(id)) throw new MaterializeError('E_LOCKED_TARGET_MISSING', id);
+  }
   // 4c) 显式交换（交换两个已放实体的最终位置）
   for (const [leftId, rightId] of brief.swaps) {
     const left = placed.find(entity => entity.id === leftId);
