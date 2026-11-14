@@ -130,14 +130,18 @@ test('T2-08 组合输入与同义文字走同一条链', () => {
 });
 
 test('T2-09 verifier R1 发现的 4 类语义反转已修（回归锁）', () => {
-  // 1) 否定 + 数量：不得反转成“要 N 个守卫”，也不得派生 MOD-COUNTS
-  const negatedCount = parseBrief('不要2个守卫，不限时');
-  assert.equal(negatedCount.exactGuard, 0);
-  assert.equal(negatedCount.requiresGuard, false);
-  assert.equal(negatedCount.counts.guard, undefined);
-  const negatedDecision = select(catalogue, negatedCount);
-  assert.equal(negatedDecision.recipeId, 'RCP-EXPLORE');
-  assert.deepEqual(sorted(negatedDecision.modifiers), '');
+  // 1) 否定 + 数量：不得反转成“要 N 个守卫”，也不得派生 MOD-COUNTS；
+  //    语义含混时按“不确定就澄清、绝不反转”处理
+  for (const text of ['不要2个守卫，不限时', '别要2个守卫，不限时', '不要加2个守卫，不限时', '不需要有2个守卫']) {
+    const brief = parseBrief(text);
+    assert.equal(brief.counts.guard, undefined, text);
+    assert.equal(brief.exactGuard, 0, text);
+    assert.ok(brief.ambiguities.includes('negated_guard_count'), text);
+    const decision = select(catalogue, brief);
+    assert.equal(decision.action, 'clarify', text);
+    assert.equal(decision.reasonCode, 'ambiguous_input', text);
+    assert.equal(decision.recipeId, undefined, text);
+  }
 
   // 2) 追兵/追的否定同样要归零
   for (const text of ['不要追兵，轻松收集', '没有追兵，30秒收集', '不要追着我了']) {
@@ -147,17 +151,27 @@ test('T2-09 verifier R1 发现的 4 类语义反转已修（回归锁）', () =>
   }
   assert.equal(select(catalogue, parseBrief('不要追兵，轻松收集')).recipeId, 'RCP-EXPLORE');
 
-  // 3) 「每个N分」不得无条件当特别奖励分值
+  // 3) 「每个N分」不得无条件当特别奖励分值；类别被否定时不得误判
   const perUnitNormal = parseBrief('2个普通奖励，每个1分');
   assert.equal(perUnitNormal.normalValue, 1);
   assert.equal(perUnitNormal.highValue, undefined);
   assert.equal(perUnitNormal.invalid, undefined);
   assert.equal(parseBrief('要特别奖励，每个5分').highValue, 5);
+  // 被否定的类别不能给「每个N分」定类 ⇒ 澄清而不是误拒
+  for (const text of ['不要特别奖励，普通奖励每个3分', '特别奖励不要，普通奖励每个2分']) {
+    const brief = parseBrief(text);
+    assert.ok(brief.ambiguities.includes('per_unit_category'), text);
+    assert.equal(select(catalogue, brief).reasonCode, 'ambiguous_input', text);
+  }
 
-  // 4) 「不要计时 + 限时N秒」必须合并澄清，而不是产出自相矛盾的决策
-  const conflict = select(catalogue, parseBrief('两个守卫，不要计时，但是限时45秒'));
-  assert.equal(conflict.action, 'clarify');
-  assert.equal(conflict.reasonCode, 'contradiction');
+  // 4) 「不要计时 + 限时N秒」「不能失败 + 限时」必须合并澄清，而不是产出自相矛盾的决策
+  for (const text of ['两个守卫，不要计时，但是限时45秒', '不能失败，限时45秒', '两个守卫，不能被抓住，限时45秒']) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'clarify', text);
+    assert.equal(decision.reasonCode, 'contradiction', text);
+  }
+  // 双重否定按语义走，不当作冲突
+  assert.equal(select(catalogue, parseBrief('不能不限时，限时30秒')).recipeId, 'RCP-TIMED');
 });
 
 test('T2-10 未被 53 条覆盖的同义/换语序请求仍给出合理决策', () => {
