@@ -8,9 +8,19 @@
 |---|---|---|---|---|
 | G1 | T1 配方目录 | `npm run m0:t1` | **12/12 pass** | R1 FAIL → 修 3 项 → R2 **PASS** |
 | G2 | T2 选择器 | `npm run m0:t2` | **31/31 pass**（53/53 用例） | R1 PASS（带 4 缺陷）→ R2–R7 连续 FAIL，逐轮修复 |
-| G3 | T3 材料化 | — | 未开始 | — |
+| G3 | T3 材料化 | `npm run m0:t3` | **56/56 pass**（53 用例 + 31 proceed 全量 + 83 条有界扫描） | R1–R5 连续 FAIL（6/3/3/4/2 项），全部修复后冻结边界 |
 | G4 | T4 单文件 HTML | — | 未开始 | — |
 | G5 | T5 端到端 | — | 未开始 | — |
+
+## 关键真实行为（T3 后）
+
+```
+"想冒险拿高分，不要限时"        → RISK，p80,270 g1 700,270 h1 660,220 h2 750,320，goal6/1:5/100:180/不计时
+"想冒险，把n1放在(700,270)"     → 锁点不动，g1 退到 680,250（穷举确认无更近合法点）
+"把目标改成20分"               → EXPLORE，normal 12 + high 3 = 21 ≥ 20
+"0个普通，把n1放在(700,270)"    → clarify(contradiction)，不再静默产出 1 个普通
+"想冒险，把n9放在(700,270)"     → normal 抬到 9，锁点 n9 存在（P03 §3 槽位派生）
+```
 
 ## 交付
 
@@ -22,7 +32,8 @@
 | `src/m0/defaults.ts` | 70 | 配方默认 + 锚点 → 合法 Document（复用既有 `assertDocument`） |
 | `src/m0/brief.ts` | ~400 | 分句 + 否定作用域 + 极性/越界 |
 | `src/m0/select.ts` | ~210 | 硬过滤 → soft 手算 → 平局 → modifier + writeSet |
-| `verification/m0/*.test.ts` | 382 | 31 条断言（含契约三清单 26/12/6） |
+| `src/m0/materialize.ts` | ~420 | brief → 可玩 Document（写集/补足/布局/后置不变量） |
+| `verification/m0/*.test.ts` | ~700 | 56 条断言（含 53 用例、83 条有界扫描、契约清单） |
 
 ## 独立验收发现（累计 36 项，全部由 verifier 脚本/探针复现）
 
@@ -37,6 +48,11 @@
 | T2-R5 | FAIL | C-3 未覆盖「不需要/不想要」；单维 tuning 写路径重叠；1.5 分钟过度澄清 |
 | T2-R6 | FAIL | 计时维度否定未修（「不需要限时」仍生成限时游戏）；「不要特别奖励」被静默建出 |
 | T2-R7 | FAIL → 已修 | 软分 0 误判冲突；无守卫仍写守卫参数；`counts.guards` 拼写；双重否定 |
+| T3-R1 | FAIL → 已修 | 锁点被交换移动；交换后间距；g* 未派生守卫；ceiling 未扣禁止类别；goal 补足不完备 |
+| T3-R2 | FAIL → 已修 | forbiddenKinds 在 goal 补足中被加回；禁止全部奖励走到材料化抛错；决策-brief 一致性可绕过 |
+| T3-R3 | FAIL → 已修 | 引用 n9/h3 的锁点被静默丢弃（759 条中 49 例）；伪造决策绕过覆盖检查；守卫参数冲突 |
+| T3-R4 | FAIL → 已修 | timer.enabled / exactGuard 未落地；slot_derived 突破禁止；题目内自冲突未拦 |
+| T3-R5 | FAIL → 已修 | 显式 0 个 + 引用槽位被静默抬高（作者说 0，产出 12） |
 
 ## 已声明的能力边界（脚本可判，`verification/m0/t2-robustness.test.ts`）
 
@@ -44,6 +60,8 @@
 - **C‑2 不猜方向**：12 条含混/冲突必须 `clarify`（`ambiguous_input` / `contradiction` / `degree_only` / `low_information`）。
 - **C‑3 不静默反转**：6 条否定族（不要/不需要/不想要/别要/不用/没有）必须归零。
 - **C‑4 写路径不重叠**：`Decision.writeSet` 由 `catalogue.modifiers[].writes` 派生，供 T3 直接消费。
+- **C‑5 显式约束必须落地**：goal/分值/计时开关/守卫数/数量(含 0)/禁止类别/锁点/交换，全部有后置不变量。
+- **C‑6 proceed ⇒ 可材料化**：83 条 brief 网格（`t3-sweep.test.ts`）永久扫描，任何 proceed 决策不得抛错、锁点不得被丢弃。
 
 边界之外的自由口语归 M1 模型 phase（P03 §8）。任何扩大 M0 承诺的改动必须同时改上述清单。
 
