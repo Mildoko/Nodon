@@ -76,13 +76,14 @@ export const CATALOGUE_PATH = 'config/recipe-catalogue.json';
 export const CATALOGUE_SCHEMA_PATH = 'config/recipe-catalogue.schema.json';
 
 /** 第一道：JSON Schema（Ajv，strict）；第二道：语义形状/交叉引用断言。 */
-let validator: ReturnType<Ajv['compile']> | null = null;
+const validators = new Map<string, ReturnType<Ajv['compile']>>();
 export function catalogueValidator(schemaPath: string = CATALOGUE_SCHEMA_PATH) {
-  if (validator === null) {
-    const ajv = new Ajv({ allErrors: true, strict: true });
-    validator = ajv.compile(JSON.parse(readFileSync(schemaPath, 'utf8')) as object);
-  }
-  return validator;
+  const cached = validators.get(schemaPath);
+  if (cached !== undefined) return cached;
+  const ajv = new Ajv({ allErrors: true, strict: true });
+  const compiled = ajv.compile(JSON.parse(readFileSync(schemaPath, 'utf8')) as object);
+  validators.set(schemaPath, compiled);
+  return compiled;
 }
 export function loadCatalogue(path: string = CATALOGUE_PATH, schemaPath: string = CATALOGUE_SCHEMA_PATH): Catalogue {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { ENTITY_RADII, validatePlayability, type Document, type Entity, type EntityKind } from '../../src/domain/index.js';
-import { assertCatalogueShape, loadCatalogue, type Catalogue, type Recipe } from '../../src/m0/catalogue.js';
+import { assertCatalogueShape, catalogueValidator, loadCatalogue, type Catalogue, type Recipe } from '../../src/m0/catalogue.js';
 import { PLACEHOLDER_HASH, buildDefaultDocument } from '../../src/m0/defaults.js';
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
@@ -220,10 +220,12 @@ test('T1-12 JSON Schema 是真正的第一道闸（篡改必须被拒）', () =>
   (raw.radii as Record<string, number>).player = 11;
   writeFileSync(tampered, JSON.stringify(raw));
   assert.throws(() => loadCatalogue(tampered, schemaPath), /JSON Schema 校验失败/);
+  // 第二类篡改：只有 Schema 能拦（缺 required 字段 -> 语义 asserts 不检查 stableOrder 的存在性）
   const tampered2 = join(dir, 'tampered2.json');
-  const raw2 = JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')) as Record<string, unknown>;
-  (raw2.cases as { actual: null }[])[0]!.actual = null;
-  (raw2.cases as unknown[])[0] = { ...(raw2.cases as object[])[0]!, actual: 'ran' };
+  const raw2 = JSON.parse(readFileSync('config/recipe-catalogue.json', 'utf8')) as { recipes: Record<string, unknown>[] };
+  delete raw2.recipes[0]!.stableOrder;
   writeFileSync(tampered2, JSON.stringify(raw2));
   assert.throws(() => loadCatalogue(tampered2, schemaPath), /JSON Schema 校验失败/);
+  // validator 缓存必须按 schemaPath 分键，否则第二个 schema 会被静默忽略
+  assert.throws(() => catalogueValidator(join(dir, 'missing-schema.json')), /ENOENT|no such file/);
 });
