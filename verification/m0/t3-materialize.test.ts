@@ -268,3 +268,39 @@ test('T3-18 伪造决策（writeSet 含未应用 modifier）必须被一致性�
   const ok = materializeText('3个普通，想冒险');
   assert.equal(ok.document.project.scene.entities.filter(entity => entity.kind === 'normal').length, 3);
 });
+
+test('T3-19 brief 的计时开关与守卫数量必须真的落地（verifier T3-R4 N1/N2）', () => {
+  // 合法路径：签名筛选保证一致
+  const untimed = materializeText('做个收集游戏，不计时');
+  assert.equal(untimed.document.project.rules.timer.enabled, false);
+  // 伪造决策：brief 说不计时，决策却给 TIMED ⇒ 必须拒绝
+  const brief = parseBrief('做个收集游戏，不计时');
+  assert.throws(() => materialize(catalogue, brief, { action: 'proceed', recipeId: 'RCP-TIMED', modifiers: [], writeSet: {} }),
+    (error: unknown) => error instanceof MaterializeError && error.code === 'E_TIMER_MISMATCH');
+  // 伪造决策：brief 说无守卫，决策却给 DODGE ⇒ 必须拒绝
+  const noGuard = parseBrief('无守卫，不限时');
+  assert.throws(() => materialize(catalogue, noGuard, { action: 'proceed', recipeId: 'RCP-DODGE-COLLECT', modifiers: [], writeSet: {} }),
+    (error: unknown) => error instanceof MaterializeError && error.code === 'E_GUARD_MISMATCH');
+});
+
+test('T3-20 题目内自冲突（重复锁点/同坐标/锁点与交换重叠）必须上游澄清（verifier T3-R4 N4）', () => {
+  for (const text of ['把n1放在(700,270)，把n2放在(700,270)', '把n2放在(300,300)，交换n1与n2的位置']) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'clarify', text);
+    assert.equal(decision.reasonCode, 'contradiction', text);
+  }
+});
+
+test('T3-21 槽位派生计数不得突破 forbiddenKinds（verifier T3-R4 N3）', () => {
+  const brief = { ...parseBrief('做游戏'), forbiddenKinds: ['normal'] as const, minCounts: { normal: 3 } };
+  assert.throws(() => materialize(catalogue, brief, {
+    action: 'proceed', recipeId: 'RCP-RISK', modifiers: ['MOD-LAYOUT'], writeSet: { 'MOD-LAYOUT': ['scene.entities'] },
+  }), (error: unknown) => error instanceof MaterializeError
+    && ['E_FORBIDDEN_VIOLATION', 'E_LOCKED_TARGET_MISSING'].includes(error.code));
+});
+
+test('T3-22 第三个 goal 算例（high=3 且 normal=2、goal34 不可达）', () => {
+  const decision = select(catalogue, parseBrief('特别奖励固定3分，普通奖励固定2分，目标34分'));
+  assert.equal(decision.action, 'clarify');
+  assert.equal(decision.reasonCode, 'locked_unreachable');
+});

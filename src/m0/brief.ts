@@ -421,6 +421,17 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
       }
     }
   }
+  // 题目内自冲突：同一实体锁两次不同坐标 / 两个实体锁同一坐标 / 锁点又被交换
+  let positionConflict = false;
+  const seenPosition = new Map<string, string>();
+  for (const position of positions) {
+    const key = `${position.x},${position.y}`;
+    const previousId = seenPosition.get(key);
+    if (previousId !== undefined && previousId !== position.id) positionConflict = true;
+    seenPosition.set(key, position.id);
+  }
+  if (new Set(positions.map(position => position.id)).size !== positions.length) positionConflict = true;
+  if (swaps.some(pair => pair.some(id => positions.some(position => position.id === id)))) positionConflict = true;
   const presentation: Presentation | undefined = /(验证配色|高对比|对比色)/.test(text)
     ? { themeId: 'theme_r0_contrast', playerSkinId: 'snack_player_01' }
     : undefined;
@@ -454,7 +465,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const kindSelfContradiction = forbiddenKinds.some(kind =>
     (kind === 'high' && (highValue !== null || (highCount ?? 0) > 0))
     || (kind === 'normal' && (normalValue !== null || (normalCount ?? 0) > 0)));
-  const clarify = contradictoryGuard || noFailTimerConflict || timerConflict || kindSelfContradiction ? 'contradiction'
+  const clarify = contradictoryGuard || noFailTimerConflict || timerConflict || kindSelfContradiction || positionConflict ? 'contradiction'
     : ambiguities.length > 0 ? 'ambiguous_input'
       : degreeOnly ? 'degree_only'
         : lowInformation ? 'low_information' : undefined;

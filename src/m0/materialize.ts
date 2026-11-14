@@ -408,6 +408,16 @@ export function materialize(
       semanticHash: PLACEHOLDER_HASH,
     },
   };
+  // 后置不变量：brief 的显式约束必须真的落地（防御伪造决策）
+  if (brief.timerEnabled !== undefined && rules.timer.enabled !== brief.timerEnabled) {
+    throw new MaterializeError('E_TIMER_MISMATCH', `${String(rules.timer.enabled)} != ${String(brief.timerEnabled)}`);
+  }
+  if (brief.exactGuard !== undefined && counts.guard !== brief.exactGuard) {
+    throw new MaterializeError('E_GUARD_MISMATCH', `${counts.guard} != ${brief.exactGuard}`);
+  }
+  for (const kind of brief.forbiddenKinds) {
+    if (kind !== 'guard' && counts[kind] > 0) throw new MaterializeError('E_FORBIDDEN_VIOLATION', kind);
+  }
   const document = assertDocument(draft);
   const playability = validatePlayability(document);
   if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));

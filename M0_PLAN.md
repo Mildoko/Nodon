@@ -95,7 +95,7 @@ npm run m0:verify        # 退出码 0 = 通过
 **验收**（`npm run m0:t3`）：
 - **K-G01 复现**：1 守卫 / 8 普通 / 2 特别 / goal 6 / normal 1 / high 5 / speed 100 / detect 180 / timer 关 limit 45；实体坐标与 P03 §2 列出的完全一致（p 80,270 · g1 700,270 · h1 660,220 · h2 750,320 …）
 - **RM-CASE-50 布局退让**：作者锁 n1=700,270 → 默认 g1 必须退到 `680,250`，**不是挪 n1**
-- goal 补足三个算例：EXPLORE goal20 → normal 12 + high 3 = 21；high 固定 2 时 goal19 → 不可达（unsupported）；high 固定 3、normal 固定 2 时 goal34 → 不可达
+- goal 补足三个算例：EXPLORE goal20 → normal 12 + high 3 = 21；highValue 锁 2 时 goal19 → 不可达（`clarify/locked_unreachable`）；highValue 锁 3 且 normalValue 锁 2 时 goal34 → 不可达（同码）
 - `E_MODIFIER_WRITE_CONFLICT`：两模块写同一路径 → 拒绝 draft，不后写覆盖
 - 每份产出物 `assertDocument` + `validatePlayability` 必须通过；`semanticHash` 由 Node 重算而非写入
 
