@@ -9,6 +9,8 @@ import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
 import { buildBrowserBundle } from '../../src/m0/bundle.js';
 import { DemoRefused, runDemo } from '../../src/m0/demo.js';
+import { loadPlayer, nodeRun } from './harness.js';
+import { canonicalJson } from '../../src/domain/index.js';
 import { preparePlayableRun, renderHtml } from '../../src/m0/render.js';
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
@@ -133,5 +135,26 @@ test('T5-06 决策与材料化仍然满足 T2/T3 的冻结边界（回归）', (
       const matched = catalogue.cases.find(entry => entry.input.type === 'text' && entry.input.text === item.text);
       assert.equal(matched?.expect.recipeId, item.recipeId);
     }
+  }
+});
+
+test('T5-07 三个产物都做浏览器↔Node parity（T5 自己覆盖，不靠 T4 间接证明）', () => {
+  const SMOKE = JSON.parse(readFileSync('verification/inputs/smoke.json', 'utf8')) as {
+    segments: readonly { ticks: number; x: number; y: number }[];
+  };
+  for (const item of CASES) {
+    const result = runDemo(item.text);
+    const player = loadPlayer(result.html);
+    const fromBrowser = player.runScript(SMOKE.segments);
+    const fromNode = nodeRun(result.document, {
+      runId: 'm0-static', generation: 1,
+      buildHash: result.bundleHash, runtimeArtifactHash: result.bundleHash,
+      environmentId: 'm0-static', evidenceSource: 'machine_test',
+      inputSource: 'catalog_machine', executionClass: 'automation_test',
+    }, SMOKE.segments);
+    assert.deepEqual(fromBrowser.events, fromNode.events, `${item.text}: 事件必须与 Node 逐字节一致`);
+    assert.equal(canonicalJson(fromBrowser.state), canonicalJson(fromNode.state), `${item.text}: 终局快照一致`);
+    // 完整性自检在合法产物上必须通过
+    assert.equal(player.integrity().includes('不一致'), false, item.text);
   }
 });

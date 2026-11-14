@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createContext, runInContext } from 'node:vm';
+import { dirOf, loadPlayer as load, nodeRun, type Segment } from './harness.js';
 import { canonicalJson, canonicalSHA256, type Document } from '../../src/domain/index.js';
 import { createRun, stepRun, snapshotRun, type RunContext } from '../../src/runtime/index.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
@@ -33,110 +34,9 @@ function documentFor(text: string): Document {
 }
 
 /** 与播放器完全同构的 Node 侧驱动：按段输入，终局即停。 */
-const dir = (value: number): -1 | 0 | 1 => (value > 0 ? 1 : value < 0 ? -1 : 0);
-function runScript(document: Document, context: RunContext, segments: readonly { ticks: number; x: number; y: number }[]) {
-  let state = createRun(document, context).state;
-  const events: unknown[] = [];
-  for (const segment of segments) {
-    for (let index = 0; index < segment.ticks; index++) {
-      if (state.status !== 'running') break;
-      const result = stepRun(state, { x: dir(segment.x), y: dir(segment.y) });
-      state = result.state;
-      events.push(...result.events);
-    }
-    if (state.status !== 'running') break;
-  }
-  return { events, state: snapshotRun(state) };
-}
-
-interface Harness {
-  readonly html: string;
-  readonly api: {
-    runScript(segments: readonly { ticks: number; x: number; y: number }[]): { events: unknown[]; state: Record<string, unknown> };
-    snapshot(): Record<string, unknown>;
-    held(): { x: number; y: number };
-    paused(): boolean;
-    press(key: string): void; release(key: string): void; blur(): void; hide(): void;
-    reset(): void;
-    constants(): { STEP: number; kinds: string[] };
-    integrity(): string;
-  };
-}
-
-function load(html: string): Harness {
-  const start = html.indexOf('<script>');
-  const end = html.lastIndexOf('</script>');
-  assert.ok(start >= 0 && end > start, 'script 段缺失');
-  const code = html.slice(start + '<script>'.length, end);
-
-  const handlers = new Map<string, ((event: unknown) => void)[]>();
-  const canvas = {
-    width: 960, height: 540,
-    focus: () => {},
-    getContext: () => ({
-      fillStyle: '', globalAlpha: 1,
-      beginPath: () => {}, arc: () => {}, fill: () => {}, fillRect: () => {},
-    }),
-    addEventListener: (type: string, handler: (event: unknown) => void) => {
-      handlers.set(type, [...(handlers.get(type) ?? []), handler]);
-    },
-  };
-  const element = () => {
-    const own: ((event: unknown) => void)[] = [];
-    return {
-      textContent: '',
-      addEventListener: (type: string, handler: (event: unknown) => void) => { if (type === 'click') own.push(handler); },
-      click: () => { for (const handler of own) handler({}); },
-    };
-  };
-  const nodes: Record<string, unknown> = {
-    'play-canvas': canvas, hud: element(), status: element(), start: element(), reset: element(),
-  };
-  const windowListeners = new Map<string, ((event: unknown) => void)[]>();
-  const documentListeners = new Map<string, ((event: unknown) => void)[]>();
-  const sandbox: Record<string, unknown> = {
-    window: {
-      addEventListener: (type: string, handler: (event: unknown) => void) => {
-        windowListeners.set(type, [...(windowListeners.get(type) ?? []), handler]);
-      },
-    },
-    document: {
-      getElementById: (id: string) => nodes[id] ?? null,
-      addEventListener: (type: string, handler: (event: unknown) => void) => {
-        documentListeners.set(type, [...(documentListeners.get(type) ?? []), handler]);
-      },
-      hidden: false,
-    },
-    requestAnimationFrame: () => 0,
-    console,
-  };
-  sandbox.globalThis = sandbox;
-  const context = createContext(sandbox);
-  runInContext(code, context, { filename: 'm0-player.js' });
-  // vm 里创建的对象属于另一个 realm，assert 不能直接 deepEqual；统一 JSON 往返后再比较
-  const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-  const raw = (sandbox.window as { __m0: Harness['api'] }).__m0;
-  assert.ok(raw, 'window.__m0 未暴露');
-
-  return {
-    html,
-    api: {
-      ...raw,
-      runScript: (segments: readonly { ticks: number; x: number; y: number }[]) => plain(raw.runScript(segments)),
-      snapshot: () => plain(raw.snapshot()),
-      held: () => plain(raw.held()),
-      constants: () => plain(raw.constants()),
-      press: (key: string) => { for (const handler of handlers.get('keydown') ?? []) handler({ key, preventDefault: () => {} }); },
-      release: (key: string) => { for (const handler of handlers.get('keyup') ?? []) handler({ key, preventDefault: () => {} }); },
-      blur: () => { for (const handler of handlers.get('blur') ?? []) handler({}); },
-      hide: () => {
-        (sandbox.document as { hidden: boolean }).hidden = true;
-        for (const handler of documentListeners.get('visibilitychange') ?? []) handler({});
-        (sandbox.document as { hidden: boolean }).hidden = false;
-      },
-      integrity: () => (nodes.status as { textContent: string }).textContent,
-    },
-  };
+const dir = dirOf;
+function runScript(document: Document, context: RunContext, segments: readonly Segment[]) {
+  return nodeRun(document, context, segments);
 }
 
 test('T4-01 浏览器包自包含：无 import/export、无外链、符号齐全', () => {
@@ -155,6 +55,9 @@ test('T4-02 HTML 字节级可复现，且零外链', () => {
   const playable = preparePlayableRun(document, bundle);
   const render = () => renderHtml({ document, bundle, playable });
   const first = render();
+  // 人为跨越毫秒边界，避免"同一毫秒内两次渲染"掩盖时间戳类不确定性
+  const spin = Date.now();
+  while (Date.now() - spin < 3) { /* busy wait 3ms */ }
   const second = render();
   assert.equal(first, second, '同一输入两次生成必须完全相同');
   assert.equal(/https?:\/\//.test(first), false, '不得出现 http(s)://');
@@ -172,7 +75,7 @@ test('T4-03 浏览器与 Node 同源，且三终局（win/caught/timeout）与�
     const document = documentFor(vector.brief);
     const playable = preparePlayableRun(document, bundle);
     const harness = load(renderHtml({ document, bundle, playable, title: vector.id }));
-    const fromBrowser = harness.api.runScript(vector.script);
+    const fromBrowser = harness.runScript(vector.script);
     const fromNode = runScript(document, playable.context, vector.script);
 
     assert.deepEqual(fromBrowser.events, fromNode.events, `${vector.id}: 浏览器事件必须与 Node 逐字节一致`);
@@ -193,7 +96,7 @@ test('T4-04 多个配方都能渲染并跑完 180 tick，无异常', () => {
     const document = documentFor(text);
     const playable = preparePlayableRun(document, bundle);
     const harness = load(renderHtml({ document, bundle, playable }));
-    const result = harness.api.runScript(SMOKE.segments);
+    const result = harness.runScript(SMOKE.segments);
     const node = runScript(document, playable.context, SMOKE.segments);
     assert.deepEqual(result.events, node.events, text);
     assert.equal(result.state['tick'], node.state.tick, text);
@@ -205,34 +108,34 @@ test('T4-04 多个配方都能渲染并跑完 180 tick，无异常', () => {
 test('T4-05 键盘轴向合并与失焦暂停在播放器里真的生效', () => {
   const document = documentFor('想冒险拿高分，不要限时');
   const harness = load(renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) }));
-  assert.equal(harness.api.constants().STEP, 1 / 60, '固定步长必须是 1/60');
-  assert.deepEqual(harness.api.held(), { x: 0, y: 0 });
-  harness.api.press('ArrowLeft');
-  assert.deepEqual(harness.api.held(), { x: -1, y: 0 });
-  harness.api.press('ArrowRight');
-  assert.deepEqual(harness.api.held(), { x: 0, y: 0 }, '相反方向必须抵消');
-  harness.api.release('ArrowLeft');
-  assert.deepEqual(harness.api.held(), { x: 1, y: 0 });
-  harness.api.press('d');
-  assert.deepEqual(harness.api.held(), { x: 1, y: 0 }, '同向重复按键不得叠加');
-  harness.api.press('ArrowUp');
-  harness.api.press('s');
-  assert.deepEqual(harness.api.held(), { x: 1, y: 0 }, '上下抵消');
-  harness.api.release('s');
-  assert.deepEqual(harness.api.held(), { x: 1, y: -1 });
+  assert.equal(harness.constants().STEP, 1 / 60, '固定步长必须是 1/60');
+  assert.deepEqual(harness.held(), { x: 0, y: 0 });
+  harness.press('ArrowLeft');
+  assert.deepEqual(harness.held(), { x: -1, y: 0 });
+  harness.press('ArrowRight');
+  assert.deepEqual(harness.held(), { x: 0, y: 0 }, '相反方向必须抵消');
+  harness.release('ArrowLeft');
+  assert.deepEqual(harness.held(), { x: 1, y: 0 });
+  harness.press('d');
+  assert.deepEqual(harness.held(), { x: 1, y: 0 }, '同向重复按键不得叠加');
+  harness.press('ArrowUp');
+  harness.press('s');
+  assert.deepEqual(harness.held(), { x: 1, y: 0 }, '上下抵消');
+  harness.release('s');
+  assert.deepEqual(harness.held(), { x: 1, y: -1 });
   // 失焦：清键 + 暂停
-  harness.api.blur();
-  assert.deepEqual(harness.api.held(), { x: 0, y: 0 });
-  assert.equal(harness.api.paused(), true, '失焦必须暂停');
+  harness.blur();
+  assert.deepEqual(harness.held(), { x: 0, y: 0 });
+  assert.equal(harness.paused(), true, '失焦必须暂停');
 });
 
 test('T4-06 固定输入驱动不依赖墙钟：同一脚本重复执行结果一致', () => {
   const document = documentFor('无守卫30秒收集');
   const playable = preparePlayableRun(document, bundle);
   const harness = load(renderHtml({ document, bundle, playable }));
-  const first = harness.api.runScript(SMOKE.segments);
-  harness.api.reset();
-  const second = harness.api.runScript(SMOKE.segments);
+  const first = harness.runScript(SMOKE.segments);
+  harness.reset();
+  const second = harness.runScript(SMOKE.segments);
   assert.equal(canonicalSHA256(first.events as never), canonicalSHA256(second.events as never));
   assert.equal(canonicalJson(first.state), canonicalJson(second.state));
   // 事件里不得出现墙钟时间
@@ -245,13 +148,13 @@ test('T4-07 内嵌文档被改动时播放器必须拒绝开始（完整性自�
   const document = documentFor('做个轻松收集游戏，不计时');
   const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
   const clean = load(html);
-  assert.equal(clean.api.integrity().includes('不一致'), false, '原文件不应报不一致');
+  assert.equal(clean.integrity().includes('不一致'), false, '原文件不应报不一致');
   // 精确改一处规则值，其余不变
   const tampered = html.replace('"targetScore":4', '"targetScore":99');
   assert.notEqual(tampered, html, '篡改必须真的发生');
   const broken = load(tampered);
-  assert.equal(broken.api.integrity().includes('不一致'), true, '改动后必须被察觉');
-  assert.equal(broken.api.paused(), true, '改动后必须保持暂停');
+  assert.equal(broken.integrity().includes('不一致'), true, '改动后必须被察觉');
+  assert.equal(broken.paused(), true, '改动后必须保持暂停');
 });
 
 test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
@@ -292,11 +195,11 @@ test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
 test('T4-09 隐藏页面（visibilitychange）恢复后不得继续沿原方向移动', () => {
   const document = documentFor('想冒险拿高分，不要限时');
   const harness = load(renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) }));
-  harness.api.press('ArrowLeft');
-  assert.deepEqual(harness.api.held(), { x: -1, y: 0 });
-  harness.api.hide();
-  assert.deepEqual(harness.api.held(), { x: 0, y: 0 }, '隐藏后必须清键');
-  assert.equal(harness.api.paused(), true, '隐藏后必须暂停');
+  harness.press('ArrowLeft');
+  assert.deepEqual(harness.held(), { x: -1, y: 0 });
+  harness.hide();
+  assert.deepEqual(harness.held(), { x: 0, y: 0 }, '隐藏后必须清键');
+  assert.equal(harness.paused(), true, '隐藏后必须暂停');
 });
 
 test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且失焦后停推', () => {
