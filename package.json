@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test dist/verification/*.test.js",
     "m0:build": "tsc -p tsconfig.m0.json",
-    "m0:t1": "npm run m0:build && node --test dist-m0/verification/m0/t1-catalogue.test.js"
+    "m0:t1": "npm run m0:build && node --test dist-m0/verification/m0/t1-catalogue.test.js",
+    "m0:t2": "npm run m0:build && node --test dist-m0/verification/m0/*.test.js"
   },
   "dependencies": {
     "ajv": "8.20.0"

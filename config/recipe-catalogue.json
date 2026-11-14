@@ -1121,7 +1121,11 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-TIMED-RISK",
-        "modifiers": []
+        "modifiers": [
+          {
+            "modifierId": "MOD-TIMER-LIMIT"
+          }
+        ]
       },
       "caseId": "RM-CASE-04",
       "spec": true,
@@ -1135,7 +1139,11 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-DODGE-COLLECT",
-        "modifiers": []
+        "modifiers": [
+          {
+            "modifierId": "MOD-COUNTS"
+          }
+        ]
       },
       "caseId": "RM-CASE-05",
       "spec": true,
@@ -1212,7 +1220,14 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-RISK",
-        "modifiers": []
+        "modifiers": [
+          {
+            "modifierId": "MOD-COUNTS"
+          },
+          {
+            "modifierId": "MOD-GUARD-TUNING"
+          }
+        ]
       },
       "caseId": "RM-CASE-10",
       "spec": true,
@@ -1494,7 +1509,7 @@
       },
       "expect": {
         "action": "proceed",
-        "recipeId": "RCP-RISK",
+        "recipeId": "RCP-EXPLORE",
         "modifiers": [
           {
             "modifierId": "MOD-LAYOUT"
@@ -1530,7 +1545,7 @@
     {
       "input": {
         "type": "text",
-        "text": "特别奖励固定2个，目标19分"
+        "text": "特别奖励固定2分，目标19分"
       },
       "expect": {
         "action": "clarify",
@@ -1567,7 +1582,11 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-DODGE-COLLECT",
-        "modifiers": []
+        "modifiers": [
+          {
+            "modifierId": "MOD-COUNTS"
+          }
+        ]
       },
       "caseId": "RM-CASE-34",
       "spec": false,
@@ -1672,6 +1691,9 @@
         "recipeId": "RCP-DODGE-COLLECT",
         "modifiers": [
           {
+            "modifierId": "MOD-COUNTS"
+          },
+          {
             "modifierId": "MOD-GUARD-TUNING"
           }
         ]
@@ -1688,11 +1710,7 @@
       "expect": {
         "action": "proceed",
         "recipeId": "RCP-RISK",
-        "modifiers": [
-          {
-            "modifierId": "MOD-LAYOUT"
-          }
-        ],
+        "modifiers": [],
         "mustNotClaim": [
           "patrol"
         ]
@@ -1723,7 +1741,7 @@
     {
       "input": {
         "type": "text",
-        "text": "想慢慢探索又有一点压力"
+        "text": "想有一点压力，但别太难，不限时"
       },
       "expect": {
         "action": "proceed",

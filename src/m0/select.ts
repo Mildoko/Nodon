@@ -1,0 +1,167 @@
+/**
+ * M0 选择器：brief → 配方决策（P03 §3–§5）。
+ * 顺序固定：拒收(越界/不支持) → 授权 → 澄清 → 硬过滤 → soft 手算排序 → 平局 → modifier 写集。
+ * 不使用模型 confidence、不随机；同输入必同输出。
+ */
+import type { Presentation } from '../domain/index.js';
+import { parseBrief, parseChoice, type Brief } from './brief.js';
+import type { Catalogue, Modifier, Recipe, SelectionCase } from './catalogue.js';
+
+export type DecisionAction = 'proceed' | 'unsupported' | 'clarify' | 'invalid' | 'no_authority';
+export interface Decision {
+  readonly action: DecisionAction;
+  readonly recipeId?: string;
+  readonly modifiers?: readonly string[];
+  readonly reasonCode?: string;
+  readonly presentation?: Presentation;
+  readonly softScores?: Readonly<Record<string, number>>;
+  readonly hardFiltered?: readonly string[];
+}
+
+/** 上界：只用预算与已锁值推算（P03 §6）。 */
+export function scoreCeiling(catalogue: Catalogue, brief: Brief): number {
+  const normalValueMax = brief.normalValue ?? Math.min(catalogue.budgets.goalMax, Math.min(3, (brief.highValue ?? 9) - 1));
+  const highValueMax = brief.highValue ?? 9;
+  const normalCountMax = brief.counts.normal ?? catalogue.budgets.normal;
+  const highCountMax = brief.counts.high ?? catalogue.budgets.high;
+  const normalValue = Math.max(0, Math.min(normalValueMax, Math.max(0, highValueMax - 1)));
+  return normalCountMax * normalValue + highCountMax * highValueMax;
+}
+
+function guardBoundsSatisfied(recipe: Recipe, brief: Brief): boolean {
+  if (brief.exactGuard !== undefined) {
+    return brief.exactGuard >= recipe.signature.guards.min && brief.exactGuard <= recipe.signature.guards.max;
+  }
+  if (brief.requiresGuard) return recipe.signature.guards.max >= 1;
+  return true;
+}
+function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
+  return brief.timerEnabled === undefined || recipe.signature.timer === brief.timerEnabled;
+}
+function requiredKindsSatisfied(recipe: Recipe, brief: Brief): boolean {
+  for (const kind of brief.requiredActiveKinds) {
+    if (kind === 'guard' && recipe.signature.guards.max < 1) return false;
+    if (kind === 'high' && recipe.defaults.counts.high === 0) return false;
+    if (kind === 'normal' && recipe.defaults.counts.normal === 0) return false;
+  }
+  return true;
+}
+
+/** soft 归一：主体验与程度分开，同一 tag 只计一次（P03 §4.4）。 */
+export function softScores(catalogue: Catalogue, brief: Brief, recipes: readonly Recipe[]): Record<string, number> {
+  const tags = new Set<string>(brief.softTags);
+  if (brief.primaryExperience !== undefined && !tags.has(brief.primaryExperience)) tags.add(brief.primaryExperience);
+  // gentle_pressure 不是 soft tag：它不额外给 EXPLORE 一份 relaxed 分
+  const scores: Record<string, number> = {};
+  for (const recipe of [...recipes].sort((left, right) => (left.recipeId < right.recipeId ? -1 : 1))) {
+    let total = 0;
+    for (const tag of tags) total += catalogue.softWeights[tag]?.[recipe.recipeId] ?? 0;
+    scores[recipe.recipeId] = total;
+  }
+  return scores;
+}
+
+function requestedGuardMinimum(brief: Brief): number {
+  return brief.counts.guard ?? (brief.exactGuard ?? (brief.requiresGuard ? 1 : 0));
+}
+
+export function select(catalogue: Catalogue, brief: Brief): Decision {
+  if (brief.invalid !== undefined) return { action: 'invalid', reasonCode: brief.invalid };
+  if (brief.unsupported !== undefined) return { action: 'unsupported', reasonCode: brief.unsupported };
+  if (!brief.authorized) return { action: 'no_authority' };
+  if (brief.clarify !== undefined) return { action: 'clarify', reasonCode: brief.clarify };
+
+  if (brief.goal !== undefined && brief.goal > scoreCeiling(catalogue, brief)) {
+    const anyLock = brief.normalValue !== undefined || brief.highValue !== undefined
+      || brief.counts.normal !== undefined || brief.counts.high !== undefined;
+    return { action: 'clarify', reasonCode: anyLock ? 'locked_unreachable' : 'unreachable' };
+  }
+
+  const surviving = catalogue.recipes.filter(recipe =>
+    guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief));
+  const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
+    .map(recipe => recipe.recipeId).sort();
+  if (surviving.length === 0) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+
+  const scores = softScores(catalogue, brief, surviving);
+  const hasPreferences = brief.softTags.length > 0 || brief.primaryExperience !== undefined;
+  const best = Math.max(...surviving.map(recipe => scores[recipe.recipeId] ?? 0));
+  if (hasPreferences && best === 0) {
+    // 硬约束把作者要的体验全过滤掉了：合并一次真实澄清（P03 §3）
+    return { action: 'clarify', reasonCode: 'contradiction', softScores: scores, hardFiltered };
+  }
+
+  const minimumGuard = requestedGuardMinimum(brief);
+  const tieBreak = [...surviving].sort((left, right) => {
+    const timerLeft = brief.timerEnabled === undefined && left.signature.timer ? 1 : 0;
+    const timerRight = brief.timerEnabled === undefined && right.signature.timer ? 1 : 0;
+    if (timerLeft !== timerRight) return timerLeft - timerRight;
+    const guardLeft = Math.max(0, left.defaults.counts.guard - minimumGuard);
+    const guardRight = Math.max(0, right.defaults.counts.guard - minimumGuard);
+    if (guardLeft !== guardRight) return guardLeft - guardRight;
+    if (left.defaults.rules.guards.speed !== right.defaults.rules.guards.speed) {
+      return left.defaults.rules.guards.speed - right.defaults.rules.guards.speed;
+    }
+    if (left.defaults.rules.guards.detectRadius !== right.defaults.rules.guards.detectRadius) {
+      return left.defaults.rules.guards.detectRadius - right.defaults.rules.guards.detectRadius;
+    }
+    if (left.stableOrder !== right.stableOrder) return left.stableOrder - right.stableOrder;
+    return left.recipeId < right.recipeId ? -1 : 1;
+  });
+  const chosen = (best > 0 ? [...surviving].sort((left, right) => {
+    const delta = (scores[right.recipeId] ?? 0) - (scores[left.recipeId] ?? 0);
+    if (delta !== 0) return delta;
+    const timerLeft = brief.timerEnabled === undefined && left.signature.timer ? 1 : 0;
+    const timerRight = brief.timerEnabled === undefined && right.signature.timer ? 1 : 0;
+    if (timerLeft !== timerRight) return timerLeft - timerRight;
+    const guardLeft = Math.max(0, left.defaults.counts.guard - minimumGuard);
+    const guardRight = Math.max(0, right.defaults.counts.guard - minimumGuard);
+    if (guardLeft !== guardRight) return guardLeft - guardRight;
+    if (left.defaults.rules.guards.speed !== right.defaults.rules.guards.speed) {
+      return left.defaults.rules.guards.speed - right.defaults.rules.guards.speed;
+    }
+    if (left.defaults.rules.guards.detectRadius !== right.defaults.rules.guards.detectRadius) {
+      return left.defaults.rules.guards.detectRadius - right.defaults.rules.guards.detectRadius;
+    }
+    if (left.stableOrder !== right.stableOrder) return left.stableOrder - right.stableOrder;
+    return left.recipeId < right.recipeId ? -1 : 1;
+  }) : tieBreak)[0];
+
+  if (!chosen) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+  return {
+    action: 'proceed',
+    recipeId: chosen.recipeId,
+    modifiers: modifiersFor(catalogue, brief, chosen),
+    ...(brief.presentation === undefined ? {} : { presentation: brief.presentation }),
+    softScores: scores,
+    hardFiltered,
+  };
+}
+
+/** 只有被 brief 显式写到的字段才产生 modifier（P03 §5）。 */
+export function modifiersFor(catalogue: Catalogue, brief: Brief, recipe: Recipe): string[] {
+  const emitted: string[] = [];
+  const has = (id: string): boolean => catalogue.modifiers.some((modifier: Modifier) => modifier.modifierId === id);
+  const numericCounts = brief.counts.guard !== undefined || brief.counts.normal !== undefined || brief.counts.high !== undefined;
+  const goalNeedsCounts = brief.goal !== undefined && (() => {
+    const { counts, rules } = recipe.defaults;
+    return counts.normal * rules.rewards.normalValue + counts.high * rules.rewards.highValue < brief.goal;
+  })();
+  if (numericCounts || goalNeedsCounts) emitted.push('MOD-COUNTS');
+  if (brief.normalValue !== undefined || brief.highValue !== undefined) emitted.push('MOD-REWARDS');
+  if (brief.goal !== undefined) emitted.push('MOD-GOAL');
+  if (brief.timerLimit !== undefined) emitted.push('MOD-TIMER-LIMIT');
+  if (brief.speed !== undefined || brief.detectRadius !== undefined) emitted.push('MOD-GUARD-TUNING');
+  if (brief.positions.length > 0 || brief.swaps.length > 0) emitted.push('MOD-LAYOUT');
+  const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
+  if (relaxedWanted && recipe.signature.guards.max >= 1 && (brief.speed === undefined || brief.detectRadius === undefined)) {
+    emitted.push('MOD-RELAXED-GUARDS');
+  }
+  return emitted.filter(has);
+}
+
+/** 把 53 条设计预期跑成决策（供测试与自检使用）。 */
+export function decideCase(catalogue: Catalogue, item: SelectionCase): Decision {
+  const brief = item.input.type === 'text' ? parseBrief(item.input.text) : parseChoice(item.input.choice);
+  return select(catalogue, brief);
+}
