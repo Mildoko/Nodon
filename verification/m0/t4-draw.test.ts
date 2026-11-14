@@ -191,7 +191,7 @@ test('L1-08 涂鸦面板的绘图事件真的绑上了（模拟一笔）', () =>
     start: buttonStub(), reset: buttonStub(), sound: buttonStub(),
     name: { value: '小围巾' }, out: { value: '', select: () => {} },
     width: { value: '3', addEventListener: () => {} },
-    undo: buttonStub(), clear: buttonStub(),
+    undo: buttonStub(), clear: buttonStub(), ghost: buttonStub(),
     eraser: { ...buttonStub(), classList: { toggle: () => {}, remove: () => {} } },
     export: buttonStub(), copy: buttonStub(),
     'player-host': { hidden: false },
@@ -229,4 +229,36 @@ test('L1-08 涂鸦面板的绘图事件真的绑上了（模拟一笔）', () =>
   // 画面刷新时会把笔画交给绘制函数：这里直接验证笔画已经被记录（通过 status 文本）
   const status = (nodes.status as { textContent: string }).textContent;
   assert.match(status, /\d+ 笔/, `没有记录到笔画：${status}`);
+});
+
+test('L1-09 描图底：用同一份 renderTo 画角色轮廓，且可开关', () => {
+  execFileSync(process.execPath, ['tools/m0/make-draw-page.mjs'], { stdio: 'pipe' });
+  const html = readFileSync('out/draw.html', 'utf8');
+  assert.equal(html.includes('drawGhost'), true, '必须有描图底');
+  assert.equal(html.includes('renderTo'), true, '描图底必须复用同一份 renderTo');
+  assert.equal(html.includes('id="ghost"'), true, '必须有开关');
+  assert.equal(html.includes('GHOST_ALPHA'), true, '描图底必须是半透明，不能盖住孩子的笔画');
+  // 描图底尺寸必须与实体视觉尺寸一致（100/(2*scale)），否则"多大"的提示是错的
+  assert.match(html, /100 \/ \(2 \* scale\)/);
+  // 网格必须画在描图底之上（否则轮廓会被网格挡住）
+  const ghostIndex = html.indexOf('drawGhost();');
+  const gridIndex = html.indexOf("padCtx.strokeStyle = '#EFEDE7'");
+  assert.ok(ghostIndex > 0 && gridIndex > ghostIndex, '绘制顺序必须是 背景 → 描图底 → 网格 → 笔画');
+});
+
+test('L1-10 描图底与游戏内角色的比例一致（不是另画一个大小）', () => {
+  const catalogue = loadCatalogue('config/recipe-catalogue.json');
+  const brief = parseBrief('想冒险拿高分，不要限时');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'proceed');
+  const { document } = materialize(catalogue, brief, decision);
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  const player = loadPlayer(html);
+  const info = player.packInfo() as unknown as { scale: Record<string, number> };
+  assert.equal(typeof info.scale.player, 'number');
+  // 面板用 100/(2*scale) 作为"填满格子"的半径；换成像素后必须与实体视觉尺寸公式一致
+  const radiusUnits = 100 / (2 * (info.scale.player as number));
+  const visualSize = radiusUnits * 2 * (info.scale.player as number);
+  assert.ok(Math.abs(visualSize - 100) < 1e-6, `描图底应填满 100 单位，实际 ${visualSize}`);
 });

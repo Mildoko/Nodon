@@ -28,6 +28,8 @@ export interface PlayerApi {
   packInfo(): { packId: string; licence: string; kinds: string[]; variants: number; accessories: string[] };
   drawAdHoc(themeId: string, kind: string, x: number, y: number, radius: number, extraParts: unknown[]): void;
   palette(): Record<string, string>;
+  renderTo(ctx: unknown, themeId: string, kind: string, x: number, y: number, radius: number, extraParts?: unknown[]): boolean;
+  accessoryAnchors(): { id: string; slot: string; name: string; cx: number; cy: number }[];
   toggleSound(): void;
   /** 供帧循环测试：手动取得 rAF 回调 */
   frame(): ((now: number) => void) | null;
@@ -131,6 +133,9 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
     drawAdHoc: (themeId: string, kind: string, x: number, y: number, radius: number, extraParts: unknown[]) =>
       (raw.drawAdHoc as unknown as (...args: unknown[]) => void)(themeId, kind, x, y, radius, extraParts),
     palette: () => plain((raw.palette as unknown as () => Record<string, string>)()),
+    renderTo: (ctx: unknown, themeId: string, kind: string, x: number, y: number, radius: number, extraParts?: unknown[]) =>
+      (raw.renderTo as unknown as (...args: unknown[]) => boolean)(ctx, themeId, kind, x, y, radius, extraParts),
+    accessoryAnchors: () => plain((raw.accessoryAnchors as unknown as () => { id: string; slot: string; name: string; cx: number; cy: number }[])()),
     toggleSound: () => (raw.toggleSound as unknown as () => void)(),
     frame: () => frameCallback,
     start: () => (nodes.start as { click(): void }).click(),

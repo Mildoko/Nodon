@@ -56,7 +56,8 @@ code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 </style></head><body><main>
 <h1>给卡皮巴拉画个东西</h1>
 <p class="hint">
-在左边格子里画（鼠标或手指）。右边是<strong>同一份渲染代码</strong>画出来的效果——你画什么，角色身上就多什么。<br>
+在左边格子里画（鼠标或手指）。<strong>淡色的卡皮巴拉是描图底</strong>，告诉你角色到底多大、帽子该画在哪、线多粗才合适（关掉它也能画）。<br>
+右边是<strong>同一份渲染代码</strong>画出来的效果——你画什么，角色身上就多什么。<br>
 画完点「导出素材」，把 JSON 存下来，然后让大人执行 <code>npm run m0:assets:add -- 文件名.json</code>，它就正式成为素材包里的一件。
 </p>
 ${PLAYER_HOST}
@@ -69,6 +70,7 @@ ${PLAYER_HOST}
       <button class="act" id="undo">撤销</button>
       <button class="act" id="clear">清空</button>
       <button class="act" id="eraser">橡皮</button>
+      <button class="act primary" id="ghost">描图底：开</button>
     </div>
   </section>
   <aside class="panel preview">
@@ -102,10 +104,41 @@ function toArt(event) {
   const y = (event.clientY - rect.top) / rect.height * 100;
   return [Math.round(x / KID_STEP) * KID_STEP, Math.round(y / KID_STEP) * KID_STEP];
 }
+let showGhost = true;
+const GHOST_ALPHA = 0.28;
+// 角色在 100×100 空间里的大小：让卡皮巴拉刚好填满格子（视觉尺寸 = 半径×2×entityScale）
+function ghostRadius() {
+  const info = window.__m0.packInfo();
+  const scale = (info.scale && info.scale.player) || 1.7;
+  return 100 / (2 * scale);
+}
+function drawGhost() {
+  if (!showGhost) return;
+  const radius = ghostRadius();
+  const scalePx = pad.width / 100;
+  padCtx.save();
+  padCtx.globalAlpha = GHOST_ALPHA;
+  window.__m0.renderTo(padCtx, 'theme_snack', 'player', 50 * scalePx, 50 * scalePx, radius * scalePx);
+  padCtx.restore();
+  // 配件位置提示：告诉孩子"帽子/围巾大概画在哪"
+  padCtx.save();
+  padCtx.globalAlpha = 0.5;
+  padCtx.fillStyle = '#2563EB';
+  padCtx.font = '10px system-ui, sans-serif';
+  for (const anchor of window.__m0.accessoryAnchors()) {
+    const x = anchor.cx * scalePx;
+    const y = anchor.cy * scalePx;
+    padCtx.beginPath();
+    padCtx.arc(x, y, 2.5, 0, Math.PI * 2);
+    padCtx.fill();
+  }
+  padCtx.restore();
+}
 function drawPad() {
   padCtx.clearRect(0, 0, pad.width, pad.height);
   padCtx.fillStyle = '#FFFDF7';
   padCtx.fillRect(0, 0, pad.width, pad.height);
+  drawGhost();
   padCtx.strokeStyle = '#EFEDE7';
   padCtx.lineWidth = 1;
   for (let i = 1; i < 10; i++) {
@@ -179,6 +212,12 @@ document.querySelectorAll('.swatch').forEach(button => button.addEventListener('
 document.getElementById('width').addEventListener('input', event => { width = Number(event.target.value); });
 document.getElementById('undo').addEventListener('click', () => { strokes.pop(); drawPad(); });
 document.getElementById('clear').addEventListener('click', () => { strokes = []; drawPad(); });
+document.getElementById('ghost').addEventListener('click', event => {
+  showGhost = !showGhost;
+  event.target.textContent = '描图底：' + (showGhost ? '开' : '关');
+  event.target.classList.toggle('primary', showGhost);
+  drawPad();
+});
 document.getElementById('eraser').addEventListener('click', event => {
   erasing = !erasing;
   event.target.classList.toggle('primary', erasing);

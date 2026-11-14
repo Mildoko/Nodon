@@ -345,6 +345,37 @@ window.__m0 = {
   variants() { return (ART.variants || []).map(variant => ({ variantId: variant.variantId, name: variant.name, accessories: variant.accessories })); },
   // 只画一件配件（配件槽展示用），与游戏内同一份 drawArt 逻辑
   // 实时预览：把"正在画的零件"直接叠到角色身上（与正式渲染同一份 drawArt）
+  // 画到任意 2D 上下文：涂鸦面板的"描图底"就用这个，保证与游戏内同一份 drawArt
+  renderTo(ctx, themeId, kind, x, y, radius, extraParts) {
+    const previous = COLORS_ART;
+    COLORS_ART = artColors(themeId, null);
+    drawArt(ctx, kind, x, y, radius, '', false, null, extraParts);
+    COLORS_ART = previous;
+    return true;
+  },
+  // 配件在 100×100 空间里的包围盒中心（面板用来提示"帽子画在这附近"）
+  accessoryAnchors() {
+    const result = [];
+    for (const id of Object.keys(ART.accessories || {})) {
+      const item = ART.accessories[id];
+      let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      for (const part of item.parts) {
+        let points = [];
+        if (part.points) points = part.points;
+        else if (part.op === 'circle') points = [[part.cx - part.r, part.cy - part.r], [part.cx + part.r, part.cy + part.r]];
+        else if (part.op === 'ellipse') points = [[part.cx - part.rx, part.cy - part.ry], [part.cx + part.rx, part.cy + part.ry]];
+        else if (part.op === 'rect') points = [[part.x, part.y], [part.x + part.w, part.y + part.h]];
+        else if (part.op === 'line') points = [[part.x1, part.y1], [part.x2, part.y2]];
+        for (const point of points) {
+          minX = Math.min(minX, point[0]); minY = Math.min(minY, point[1]);
+          maxX = Math.max(maxX, point[0]); maxY = Math.max(maxY, point[1]);
+        }
+      }
+      if (minX > maxX) continue;
+      result.push({ id: id, slot: item.slot, name: item.name, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 });
+    }
+    return result;
+  },
   drawAdHoc(themeId, kind, x, y, radius, extraParts) {
     const previous = COLORS_ART;
     COLORS_ART = artColors(themeId, null);
