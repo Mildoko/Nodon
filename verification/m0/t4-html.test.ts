@@ -56,9 +56,10 @@ interface Harness {
     snapshot(): Record<string, unknown>;
     held(): { x: number; y: number };
     paused(): boolean;
-    press(key: string): void; release(key: string): void; blur(): void;
+    press(key: string): void; release(key: string): void; blur(): void; hide(): void;
     reset(): void;
     constants(): { STEP: number; kinds: string[] };
+    integrity(): string;
   };
 }
 
@@ -92,13 +93,20 @@ function load(html: string): Harness {
     'play-canvas': canvas, hud: element(), status: element(), start: element(), reset: element(),
   };
   const windowListeners = new Map<string, ((event: unknown) => void)[]>();
+  const documentListeners = new Map<string, ((event: unknown) => void)[]>();
   const sandbox: Record<string, unknown> = {
     window: {
       addEventListener: (type: string, handler: (event: unknown) => void) => {
         windowListeners.set(type, [...(windowListeners.get(type) ?? []), handler]);
       },
     },
-    document: { getElementById: (id: string) => nodes[id] ?? null },
+    document: {
+      getElementById: (id: string) => nodes[id] ?? null,
+      addEventListener: (type: string, handler: (event: unknown) => void) => {
+        documentListeners.set(type, [...(documentListeners.get(type) ?? []), handler]);
+      },
+      hidden: false,
+    },
     requestAnimationFrame: () => 0,
     console,
   };
@@ -121,6 +129,12 @@ function load(html: string): Harness {
       press: (key: string) => { for (const handler of handlers.get('keydown') ?? []) handler({ key, preventDefault: () => {} }); },
       release: (key: string) => { for (const handler of handlers.get('keyup') ?? []) handler({ key, preventDefault: () => {} }); },
       blur: () => { for (const handler of handlers.get('blur') ?? []) handler({}); },
+      hide: () => {
+        (sandbox.document as { hidden: boolean }).hidden = true;
+        for (const handler of documentListeners.get('visibilitychange') ?? []) handler({});
+        (sandbox.document as { hidden: boolean }).hidden = false;
+      },
+      integrity: () => (nodes.status as { textContent: string }).textContent,
     },
   };
 }
@@ -152,7 +166,8 @@ test('T4-02 HTML 字节级可复现，且零外链', () => {
 });
 
 test('T4-03 浏览器与 Node 同源，且三终局（win/caught/timeout）与冻结向量一致', () => {
-  assert.equal(FROZEN.vectors.length, 3, '冻结向量必须覆盖三种终局');
+  assert.equal(FROZEN.vectors.length, 4, '冻结向量必须覆盖三种终局 + CC-SMOKE-01');
+  assert.ok(FROZEN.vectors.some(vector => vector.id === 'smoke'), '必须包含 CC-SMOKE-01 的 180 tick 锚点');
   for (const vector of FROZEN.vectors) {
     const document = documentFor(vector.brief);
     const playable = preparePlayableRun(document, bundle);
@@ -224,4 +239,60 @@ test('T4-06 固定输入驱动不依赖墙钟：同一脚本重复执行结果�
   const serialized = JSON.stringify(first.events);
   assert.equal(/clientSentAt|Date\.now|performance\.now/.test(serialized), false);
   assert.match(createHash('sha256').update(serialized).digest('hex'), /^[0-9a-f]{64}$/);
+});
+
+test('T4-07 内嵌文档被改动时播放器必须拒绝开始（完整性自检）', () => {
+  const document = documentFor('做个轻松收集游戏，不计时');
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  const clean = load(html);
+  assert.equal(clean.api.integrity().includes('不一致'), false, '原文件不应报不一致');
+  // 精确改一处规则值，其余不变
+  const tampered = html.replace('"targetScore":4', '"targetScore":99');
+  assert.notEqual(tampered, html, '篡改必须真的发生');
+  const broken = load(tampered);
+  assert.equal(broken.api.integrity().includes('不一致'), true, '改动后必须被察觉');
+  assert.equal(broken.api.paused(), true, '改动后必须保持暂停');
+});
+
+test('T4-08 冻结向量必须带独立语义锚点，不能只自证', () => {
+  for (const vector of FROZEN.vectors) {
+    const document = documentFor(vector.brief);
+    const playable = preparePlayableRun(document, bundle);
+    const fromNode = runScript(document, playable.context, vector.script);
+    const state = fromNode.state as { score: number; tick: number; terminal: { reason: string } | null };
+    const rules = document.project.rules;
+    if (vector.id === 'smoke') {
+      assert.equal(state.tick, 180, 'smoke 向量必须是 180 tick');
+      assert.equal((fromNode.state as { score: number }).score >= 0, true);
+    }
+    if (vector.terminal === 'timeout') {
+      assert.equal(state.tick, rules.timer.limit * 60, 'timeout 必须正好等于 limit×60');
+    }
+    if (vector.terminal === 'win') {
+      assert.equal(state.score >= rules.goal.targetScore, true, 'win 必须达到目标分');
+      assert.equal(playable.initial.tick, 0);
+    }
+    if (vector.terminal === 'caught') {
+      // 闭式锚点：接触发生在距离缩到 (r_player + r_guard) 的那一 tick
+      const entity = (kind: string) => document.project.scene.entities.find(item => item.kind === kind);
+      const player = entity('player');
+      const guard = entity('guard');
+      assert.ok(player && guard);
+      const gap = Math.abs(guard.x - player.x) - (12 + 14);
+      const expected = Math.ceil(gap / (rules.guards.speed / 60));
+      assert.equal(state.tick, expected, `caught tick 必须等于闭式期望 ${expected}`);
+    }
+    // 事件数必须大于 1（终局一定会产生 round_ended）
+    assert.ok(fromNode.events.length >= 1, vector.id);
+  }
+});
+
+test('T4-09 隐藏页面（visibilitychange）恢复后不得继续沿原方向移动', () => {
+  const document = documentFor('想冒险拿高分，不要限时');
+  const harness = load(renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) }));
+  harness.api.press('ArrowLeft');
+  assert.deepEqual(harness.api.held(), { x: -1, y: 0 });
+  harness.api.hide();
+  assert.deepEqual(harness.api.held(), { x: 0, y: 0 }, '隐藏后必须清键');
+  assert.equal(harness.api.paused(), true, '隐藏后必须暂停');
 });

@@ -5,6 +5,7 @@
   "vectors": [
     {
       "id": "win",
+      "scriptId": "CC-M0-TERMINALS",
       "brief": "做个轻松收集游戏，不计时",
       "recipeId": "m0-rcp-explore",
       "semanticHash": "sha256:8941061313868705903138fd0925f4774050f48b7714f36176779f67cdd87411",
@@ -1153,6 +1154,7 @@
     },
     {
       "id": "caught",
+      "scriptId": "CC-M0-TERMINALS",
       "brief": "想冒险，把g1放在(200,270)",
       "recipeId": "m0-rcp-risk",
       "semanticHash": "sha256:e863d3ede7d63165fbdf5cf1d2685bfa1d36afd238935cd9fdc2dcf70a670901",
@@ -1171,6 +1173,7 @@
     },
     {
       "id": "timeout",
+      "scriptId": "CC-M0-TERMINALS",
       "brief": "无守卫30秒收集",
       "recipeId": "m0-rcp-timed",
       "semanticHash": "sha256:613c591543905e26cc8de4e0a37efffd2ae529073268a708d99ce57cfba13ac8",
@@ -1186,6 +1189,40 @@
       "terminal": "timeout",
       "score": 0,
       "tick": 1800
+    },
+    {
+      "id": "smoke",
+      "scriptId": "CC-SMOKE-01",
+      "brief": "想冒险拿高分，不要限时",
+      "recipeId": "m0-rcp-risk",
+      "semanticHash": "sha256:43553dc1e95c0a0be6b1c8c1158f9e21fa0bff122b1c4eb718e8a8c845abfcd4",
+      "script": [
+        {
+          "ticks": 30,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "ticks": 60,
+          "x": 1,
+          "y": 0
+        },
+        {
+          "ticks": 60,
+          "x": 0,
+          "y": 1
+        },
+        {
+          "ticks": 30,
+          "x": -1,
+          "y": 0
+        }
+      ],
+      "eventSha256": "sha256:8dcde59e63143212975f69dd27f867ac1303f1a5dc96f1bf159133c0c06be75e",
+      "eventCount": 3,
+      "terminal": null,
+      "score": 1,
+      "tick": 180
     }
   ]
 }

@@ -23,13 +23,11 @@ export interface BundleInput {
 }
 
 const DOMAIN_SHIM = [
-  '// ---- domain shim（浏览器不重新校验；Node 侧已完成 Ajv/间距/数量校验）----',
+  '// ---- domain shim（浏览器不跑 Ajv：Document 已在 Node 侧校验）----',
+  '// canonicalJson 来自真实编译产物，播放器用它比对内嵌文档是否被改动。',
   'const ENTITY_RADII = Object.freeze({ player: 12, guard: 14, normal: 10, high: 10 });',
-  'class DomainError extends Error {',
-  '  constructor(code, errors) { super(code); this.name = "DomainError"; this.code = code; this.errors = errors || []; }',
-  '}',
   'function assertDocument(document) { return document; }',
-  'function validatePlayability() { throw new DomainError("E_BROWSER_VALIDATION"); }',
+  'function validatePlayability() { throw new Error("E_BROWSER_VALIDATION"); }',
 ].join('\n');
 
 function stripModuleSyntax(source: string, file: string, keepImports: readonly RegExp[]): string {
@@ -62,10 +60,14 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   const immutable = read('immutable.js');
   const geometry = read('geometry.js');
   const runtime = read('runtime.js');
+  const domainTypes = { path: `${distRoot}/src/domain/types.js`, text: readFileSync(`${distRoot}/src/domain/types.js`, 'utf8') };
+  const domainJson = { path: `${distRoot}/src/domain/json.js`, text: readFileSync(`${distRoot}/src/domain/json.js`, 'utf8') };
 
   const parts = [
     '// Nodon M0 单文件播放器：runtime 与 Node 侧为同一份编译产物',
     "'use strict';",
+    stripModuleSyntax(domainTypes.text, domainTypes.path, []),
+    stripModuleSyntax(domainJson.text, domainJson.path, []),
     DOMAIN_SHIM,
     stripModuleSyntax(immutable.text, immutable.path, []),
     // 三个文件在同一闭包里按依赖顺序拼接，因此所有 import 都要剥掉

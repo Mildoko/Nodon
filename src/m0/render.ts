@@ -6,7 +6,7 @@
  * - 字节级可复现：不写时间戳、不随机；同一输入两次生成必须完全相同。
  * - 语义一致：浏览器里跑的是同一份 runtime，事件序列与 Node 侧一致（由 parity 测试证明）。
  */
-import type { Document } from '../domain/index.js';
+import { canonicalJson, type Document } from '../domain/index.js';
 import { createRun, snapshotRun, type RunContext } from '../runtime/index.js';
 import type { BrowserBundle } from './bundle.js';
 import { bundleHash } from './bundle.js';
@@ -31,9 +31,12 @@ export function preparePlayableRun(document: Document, bundle: BrowserBundle, ru
   return { context, initial: snapshotRun(createRun(document, context).state) };
 }
 
-const PLAYER_SCRIPT = (document: Document, initial: unknown): string => `
+const PLAYER_SCRIPT = (document: Document, initial: unknown, canonical: string): string => `
 const DOC = ${JSON.stringify(document)};
+const DOC_CANONICAL = ${JSON.stringify(canonical)};
 const INITIAL = ${JSON.stringify(initial)};
+// 内嵌文档必须与平台构建时一致（不改变规则也能被察觉）；这不是防篡改签名，只防误改/随手改
+const DOC_INTACT = canonicalJson(DOC) === DOC_CANONICAL;
 const KIND_STYLE = { player: '#2563EB', guard: '#D94848', normal: '#ECA424', high: '#8B5CF6' };
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
@@ -74,7 +77,6 @@ function draw() {
   const ctx = canvasElement.getContext('2d');
   ctx.fillStyle = '#FFF9ED';
   ctx.fillRect(0, 0, DOC.project.scene.width, DOC.project.scene.height);
-  const byId = new Map(DOC.project.scene.entities.map(entity => [entity.id, entity]));
   for (const kind of KIND_DRAW_ORDER) {
     for (const entity of DOC.project.scene.entities) {
       if (entity.kind !== kind) continue;
@@ -92,6 +94,7 @@ function draw() {
   hud.textContent = '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
     ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') +
     (state.terminal ? ' · ' + (state.terminal.reason === 'win' ? '达成目标' : state.terminal.reason === 'caught' ? '被抓住' : '超时') : '');
+  if (!DOC_INTACT) return; // 完整性错误提示优先，不被每帧状态覆盖
   if (state.terminal) status.textContent = '本局结束（' + state.terminal.reason + '）。按 R 重来。';
   else status.textContent = paused ? '点击「开始/继续」后可用方向键或 WASD 移动。' : '进行中…';
 }
@@ -108,6 +111,13 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+if (!DOC_INTACT) {
+  paused = true;
+  startButton.disabled = true;
+  status.textContent = '内嵌文档与平台构建不一致，已禁止开始（文件可能被改动）。';
+} else {
+  status.textContent = '点击「开始/继续」后可用方向键或 WASD 移动。';
+}
 canvasElement.addEventListener('pointerdown', () => { canvasElement.focus(); });
 canvasElement.addEventListener('keydown', event => {
   const key = String(event.key || '').toLowerCase();
@@ -118,7 +128,10 @@ canvasElement.addEventListener('keydown', event => {
   }
 });
 canvasElement.addEventListener('keyup', event => { keys.delete(String(event.key || '').toLowerCase()); refreshHeld(); });
-canvasElement.addEventListener('blur', () => { keys.clear(); held = { x: 0, y: 0 }; paused = true; draw(); });
+function loseFocus() { keys.clear(); held = { x: 0, y: 0 }; paused = true; draw(); }
+canvasElement.addEventListener('blur', loseFocus);
+window.addEventListener('blur', loseFocus);
+document.addEventListener('visibilitychange', () => { if (document.hidden) loseFocus(); });
 startButton.addEventListener('click', () => { paused = false; canvasElement.focus(); });
 resetButton.addEventListener('click', () => {
   state = rehydrate(INITIAL); events = []; keys.clear(); held = { x: 0, y: 0 }; paused = true; accumulator = 0; lastFrame = null; draw();
@@ -128,6 +141,9 @@ window.addEventListener('keydown', event => { if (String(event.key).toLowerCase(
 // 供无头验收使用：按段执行固定输入（与 Node 侧 CC-SMOKE-01 完全相同的驱动方式）
 window.__m0 = {
   runScript(segments) {
+    state = rehydrate(INITIAL);
+    events = [];
+    keys.clear(); held = { x: 0, y: 0 }; paused = true; accumulator = 0; lastFrame = null;
     const collected = [];
     for (const segment of segments) {
       for (let index = 0; index < segment.ticks; index += 1) {
@@ -168,7 +184,7 @@ export function renderHtml(options: RenderOptions): string {
   const { document, bundle, playable } = options;
   const recipeTitle = document.project.title;
   const title = options.title ?? `Nodon M0 · ${recipeTitle}`;
-  const script = `${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial)}`;
+  const script = `${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonicalJson(document))}`;
   if (/https?:\/\//.test(script)) throw new Error('E_HTML_EXTERNAL_URL');
   const style = [
     ':root{color-scheme:light}',

@@ -1,6 +1,6 @@
 // 生成 T4 的冻结事件向量：win / caught / timeout 三个真终局锚点。
 // 用法：node tools/m0/make-frozen-vector.mjs   （需要先 npm run m0:build）
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRun, stepRun, snapshotRun } from '../../dist-m0/src/runtime/index.js';
 import { canonicalSHA256 } from '../../dist-m0/src/domain/index.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
@@ -64,10 +64,14 @@ function run(document, context, segments) {
   return { events, state: snapshotRun(state) };
 }
 
+// CC-SMOKE-01 的 180 tick 序列（计划 T4 卡的字面判据）
+const smoke = JSON.parse(readFileSync('verification/inputs/smoke.json', 'utf8'));
+
 const plans = [
   { id: 'win', brief: '做个轻松收集游戏，不计时', makeScript: document => greedyScript(document, 1200) },
   { id: 'caught', brief: '想冒险，把g1放在(200,270)', makeScript: () => [{ ticks: 180, x: 0, y: 0 }] },
   { id: 'timeout', brief: '无守卫30秒收集', makeScript: () => [{ ticks: 1900, x: 0, y: 0 }] },
+  { id: 'smoke', brief: '想冒险拿高分，不要限时', makeScript: () => smoke.segments, scriptId: smoke.scriptId },
 ];
 
 const vectors = plans.map(plan => {
@@ -75,9 +79,14 @@ const vectors = plans.map(plan => {
   const script = plan.makeScript(document);
   const { events, state } = run(document, playable.context, script);
   const terminal = state.terminal === null ? null : state.terminal.reason;
-  if (terminal !== plan.id) throw new Error(`${plan.id} 未达到预期终局，得到 ${String(terminal)}`);
+  // smoke 向量的语义锚点不是终局，而是「事件数/分数」与规划脚本长度
+  if (plan.id === 'smoke') {
+    const expectedTicks = smoke.segments.reduce((sum, segment) => sum + segment.ticks, 0);
+    if (state.tick !== expectedTicks) throw new Error(`smoke tick ${state.tick} != ${expectedTicks}`);
+  } else if (terminal !== plan.id) throw new Error(`${plan.id} 未达到预期终局，得到 ${String(terminal)}`);
   return {
     id: plan.id,
+    scriptId: plan.scriptId ?? 'CC-M0-TERMINALS',
     brief: plan.brief,
     recipeId: document.project.projectId,
     semanticHash: document.project.semanticHash,

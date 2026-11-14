@@ -13,7 +13,7 @@
 验收判据（脚本判，人工不参与）：
 
 ```bash
-npm run m0:verify        # 退出码 0 = 通过
+npm run m0:verify        # 退出码 0 = 通过（= m0:build + 全部 verification/m0/*.test.ts）
 ```
 
 通过的机器判据 = 下面 5 个 gate 全绿。任一红 → 停在原任务，不进下一张卡。
@@ -106,7 +106,8 @@ npm run m0:verify        # 退出码 0 = 通过
 **做什么**：把 `Document` + 编译后的 `runtime` 内联成一个自包含 HTML（无 CDN、无外链、无 fetch），canvas 渲染 + 键盘输入 + 三终局。
 
 **验收**（`npm run m0:t4`）：
-- `createRun(document, catalog_machine)` 在固定输入向量（P03/CC-SMOKE-01：tick1–30 idle，31–90 →x，91–150 →y，151–180 ←x）下，**180 tick 内事件序列 sha256 等于冻结向量**
+- `createRun(document, catalog_machine)` 在固定输入向量（P03/CC-SMOKE-01：tick1–30 idle，31–90 →x，91–150 →y，151–180 ←x）下，**180 tick 内事件序列 sha256 等于冻结向量**（`verification/m0/frozen-event-vector.json` 的 `smoke` 向量，由 `npm run m0:frozen` 生成）
+- 除 smoke 外另冻结三种真终局（win / caught / timeout），且每条带**独立语义锚点**：timeout tick = limit×60、caught tick = ⌈(间距−26)/(speed/60)⌉、win score ≥ 目标分
 - 导出 HTML：`grep -c 'http(s)://' === 0`；`<script src=` 计数为 0；用 `node:vm` 加载不抛异常
 - 同一 Document 生成两次，**文件字节 sha256 相同**（无时间戳、无随机 ID）
 - 键位：Arrow/WASD 轴向合并；失焦暂停；不把 `clientSentAt` 当模拟时间
