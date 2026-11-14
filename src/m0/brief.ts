@@ -113,23 +113,33 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const detectRadius = firstInt(text.match(new RegExp(String.raw`(?:发现|探测|视野)[^0-9一二两三四五六七八九十]{0,4}${NUM}`)));
   const timerLimit = firstInt(text.match(new RegExp(String.raw`${NUM}\s*秒`)));
   const guardCount = firstInt(text.match(new RegExp(String.raw`${NUM}\s*个?\s*守卫`)));
+  const guardCountNegated = /(不要|别|不需要|没有|无|没)\s*(\d+|[一二两三四五六七八九十]+)\s*个?\s*守卫/.test(text);
   const normalCount = firstInt(text.match(new RegExp(String.raw`${NUM}\s*个?\s*普通`)));
   const highCount = firstInt(text.match(new RegExp(String.raw`${NUM}\s*个?\s*特别`)));
-  const highValue = firstInt(text.match(new RegExp(String.raw`(?:特别|高分)[^0-9一二两三四五六七八九十]{0,6}${NUM}\s*分`)))
-    ?? firstInt(text.match(new RegExp(String.raw`每个\s*${NUM}\s*分`)));
-  const normalValue = firstInt(text.match(new RegExp(String.raw`普通[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*分`)));
+  const highValueExplicit = firstInt(text.match(new RegExp(String.raw`(?:特别|高分)[^0-9一二两三四五六七八九十]{0,6}${NUM}\s*分`)));
+  const normalValueExplicit = firstInt(text.match(new RegExp(String.raw`普通[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*分`)));
+  // 「每个N分」只有前文能判定类别时才归属，否则不猜
+  const perUnitMatch = text.match(new RegExp(String.raw`每个\s*${NUM}\s*分`));
+  const perUnitContext = perUnitMatch === null ? '' : text.slice(0, text.indexOf(perUnitMatch[0]));
+  const perUnitValue = firstInt(perUnitMatch);
+  const perUnitIsHigh = /(?:特别|高分)/.test(perUnitContext);
+  const highValue = highValueExplicit ?? (perUnitIsHigh ? perUnitValue : null);
+  const normalValue = normalValueExplicit ?? (!perUnitIsHigh && /普通/.test(perUnitContext) ? perUnitValue : null);
 
-  const unlimited = /(不限时|不计时|不要计时|不要限时|别计时|不想要计时|没有计时)/.test(text);
+  const unlimited = /(不限时|不计时|不要计时|不要限时|别计时|别限时|不想要计时|没有计时|时间不限制|不限制时间|别设时间|没有时间限制)/.test(text);
   const timed = /(限时|计时|倒计时)/.test(text) || timerLimit !== null;
   // “不能失败”= 既不能被守卫抓、也不能超时（P03 §3 硬约束）
   const noFail = /(不能失败|不会失败|失败不了|不能被?抓)/.test(text);
+  const timerConflict = unlimited && timerLimit !== null;
   const timerEnabled = unlimited || noFail ? false : timed ? true : undefined;
 
-  const guardZero = /(无守卫|不要守卫|没有守卫|不加守卫|不需要守卫|没守卫)/.test(text);
+  const guardZero = /(无守卫|不要守卫|没有守卫|不加守卫|不需要守卫|没守卫)/.test(text)
+    || /(不要|别|不需要|没有|无|没)[^，。]{0,6}(卫|追兵|追着|被抓)/.test(text)
+    || /(不要|别|不需要|没有|无|没)\s*(\d+|[一二两三四五六七八九十]+)\s*个?\s*守卫/.test(text);
   const guardMentioned = /(守卫|追|被抓|压力)/.test(text) && !guardZero;
   // 速度/发现半径/巡逻都只在有守卫时才有意义 ⇒ 派生 guard>=1
   const guardImplied = speed !== null || detectRadius !== null || patrol;
-  const exactGuard = guardCount ?? (guardZero || noFail ? 0 : undefined);
+  const exactGuard = guardCountNegated ? 0 : (guardCount ?? (guardZero || noFail ? 0 : undefined));
   const requiresGuard = guardMentioned || guardImplied || (exactGuard !== undefined && exactGuard > 0);
 
   // 位置
@@ -153,9 +163,9 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   if (/(节奏|紧张|刺激)/.test(text)) softTags.push('rhythm');
   if (/(探索|开放|自由路线|多条路线)/.test(text)) softTags.push('open_route');
 
-  const gentlePressure = /(别太难|不要太难|一点压力|温和|别太凶)/.test(text);
-  const degreeOnly = /(不太难.*不太简单|也别太简单)/.test(text);
-  const lowInformation = /(更好玩|优化|改得更好|完善一下)/.test(text) && softTags.length === 0 && !gentlePressure;
+  const gentlePressure = /(别太难|不要太难|一点压力|温和|别太凶|不要有难度|不要难度|没难度)/.test(text);
+  const degreeOnly = /((不太难|别太难|不要太难).{0,8}(不太简单|别太简单|不要太简单))|也别太简单/.test(text);
+  const lowInformation = /(更好玩|好玩一点|优化|改进|完善|改好一点)/.test(text) && softTags.length === 0 && !gentlePressure;
 
   const primaryExperience = adventureNegated ? undefined
     : softTags.includes('adventure') ? 'adventure'
@@ -194,11 +204,12 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   }
 
   const counts: { guard?: number; normal?: number; high?: number } = {
-    ...(guardCount === null ? {} : { guard: guardCount }),
+    ...(guardCount === null || guardCountNegated ? {} : { guard: guardCount }),
     ...(normalCount === null ? {} : { normal: normalCount }),
     ...(highCount === null ? {} : { high: highCount }),
   };
-  const clarifications = degreeOnly ? 'degree_only' : lowInformation ? 'low_information' : null;
+  const clarifications = timerConflict ? 'contradiction'
+    : degreeOnly ? 'degree_only' : lowInformation ? 'low_information' : null;
   return {
     text, authorized,
     ...(goal === null ? {} : { goal }),

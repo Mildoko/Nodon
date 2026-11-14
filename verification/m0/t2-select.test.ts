@@ -128,3 +128,51 @@ test('T2-08 组合输入与同义文字走同一条链', () => {
   assert.equal(viaText.recipeId, 'RCP-DODGE-COLLECT');
   assert.deepEqual(sorted(viaChoice.modifiers), 'MOD-RELAXED-GUARDS');
 });
+
+test('T2-09 verifier R1 发现的 4 类语义反转已修（回归锁）', () => {
+  // 1) 否定 + 数量：不得反转成“要 N 个守卫”，也不得派生 MOD-COUNTS
+  const negatedCount = parseBrief('不要2个守卫，不限时');
+  assert.equal(negatedCount.exactGuard, 0);
+  assert.equal(negatedCount.requiresGuard, false);
+  assert.equal(negatedCount.counts.guard, undefined);
+  const negatedDecision = select(catalogue, negatedCount);
+  assert.equal(negatedDecision.recipeId, 'RCP-EXPLORE');
+  assert.deepEqual(sorted(negatedDecision.modifiers), '');
+
+  // 2) 追兵/追的否定同样要归零
+  for (const text of ['不要追兵，轻松收集', '没有追兵，30秒收集', '不要追着我了']) {
+    const brief = parseBrief(text);
+    assert.equal(brief.requiresGuard, false, text);
+    assert.equal(brief.exactGuard ?? 0, 0, text);
+  }
+  assert.equal(select(catalogue, parseBrief('不要追兵，轻松收集')).recipeId, 'RCP-EXPLORE');
+
+  // 3) 「每个N分」不得无条件当特别奖励分值
+  const perUnitNormal = parseBrief('2个普通奖励，每个1分');
+  assert.equal(perUnitNormal.normalValue, 1);
+  assert.equal(perUnitNormal.highValue, undefined);
+  assert.equal(perUnitNormal.invalid, undefined);
+  assert.equal(parseBrief('要特别奖励，每个5分').highValue, 5);
+
+  // 4) 「不要计时 + 限时N秒」必须合并澄清，而不是产出自相矛盾的决策
+  const conflict = select(catalogue, parseBrief('两个守卫，不要计时，但是限时45秒'));
+  assert.equal(conflict.action, 'clarify');
+  assert.equal(conflict.reasonCode, 'contradiction');
+});
+
+test('T2-10 未被 53 条覆盖的同义/换语序请求仍给出合理决策', () => {
+  const cases: readonly [string, string][] = [
+    ['时间不限制，想冒险', 'RCP-RISK'],
+    ['没有追兵，30秒收集', 'RCP-TIMED'],
+    ['做两个守卫的冒险，但是不要有难度', 'RCP-RISK'],
+    ['想要高分但别限时', 'RCP-RISK'],
+  ];
+  for (const [text, expected] of cases) {
+    const decision = select(catalogue, parseBrief(text));
+    assert.equal(decision.action, 'proceed', text);
+    assert.equal(decision.recipeId, expected, text);
+  }
+  // 「不要有难度」必须触发温和守卫补丁，而不是静默丢弃
+  const gentle = select(catalogue, parseBrief('做两个守卫的冒险，但是不要有难度'));
+  assert.deepEqual(sorted(gentle.modifiers), 'MOD-COUNTS,MOD-RELAXED-GUARDS');
+});
