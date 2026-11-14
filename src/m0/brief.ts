@@ -64,7 +64,7 @@ export function toInt(token: string | undefined): number | null {
 }
 const NUM = String.raw`(\d+|[一二两三四五六七八九十]{1,3})`;
 const GREETING = /^(你好|您好|hi|hello|嗨|在吗|谢谢|测试|ok)$/i;
-const NEGATION = /(不要|不需要|不想要|不用|别要|别加|别设|别建|别放|别搞|别来|别给|别让|别弄|别做|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
+const NEGATION = /(不要|不需要|不想要|不用|别要|别加|别设|别建|别放|别搞|别来|别给|别让|别弄|别做|不想|去掉|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
 const HARD_SEPARATORS = /[，,。;；、！？!?：:\n]/;
 const CJK = /[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/;
 
@@ -310,10 +310,12 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     const match = clause.text.match(new RegExp(String.raw`${NUM}\s*个?\s*守卫`));
     return match !== null && suffixedByNegation(clause.text, match.index ?? 0, match[0].length);
   });
-  const guardAbsent = guardZero || guardCountSuffixNegated;
+  // 「不是没有守卫 / 不是不要守卫」= 双否定，等于要守卫
+  const guardDoubleNegated = /(不是没有守卫|不是不要守卫|不是不加守卫|不是不需要守卫)/.test(text);
+  const guardAbsent = !guardDoubleNegated && (guardZero || guardCountSuffixNegated);
   const exactGuard = guardCount ?? (guardAbsent || noFail ? 0 : undefined);
   const contradictoryGuard = guardAbsent && guardCount !== null && guardCount > 0 && positiveGuardless === null;
-  const requiresGuard = !guardAbsent && (guardMentioned || guardImplied);
+  const requiresGuard = guardDoubleNegated || (!guardAbsent && (guardMentioned || guardImplied));
 
   // ---- 位置（逐句） ----
   const positions: BriefPosition[] = [];
@@ -430,7 +432,10 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     }
   }
 
-  const clarify = contradictoryGuard || noFailTimerConflict || timerConflict ? 'contradiction'
+  const kindSelfContradiction = forbiddenKinds.some(kind =>
+    (kind === 'high' && (highValue !== null || (highCount ?? 0) > 0))
+    || (kind === 'normal' && (normalValue !== null || (normalCount ?? 0) > 0)));
+  const clarify = contradictoryGuard || noFailTimerConflict || timerConflict || kindSelfContradiction ? 'contradiction'
     : ambiguities.length > 0 ? 'ambiguous_input'
       : degreeOnly ? 'degree_only'
         : lowInformation ? 'low_information' : undefined;

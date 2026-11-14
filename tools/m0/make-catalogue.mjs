@@ -108,7 +108,7 @@ const recipes = [
 ];
 
 const modifiers = [
-  { modifierId: 'MOD-COUNTS', writes: ['counts.guards', 'counts.normal', 'counts.high'], note: '不改 player/规则/坐标；结果仍须满足 base 签名' },
+  { modifierId: 'MOD-COUNTS', writes: ['counts.guard', 'counts.normal', 'counts.high'], note: '不改 player/规则/坐标；结果仍须满足 base 签名' },
   { modifierId: 'MOD-REWARDS', writes: ['rules.rewards.normalValue', 'rules.rewards.highValue'], note: '不改数量/goal/计时' },
   { modifierId: 'MOD-GOAL', writes: ['rules.goal.targetScore'], note: '不自行改数量/分值；补足由 materialize 的 goal 补足步骤完成' },
   { modifierId: 'MOD-TIMER-LIMIT', writes: ['rules.timer.limit'], note: '不切换 enabled；签名由硬过滤决定' },

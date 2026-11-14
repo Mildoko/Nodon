@@ -1013,7 +1013,7 @@
     {
       "modifierId": "MOD-COUNTS",
       "writes": [
-        "counts.guards",
+        "counts.guard",
         "counts.normal",
         "counts.high"
       ],

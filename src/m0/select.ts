@@ -86,9 +86,19 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   if (surviving.length === 0) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
 
   const scores = softScores(catalogue, brief, surviving);
-  const hasPreferences = brief.softTags.length > 0 || brief.primaryExperience !== undefined;
+  // relaxed 可由 MOD-RELAXED-GUARDS 在有守卫配方上落地，故不参与“软分全 0”冲突判定
+  const relaxableByModifier = (brief.softTags.includes('relaxed') || brief.gentlePressure)
+    && surviving.some(recipe => recipe.signature.guards.max >= 1);
+  const effectiveTags = (brief.softTags as readonly string[]).filter(tag => !(tag === 'relaxed' && relaxableByModifier));
+  const hasPreferences = effectiveTags.length > 0 || (brief.primaryExperience !== undefined && brief.primaryExperience !== 'relaxed');
+  // 排序仍用全量 soft 分；冲突判定只用“没有 modifier 兜底”的偏好
   const best = Math.max(...surviving.map(recipe => scores[recipe.recipeId] ?? 0));
-  if (hasPreferences && best === 0) {
+  const bestEffective = Math.max(0, ...surviving.map(recipe => {
+    let total = 0;
+    for (const tag of effectiveTags) total += catalogue.softWeights[tag]?.[recipe.recipeId] ?? 0;
+    return total;
+  }));
+  if (hasPreferences && bestEffective === 0) {
     // 硬约束把作者要的体验全过滤掉了：合并一次真实澄清（P03 §3）
     return { action: 'clarify', reasonCode: 'contradiction', softScores: scores, hardFiltered };
   }
@@ -147,12 +157,23 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     ],
   };
   const writeSet: Record<string, readonly string[]> = {};
-  for (const modifierId of modifiersFor(catalogue, brief, chosen)) {
-    const paths = resolvedWrites[modifierId] ?? [];
-    if (paths.length > 0) writeSet[modifierId] = paths;
+  const emittedModifiers = modifiersFor(catalogue, brief, chosen);
+  for (const modifierId of emittedModifiers) {
+    const declared = catalogue.modifiers.find(modifier => modifier.modifierId === modifierId)?.writes ?? [];
+    const known = new Set(['counts.guard', 'counts.normal', 'counts.high', 'rules.rewards.normalValue',
+      'rules.rewards.highValue', 'rules.goal.targetScore', 'rules.timer.limit', 'rules.guards.speed',
+      'rules.guards.detectRadius', 'scene.entities']);
+    for (const path of declared) {
+      if (!known.has(path)) throw new Error(`E_MODIFIER_WRITE_PATH ${modifierId} ${path}`);
+    }
+    const narrowed = (resolvedWrites[modifierId] ?? []).filter(path => declared.includes(path));
+    if (narrowed.length > 0) writeSet[modifierId] = narrowed;
   }
   const unsatisfied: string[] = [];
   const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
+  if ((brief.speed !== undefined || brief.detectRadius !== undefined) && chosen.signature.guards.max < 1) {
+    unsatisfied.push('guard_tuning_without_guard');
+  }
   if (relaxedWanted) {
     if (chosen.signature.guards.max < 1) unsatisfied.push('relaxed_without_guard');
     else if (brief.speed !== undefined && brief.detectRadius !== undefined) unsatisfied.push('relaxed_overridden_by_explicit_tuning');
@@ -182,7 +203,9 @@ export function modifiersFor(catalogue: Catalogue, brief: Brief, recipe: Recipe)
   if (brief.normalValue !== undefined || brief.highValue !== undefined) emitted.push('MOD-REWARDS');
   if (brief.goal !== undefined) emitted.push('MOD-GOAL');
   if (brief.timerLimit !== undefined) emitted.push('MOD-TIMER-LIMIT');
-  if (brief.speed !== undefined || brief.detectRadius !== undefined) emitted.push('MOD-GUARD-TUNING');
+  if ((brief.speed !== undefined || brief.detectRadius !== undefined) && recipe.signature.guards.max >= 1) {
+    emitted.push('MOD-GUARD-TUNING');
+  }
   if (brief.positions.length > 0 || brief.swaps.length > 0) emitted.push('MOD-LAYOUT');
   const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
   if (relaxedWanted && recipe.signature.guards.max >= 1 && (brief.speed === undefined || brief.detectRadius === undefined)) {
