@@ -63,8 +63,9 @@ export function toInt(token: string | undefined): number | null {
 }
 const NUM = String.raw`(\d+|[一二两三四五六七八九十]{1,3})`;
 const GREETING = /^(你好|您好|hi|hello|嗨|在吗|谢谢|测试|ok)$/i;
-const NEGATION = /(不要|不需要|不想要|不用|别|无|没有|没|取消|不得|不是)/;
-const CLAUSE_SPLIT = /[，,。;；\n]+|\s+/;
+const NEGATION = /(不要|不需要|不想要|不用|别|没有|没|取消|不得|不是|无(?!敌|论|数|限|比|法))/;
+const HARD_SEPARATORS = /[，,。;；、！？!?：:\n]/;
+const CJK = /[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/;
 
 export interface Clause { readonly text: string; readonly start: number }
 export function splitClauses(text: string): Clause[] {
@@ -75,7 +76,12 @@ export function splitClauses(text: string): Clause[] {
     const char = text[index] as string;
     if (char === '(' || char === '（') depth++;
     else if (char === ')' || char === '）') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && CLAUSE_SPLIT.test(char)) {
+    else if (depth === 0) {
+      const previous = text[index - 1] ?? '';
+      const next = text[index + 1] ?? '';
+      const whitespaceBoundary = /\s/.test(char) && CJK.test(previous) && CJK.test(next);
+      const symbolicBoundary = HARD_SEPARATORS.test(char);
+      if (!whitespaceBoundary && !symbolicBoundary) continue;
       const piece = text.slice(start, index).trim();
       if (piece.length > 0) clauses.push({ text: piece, start });
       start = index + 1;
@@ -88,6 +94,9 @@ export function splitClauses(text: string): Clause[] {
 /** 同句内、关键词前 8 个字符内出现否定词 ⇒ 该关键词被否定。 */
 function negatedBefore(clause: string, index: number): boolean {
   return NEGATION.test(clause.slice(Math.max(0, index - 8), index));
+}
+function suffixedByNegation(clause: string, index: number, length: number): boolean {
+  return /^[^，。]{0,4}(不要了|不要|不用了|不需要|取消)/.test(clause.slice(index + length, index + length + 8));
 }
 function categoryNegated(clause: string, index: number, length: number): boolean {
   if (negatedBefore(clause, index)) return true;
@@ -138,8 +147,6 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const authorized = text.length > 0 && !GREETING.test(text);
   const ambiguities: string[] = [];
 
-  // 双重否定无法安全判定 ⇒ 澄清（不猜）
-  if (/不是不|不(?:不限|不设|别不)/.test(text)) ambiguities.push('double_negation');
 
   // ---- 机制极性与不支持项（逐句判定） ----
   const required: string[] = [];
@@ -172,18 +179,37 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const goal = num(firstHit(clauses, new RegExp(String.raw`目标[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*分`), { skipNegated: true }));
   const speed = num(firstHit(clauses, new RegExp(String.raw`速度[^0-9一二两三四五六七八九十]{0,4}${NUM}`), { skipNegated: true }));
   const detectRadius = num(firstHit(clauses, new RegExp(String.raw`(?:发现|探测|视野)[^0-9一二两三四五六七八九十]{0,4}${NUM}`), { skipNegated: true }));
-  const guardHit = firstHit(clauses, new RegExp(String.raw`${NUM}\s*个?\s*守卫`));
-  const guardNegated = guardHit !== null && negatedBefore(guardHit.clause.text, guardHit.index);
-  const guardCount = guardNegated ? null : num(guardHit);
-  if (guardNegated) ambiguities.push('negated_guard_count');
-  const normalHit = firstHit(clauses, new RegExp(String.raw`${NUM}\s*个?\s*(?:普通|小奖励)`));
-  const normalNegated = normalHit !== null && negatedBefore(normalHit.clause.text, normalHit.index);
-  const normalCount = normalNegated ? null : num(normalHit);
-  if (normalNegated) ambiguities.push('negated_normal_count');
-  const highHit = firstHit(clauses, new RegExp(String.raw`${NUM}\s*个?\s*(?:特别|高分)`));
-  const highNegated = highHit !== null && negatedBefore(highHit.clause.text, highHit.index);
-  const highCount = highNegated ? null : num(highHit);
-  if (highNegated) ambiguities.push('negated_high_count');
+/** 同类别既有否定又有明确正数时，以正数为准；只有否定时才进歧义。 */
+function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): number | null {
+  const pattern = new RegExp(String.raw`${NUM}\s*个?\s*(?:${kind}${kind === '守卫' ? '' : '|小奖励'})`, 'g');
+  let positive: number | null = null;
+  let negatedSeen = false;
+  for (const clause of clauses) {
+    let match: RegExpExecArray | null;
+    const scan = new RegExp(pattern.source, 'g');
+    while ((match = scan.exec(clause.text)) !== null) {
+      const value = toInt(match[1]);
+      const negated = negatedBefore(clause.text, match.index) || suffixedByNegation(clause.text, match.index, match[0].length);
+      if (negated) negatedSeen = true;
+      else if (positive === null) positive = value;
+    }
+  }
+  if (positive !== null) return positive;
+  if (negatedSeen) { ambiguities.push(ambiguity); return null; }
+  return null;
+}
+  const guardCountRaw = countOf('守卫', 'negated_guard_count');
+  // 「不要2个守卫，要1个」这类：后文“要N个”在守卫语境下即明确正数
+  const positiveGuardless = guardCountRaw === null && /守卫|追/.test(text)
+    ? firstHit(clauses, new RegExp(String.raw`(?<![不别没])要\s*${NUM}\s*个(?!\s*(?:普通|特别|高分))`))
+    : null;
+  if (positiveGuardless !== null) {
+    const index = ambiguities.indexOf('negated_guard_count');
+    if (index >= 0) ambiguities.splice(index, 1);
+  }
+  const guardCount = guardCountRaw ?? num(positiveGuardless);
+  const normalCount = countOf('普通', 'negated_normal_count');
+  const highCount = countOf('特别', 'negated_high_count');
 
   // 分值：显式类别优先；「每个N分」要求同句出现类别
   const highValueExplicit = num(firstHit(clauses, new RegExp(String.raw`(?:特别|高分)[^0-9一二两三四五六七八九十]{0,6}${NUM}\s*分`), { skipNegated: true }));
@@ -207,7 +233,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const unlimitedDoubleNegated = /(不能不限时|不能不计时|不是不限时|并非不限时|不能不设时间)/.test(text);
   const unlimited = !unlimitedDoubleNegated
     && /(不限时|不计时|不要计时|不要限时|别计时|别限时|不想要计时|没有计时|时间不限制|不限制时间|别设时间|没有时间限制)/.test(text);
-  const minutes = firstHit(clauses, new RegExp(String.raw`${NUM}\s*分钟`));
+  if (/\d+\.\d+\s*分钟/.test(text)) ambiguities.push('fractional_duration');
+  const minutes = firstHit(clauses, new RegExp(String.raw`(?<![.\d])${NUM}\s*分钟`));
   const secondsInTimerClause = firstHit(clauses, new RegExp(String.raw`${NUM}\s*秒`));
   const bareDuration = clauses.some(clause => new RegExp(String.raw`^${NUM}\s*秒$`).test(clause.text));
   const timerCueInSameClause = secondsInTimerClause !== null
@@ -220,6 +247,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
     else timerLimit = value * 60;
   } else if (plainSeconds) timerLimit = toInt(secondsInTimerClause.match[1]);
 
+  // 双重否定无法安全判定 ⇒ 澄清；但若已解析出明确限时，按语义走（"不是不限时，限时30秒"）
+  if (/不是不|不(?:不限|不设|别不)/.test(text) && timerLimit === null) ambiguities.push('double_negation');
   const noFail = /(不能失败|不会失败|失败不了|不能被?抓)/.test(text);
   const timerConflict = unlimited && timerLimit !== null;
   const timerEnabled = unlimited || noFail ? false : timerLimit !== null || /(限时|计时|倒计时)/.test(text) ? true : undefined;
@@ -239,7 +268,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   });
   const guardImplied = speed !== null || detectRadius !== null || patrolMentioned;
   const exactGuard = guardCount ?? (guardZero || noFail ? 0 : undefined);
-  const contradictoryGuard = guardZero && guardCount !== null && guardCount > 0;
+  // 「不要2个守卫，要1个」不算冲突（后文正数覆盖）；「不要有追兵，2个守卫」才算
+  const contradictoryGuard = guardZero && guardCount !== null && guardCount > 0 && positiveGuardless === null;
   const requiresGuard = !guardZero && (guardMentioned || guardImplied);
 
   // ---- 位置（逐句） ----
@@ -250,8 +280,9 @@ export function parseBrief(input: string, rawText: string = input): Brief {
     if (match !== null) positions.push({ id: match[1] as string, x: Number(match[2]), y: Number(match[3]) });
   }
   const swaps: (readonly [string, string])[] = [];
-  const swapMatch = text.match(/([nhg]\d+)\s*(?:与|和|跟)\s*([nhg]\d+)\s*的?位置/);
-  if (swapMatch !== null) swaps.push([swapMatch[1] as string, swapMatch[2] as string]);
+  for (const match of text.matchAll(/([nhg]\d+)\s*(?:与|和|跟)\s*([nhg]\d+)\s*的?位置/g)) {
+    swaps.push([match[1] as string, match[2] as string] as const);
+  }
 
   // ---- 软偏好（逐句、跳过否定） ----
   const softTags: SoftTag[] = [];
@@ -284,13 +315,15 @@ export function parseBrief(input: string, rawText: string = input): Brief {
           : undefined;
 
   const requiredActiveKinds: ('guard' | 'normal' | 'high')[] = [];
-  if (highValueExplicit !== null || firstHit(clauses, /(?:要|加|来)[^，。]{0,6}(?:特别|高分)/, { skipNegated: true }) !== null) {
+  if (highValue !== null || (highCount !== null && highCount > 0)
+    || firstHit(clauses, /(?:要|加|来)[^，。]{0,6}(?:特别|高分)/, { skipNegated: true }) !== null) {
     requiredActiveKinds.push('high');
   }
   if (positions.some(position => position.id.startsWith('h')) || swaps.some(pair => pair.some(id => id.startsWith('h')))) {
     if (!requiredActiveKinds.includes('high')) requiredActiveKinds.push('high');
   }
-  if (normalValueExplicit !== null || firstHit(clauses, /(?:要|加)[^，。]{0,6}普通/, { skipNegated: true }) !== null) {
+  if (normalValue !== null || (normalCount !== null && normalCount > 0)
+    || firstHit(clauses, /(?:要|加)[^，。]{0,6}普通/, { skipNegated: true }) !== null) {
     requiredActiveKinds.push('normal');
   }
   if (requiresGuard) requiredActiveKinds.push('guard');

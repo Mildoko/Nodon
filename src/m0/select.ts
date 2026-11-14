@@ -16,6 +16,7 @@ export interface Decision {
   readonly presentation?: Presentation;
   readonly softScores?: Readonly<Record<string, number>>;
   readonly hardFiltered?: readonly string[];
+  readonly unsatisfied?: readonly string[];
 }
 
 /** 上界：只用预算与已锁值推算（P03 §6）。 */
@@ -128,6 +129,12 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }) : tieBreak)[0];
 
   if (!chosen) return { action: 'clarify', reasonCode: 'no_base', hardFiltered };
+  const unsatisfied: string[] = [];
+  const relaxedWanted = brief.softTags.includes('relaxed') || brief.gentlePressure;
+  if (relaxedWanted) {
+    if (chosen.signature.guards.max < 1) unsatisfied.push('relaxed_without_guard');
+    else if (brief.speed !== undefined && brief.detectRadius !== undefined) unsatisfied.push('relaxed_overridden_by_explicit_tuning');
+  }
   return {
     action: 'proceed',
     recipeId: chosen.recipeId,
@@ -135,6 +142,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     ...(brief.presentation === undefined ? {} : { presentation: brief.presentation }),
     softScores: scores,
     hardFiltered,
+    ...(unsatisfied.length === 0 ? {} : { unsatisfied }),
   };
 }
 
