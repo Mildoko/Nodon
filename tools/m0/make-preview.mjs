@@ -9,6 +9,7 @@ import { materialize } from '../../dist-m0/src/m0/materialize.js';
 import { buildBrowserBundle } from '../../dist-m0/src/m0/bundle.js';
 import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
 import { loadAssetRegistry } from '../../dist-m0/src/m0/asset.js';
+import { HIDE_PLAYER_HOST, PLAYER_HOST, playerScriptOf } from './host.mjs';
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
 const bundle = buildBrowserBundle();
@@ -22,7 +23,7 @@ const decision = select(catalogue, brief);
 if (decision.action !== 'proceed') throw new Error('预览需要一个可玩文档');
 const { document } = materialize(catalogue, brief, decision);
 const playerHtml = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
-const playerScript = playerHtml.slice(playerHtml.indexOf('<script>') + 8, playerHtml.lastIndexOf('</script>'));
+const playerScript = playerScriptOf(playerHtml);
 
 const cell = (themeId, kind, radius, variantId, label) =>
   `<div class="cell"><canvas data-theme="${themeId}" data-kind="${kind}" data-radius="${radius}"${variantId ? ` data-variant="${variantId}"` : ''} width="${Math.ceil(radius * 4)}" height="${Math.ceil(radius * 4)}"></canvas><span>${label}</span></div>`;
@@ -61,6 +62,7 @@ h2{font-size:14px;margin:18px 0 8px;color:#374151}
 code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 </style></head><body><main>
 <h1>${pack.name} · 素材包预览</h1>
+${PLAYER_HOST}
 <p class="meta">
 包 <code>${pack.packId}</code> · 许可 <code>${pack.licence}</code> · ${pack.partsHash.slice(0, 22)}…<br>
 ${pack.licenceNote}<br>
@@ -92,12 +94,7 @@ for (const canvas of document.querySelectorAll('canvas[data-accessory]')) {
   window.__m0.drawAccessory(canvas.dataset.accessory, canvas.width / 2, canvas.height / 2,
     Number(canvas.dataset.radius));
 }
-document.getElementById('play-canvas').style.display = 'none';
-document.getElementById('hud').style.display = 'none';
-document.getElementById('status').style.display = 'none';
-document.getElementById('start').style.display = 'none';
-document.getElementById('reset').style.display = 'none';
-document.getElementById('sound').style.display = 'none';
+${HIDE_PLAYER_HOST}
 </script></body></html>`;
 
 mkdirSync('out', { recursive: true });

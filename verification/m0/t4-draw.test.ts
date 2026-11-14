@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -140,4 +141,92 @@ test('L1-06 涂鸦面板本身自包含、零外链', () => {
   }
   assert.equal(html.includes('function drawAdHoc') || html.includes('drawAdHoc'), true, '必须复用同一份绘制代码做实时预览');
   assert.equal(html.includes("op: 'path'"), true, '涂鸦必须转成 path 零件');
+});
+
+test('L1-07 页面引用的每个元素都必须真的存在（这次「不能画」的根因）', () => {
+  execFileSync(process.execPath, ['tools/m0/make-draw-page.mjs'], { stdio: 'pipe' });
+  execFileSync(process.execPath, ['tools/m0/make-preview.mjs'], { stdio: 'pipe' });
+  const pages = ['out/draw.html', 'out/preview.html'];
+  for (const page of pages) {
+    const html = readFileSync(page, 'utf8');
+    const ids = [...html.matchAll(/getElementById\('([^']+)'\)/g)].map(match => match[1] as string);
+    assert.ok(ids.length > 0, `${page}: 没解析到 getElementById`);
+    const missing = [...new Set(ids)].filter(id => !html.includes(`id="${id}"`));
+    assert.deepEqual(missing, [], `${page}: 引用了不存在的元素 ${missing.join(', ')}，脚本会在第一行就抛错`);
+    // 承载播放器所需的元素一个都不能少
+    for (const id of ['play-canvas', 'hud', 'status', 'start', 'reset', 'sound']) {
+      assert.equal(html.includes(`id="${id}"`), true, `${page}: 缺少播放器依赖的 #${id}`);
+    }
+  }
+});
+
+test('L1-08 涂鸦面板的绘图事件真的绑上了（模拟一笔）', () => {
+  execFileSync(process.execPath, ['tools/m0/make-draw-page.mjs'], { stdio: 'pipe' });
+  const html = readFileSync('out/draw.html', 'utf8');
+  const start = html.indexOf('<script>');
+  const code = html.slice(start + '<script>'.length, html.lastIndexOf('</script>'));
+
+  const buttonStub = () => ({
+    style: {}, disabled: false, textContent: '', classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    addEventListener: () => {}, click: () => {},
+  });
+  const listeners = new Map<string, ((event: unknown) => void)[]>();
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, property) => (property in target ? target[property] : () => undefined),
+    set: (target, property, value) => { target[property] = value; return true; },
+  });
+  const canvas = (id: string) => ({
+    id, width: 600, height: 600, style: {},
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 600 }),
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      listeners.set(`${id}:${type}`, [...(listeners.get(`${id}:${type}`) ?? []), handler]);
+    },
+  });
+  const nodes: Record<string, unknown> = {
+    'play-canvas': canvas('play-canvas'),
+    pad: canvas('pad'),
+    onBody: canvas('onBody'),
+    hud: { textContent: '' }, status: { textContent: '' },
+    start: buttonStub(), reset: buttonStub(), sound: buttonStub(),
+    name: { value: '小围巾' }, out: { value: '', select: () => {} },
+    width: { value: '3', addEventListener: () => {} },
+    undo: buttonStub(), clear: buttonStub(),
+    eraser: { ...buttonStub(), classList: { toggle: () => {}, remove: () => {} } },
+    export: buttonStub(), copy: buttonStub(),
+    'player-host': { hidden: false },
+  };
+  const swatch = () => ({
+    dataset: { color: 'fabric' },
+    classList: { add: () => {}, remove: () => {}, contains: () => true },
+    addEventListener: () => {},
+    style: {},
+  });
+  const sandbox: Record<string, unknown> = {
+    window: { addEventListener: () => {} },
+    document: {
+      getElementById: (id: string) => nodes[id] ?? null,
+      querySelector: () => swatch(),
+      querySelectorAll: () => [swatch()],
+      addEventListener: () => {},
+      hidden: false,
+    },
+    requestAnimationFrame: () => 0,
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  const context = createContext(sandbox);
+  runInContext(code, context, { filename: 'm0-draw.js' });
+  const fire = (id: string, type: string, event: unknown) => { for (const handler of listeners.get(`${id}:${type}`) ?? []) handler(event); };
+  const pointer = (x: number, y: number) => ({ clientX: x, clientY: y, preventDefault: () => {} });
+  // 按下 → 移动几笔 → 抬起
+  fire('pad', 'pointerdown', pointer(120, 120));
+  fire('pad', 'pointermove', pointer(180, 170));
+  fire('pad', 'pointermove', pointer(240, 210));
+  fire('pad', 'pointerup', {});
+  const state = (sandbox.window as { __m0: { partsFromStrokes(list: unknown[]): unknown[] } }).__m0.partsFromStrokes;
+  assert.equal(typeof state, 'function', '面板必须暴露 partsFromStrokes');
+  // 画面刷新时会把笔画交给绘制函数：这里直接验证笔画已经被记录（通过 status 文本）
+  const status = (nodes.status as { textContent: string }).textContent;
+  assert.match(status, /\d+ 笔/, `没有记录到笔画：${status}`);
 });

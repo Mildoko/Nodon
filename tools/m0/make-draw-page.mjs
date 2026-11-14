@@ -9,6 +9,7 @@ import { materialize } from '../../dist-m0/src/m0/materialize.js';
 import { buildBrowserBundle } from '../../dist-m0/src/m0/bundle.js';
 import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
 import { loadAssetRegistry } from '../../dist-m0/src/m0/asset.js';
+import { HIDE_PLAYER_HOST, PLAYER_HOST, playerScriptOf } from './host.mjs';
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
 const bundle = buildBrowserBundle();
@@ -21,7 +22,7 @@ const decision = select(catalogue, brief);
 if (decision.action !== 'proceed') throw new Error('需要可玩文档作为承载');
 const { document } = materialize(catalogue, brief, decision);
 const playerHtml = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
-const playerScript = playerHtml.slice(playerHtml.indexOf('<script>') + 8, playerHtml.lastIndexOf('</script>'));
+const playerScript = playerScriptOf(playerHtml);
 
 // 孩子可用的颜色：直接取自素材包调色板（保证校验一定通过）
 const kidKeys = ['body', 'bodyDark', 'snout', 'straw', 'fabric', 'leaf', 'petal', 'petalCore', 'metal', 'eye'];
@@ -58,6 +59,7 @@ code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 在左边格子里画（鼠标或手指）。右边是<strong>同一份渲染代码</strong>画出来的效果——你画什么，角色身上就多什么。<br>
 画完点「导出素材」，把 JSON 存下来，然后让大人执行 <code>npm run m0:assets:add -- 文件名.json</code>，它就正式成为素材包里的一件。
 </p>
+${PLAYER_HOST}
 <div class="wrap">
   <section class="panel">
     <canvas id="pad" width="600" height="600"></canvas>
@@ -80,13 +82,13 @@ code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 </div>
 </main>
 <script>${playerScript}
-const STEP = 0.5;               // 坐标量化步长：保证跨平台逐字节一致
+const KID_STEP = 0.5;           // 坐标量化步长：保证跨平台逐字节一致
 const MIN_DIST = 1.2;           // 采样最小间距：控制点数与体积
 const pad = document.getElementById('pad');
 const padCtx = pad.getContext('2d');
 const onBody = document.getElementById('onBody');
-const status = document.getElementById('status');
-const out = document.getElementById('out');
+const uiStatus = document.getElementById('status');
+const uiOut = document.getElementById('out');
 let strokes = [];
 let current = null;
 let color = document.querySelector('.swatch.active').dataset.color;
@@ -98,7 +100,7 @@ function toArt(event) {
   const rect = pad.getBoundingClientRect();
   const x = (event.clientX - rect.left) / rect.width * 100;
   const y = (event.clientY - rect.top) / rect.height * 100;
-  return [Math.round(x / STEP) * STEP, Math.round(y / STEP) * STEP];
+  return [Math.round(x / KID_STEP) * KID_STEP, Math.round(y / KID_STEP) * KID_STEP];
 }
 function drawPad() {
   padCtx.clearRect(0, 0, pad.width, pad.height);
@@ -133,7 +135,7 @@ function refreshBody() {
   ctx.fillStyle = '#FFFDF7';
   ctx.fillRect(0, 0, onBody.width, onBody.height);
   window.__m0.drawAdHoc('theme_snack', 'player', onBody.width / 2, onBody.height / 2, 46, window.__m0.partsFromStrokes(strokes));
-  status.textContent = strokes.length + ' 笔 · ' + strokes.reduce((n, s) => n + s.points.length, 0) + ' 个点';
+  uiStatus.textContent = strokes.length + ' 笔 · ' + strokes.reduce((n, s) => n + s.points.length, 0) + ' 个点';
 }
 function down(event) {
   event.preventDefault();
@@ -186,22 +188,18 @@ window.__m0.partsFromStrokes = function (list) {
 };
 document.getElementById('export').addEventListener('click', () => {
   const name = document.getElementById('name').value.trim();
-  if (name.length === 0) { status.textContent = '先给它起个名字'; return; }
-  if (strokes.length === 0) { status.textContent = '还没画东西'; return; }
+  if (name.length === 0) { uiStatus.textContent = '先给它起个名字'; return; }
+  if (strokes.length === 0) { uiStatus.textContent = '还没画东西'; return; }
   const drawing = { kind: 'nodon-kid-drawing@1', name, strokes };
-  out.value = JSON.stringify(drawing, null, 2);
-  status.textContent = '已生成 JSON（' + drawing.strokes.length + ' 笔），让大人执行 m0:assets:add';
+  uiOut.value = JSON.stringify(drawing, null, 2);
+  uiStatus.textContent = '已生成 JSON（' + drawing.strokes.length + ' 笔），让大人执行 m0:assets:add';
 });
 document.getElementById('copy').addEventListener('click', async () => {
-  if (out.value.length === 0) return;
-  try { await navigator.clipboard.writeText(out.value); status.textContent = '已复制'; }
-  catch (error) { out.select(); status.textContent = '复制失败，请手动全选复制'; }
+  if (uiOut.value.length === 0) return;
+  try { await navigator.clipboard.writeText(uiOut.value); uiStatus.textContent = '已复制'; }
+  catch (error) { uiOut.select(); uiStatus.textContent = '复制失败，请手动全选复制'; }
 });
-// 隐藏承载用的游戏 UI，只借它的画布与绘制函数
-for (const id of ['play-canvas', 'hud', 'status', 'start', 'reset', 'sound']) {
-  const element = document.getElementById(id);
-  if (element) element.style.display = 'none';
-}
+${HIDE_PLAYER_HOST}
 drawPad();
 </script></body></html>`;
 
