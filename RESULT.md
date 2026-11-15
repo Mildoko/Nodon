@@ -121,6 +121,26 @@ npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 86
 
 确定性设计：发射时刻 = `(tick − 守卫序号×stagger) % intervalTicks === 0`，瞄准点 = 玩家当前位置（`leadTicks>0` 时按速度预判），子弹用**线段-圆**判定（600 px/s 也不穿透）。无随机、无墙钟。
 
+## T8 · 第四个玩法族：跑酷（`parkour@1`）
+
+第一次从「俯视圆碰圆」跨到「侧视 + 重力 + 矩形平台」。
+
+| | 前三个玩法 | **`parkour@1`** |
+|---|---|---|
+| 视角 | 俯视 | **侧视** |
+| 场景 | `entities` | `entities` + **`platforms[]`（AABB）** |
+| 物理 | 无 | **重力 / 跳跃 / 圆-矩形分离轴推出** |
+| 输入 | x、y 都是移动 | x 左右，**y=-1 = 起跳** |
+| 终局 | win/caught/timeout/hit/survived | **goal / fell / timeout** |
+| 配方 | 9 个 | **+2（`RCP-PARKOUR` / `RCP-PARKOUR-GAP`）** |
+
+跳跃高度按 `v²/2g` 校验（`T8-03`，误差 ≤6px）；玩家不得停留在平台内部（`T8-04`）；
+平台纳入 `semanticHash`（内容变了摘要就变），所以"改关卡"也会让旧 run 失效。
+
+**本轮修掉一个打包器真实缺陷**：`parkour.js` 的 `event()` 与 `survive.js` 同名，
+拼接后互相覆盖，导致浏览器里 `projectile_fired.ruleId` 变成 null、Node 侧正常。
+现在加了 `T4-11`：扫描所有内联源码文件的顶层声明，出现重名直接失败。
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。

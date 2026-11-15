@@ -42,7 +42,7 @@ export interface Projectile {
 }
 export interface Terminal {
   /** survived：生存模式活够时间 */
-  readonly reason: 'caught' | 'timeout' | 'win' | 'survived' | 'hit';
+  readonly reason: 'caught' | 'timeout' | 'win' | 'survived' | 'hit' | 'goal' | 'fell';
   readonly caught: boolean; readonly timeout: boolean; readonly goalReached: boolean;
   readonly caughtByEntityIds: readonly string[]; readonly primaryGuardId: string | null;
 }
@@ -55,6 +55,7 @@ export type EventValues = {
   goal_checked: { score: number; targetScore: number; passed: boolean; contributionEventIds: readonly string[] };
   projectile_fired: { bulletId: string; ownerId: string; speed: number; radius: number; intervalTicks: number; leadTicks: number; targetX: number; targetY: number };
   projectile_hit: { bulletId: string; ownerId: string; bulletX: number; bulletY: number };
+  player_jumped: { velocityY: number; x: number; y: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;
     goalReached: boolean; caught: boolean; timeout: boolean; caughtByEntityIds: readonly string[];
@@ -95,6 +96,9 @@ export interface RunState {
   readonly terminal: Terminal | null;
   /** 守卫开枪玩法才有；其它玩法恒为空数组（保证状态形状统一） */
   readonly projectiles: readonly Projectile[];
+  /** 跑酷才有：竖直速度与是否着地（其它玩法恒为 0/true） */
+  readonly velocityY: number;
+  readonly onGround: boolean;
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;

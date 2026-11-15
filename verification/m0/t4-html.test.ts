@@ -257,3 +257,29 @@ test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且�
   (frame as unknown as (now: number) => void)(1000 * 61);
   assert.equal(api.snapshot().tick, pausedTick, '失焦后不得推进');
 });
+
+test('T4-11 打包作用域不得有重名（本次 bush 的真实原因：parkour 的 event 覆盖了 survive 的）', () => {
+  // 把内联的每个模块切开，逐文件收集顶层声明名，再检查拼接后是否有重名
+  const declarations = new Map<string, string[]>();
+  const scan = (source: string, label: string): void => {
+    const names: string[] = [];
+    for (const match of source.matchAll(/^(?:function|class)\s+([A-Za-z_$][\w$]*)/gm)) names.push(match[1] as string);
+    for (const match of source.matchAll(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=/gm)) names.push(match[1] as string);
+    declarations.set(label, names);
+  };
+  const bundle = buildBrowserBundle();
+  // 按 bundle.sourceFiles 的路径分块扫描（每块以源码文件头注释分隔不现实，直接扫同名文件）
+  for (const file of bundle.sourceFiles) {
+    scan(readFileSync(file.path, 'utf8'), file.path);
+  }
+  const seen = new Map<string, string>();
+  const collisions: string[] = [];
+  for (const [file, names] of declarations) {
+    for (const name of names) {
+      const owner = seen.get(name);
+      if (owner !== undefined) collisions.push(`${name}: ${owner} / ${file}`);
+      else seen.set(name, file);
+    }
+  }
+  assert.deepEqual(collisions, [], `打包后同名符号会互相覆盖：\n${collisions.join('\n')}`);
+});

@@ -41,11 +41,15 @@ export function placeEntities(catalogue: Catalogue, layoutId: string, counts: Re
 
 export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, options: DefaultDocumentOptions = {}): Document {
   const { counts, rules, layoutStrategyId } = recipe.defaults;
-  const scene: Scene = {
+  const entities = recipe.runtimeVersion === 'parkour@1'
+    ? (recipe.defaults.entities.map(entity => ({ ...entity })) as Entity[])
+    : placeEntities(catalogue, layoutStrategyId, counts);
+  const scene = {
     worldId: catalogue.world.worldId,
     width: catalogue.world.width,
     height: catalogue.world.height,
-    entities: placeEntities(catalogue, layoutStrategyId, counts),
+    entities,
+    ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms.map(platform => ({ ...platform })) }),
   };
   const draft = {
     formatVersion: catalogue.formatVersion,

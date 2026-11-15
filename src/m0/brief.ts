@@ -17,7 +17,7 @@ export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
-  readonly mode: 'collect' | 'survive' | 'shooter' | 'unknown';
+  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   readonly goal?: number;
@@ -175,6 +175,7 @@ export function parseBrief(input: string, rawText: string = input): Brief {
 
 
   // ---- 机制极性与不支持项（逐句判定） ----
+  const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
   const required: string[] = [];
   const forbidden: string[] = [];
   const optional: string[] = [];
@@ -191,6 +192,7 @@ export function parseBrief(input: string, rawText: string = input): Brief {
       else descriptive.push('patrol');
     }
     for (const rule of MECHANISM_RULES) {
+      if (rule.id === 'physics' && parkourIntent) continue; // 跑酷玩法正式支持跳跃与重力
       const index = clause.text.search(rule.pattern);
       if (index < 0) continue;
       if (negatedBefore(clause.text, index)) { if (!forbidden.includes(rule.id)) forbidden.push(rule.id); }
@@ -341,7 +343,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
   const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
   const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
-  const mode: Brief['mode'] = shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
+  const mode: Brief['mode'] = parkourIntent ? 'parkour' : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
 
   // ---- 软偏好（逐句、跳过否定） ----
   const softTags: SoftTag[] = [];

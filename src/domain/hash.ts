@@ -9,6 +9,11 @@ export function canonicalSHA256(value: unknown): string {
 export function normalizedScene(scene: Scene): Scene {
   const copy = cloneJson(scene);
   copy.entities.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  // parkour 的平台也是作品内容，必须进摘要（按 id 排序，不改原数组）
+  const withPlatforms = copy as Scene & { platforms?: { id: string }[] };
+  if (Array.isArray(withPlatforms.platforms)) {
+    withPlatforms.platforms = [...withPlatforms.platforms].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
   return copy;
 }
 export function semanticHash(doc: Document): string {

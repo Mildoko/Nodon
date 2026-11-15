@@ -69,7 +69,9 @@
       "RCP-SURVIVE": 6,
       "RCP-SURVIVE-HARD": 9,
       "RCP-SHOOTER": 7,
-      "RCP-SHOOTER-HARD": 10
+      "RCP-SHOOTER-HARD": 10,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -80,7 +82,9 @@
       "RCP-SURVIVE": 3,
       "RCP-SURVIVE-HARD": 0,
       "RCP-SHOOTER": 1,
-      "RCP-SHOOTER-HARD": 0
+      "RCP-SHOOTER-HARD": 0,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -91,7 +95,9 @@
       "RCP-SURVIVE": 8,
       "RCP-SURVIVE-HARD": 8,
       "RCP-SHOOTER": 9,
-      "RCP-SHOOTER-HARD": 10
+      "RCP-SHOOTER-HARD": 10,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -102,7 +108,9 @@
       "RCP-SURVIVE": 0,
       "RCP-SURVIVE-HARD": 0,
       "RCP-SHOOTER": 0,
-      "RCP-SHOOTER-HARD": 0
+      "RCP-SHOOTER-HARD": 0,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -113,7 +121,9 @@
       "RCP-SURVIVE": 3,
       "RCP-SURVIVE-HARD": 5,
       "RCP-SHOOTER": 4,
-      "RCP-SHOOTER-HARD": 6
+      "RCP-SHOOTER-HARD": 6,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -124,7 +134,9 @@
       "RCP-SURVIVE": 1,
       "RCP-SURVIVE-HARD": 0,
       "RCP-SHOOTER": 0,
-      "RCP-SHOOTER-HARD": 0
+      "RCP-SHOOTER-HARD": 0,
+      "RCP-PARKOUR": 0,
+      "RCP-PARKOUR-GAP": 0
     }
   },
   "tieBreak": [
@@ -1279,6 +1291,178 @@
             "kind": "guard",
             "x": 700,
             "y": 120
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-PARKOUR",
+      "name": "跳跃通关",
+      "stableOrder": 9,
+      "runtimeVersion": "parkour@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "parkour@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "parkour": {
+            "gravity": 1400,
+            "jumpVelocity": 560,
+            "moveSpeed": 220,
+            "goalX": 880,
+            "timeLimitTicks": 0
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 40,
+            "y": 470
+          }
+        ],
+        "platforms": [
+          {
+            "id": "p_ground_a",
+            "x": 0,
+            "y": 500,
+            "w": 220,
+            "h": 40
+          },
+          {
+            "id": "p_ground_b",
+            "x": 260,
+            "y": 500,
+            "w": 200,
+            "h": 40
+          },
+          {
+            "id": "p_step_1",
+            "x": 500,
+            "y": 420,
+            "w": 120,
+            "h": 20
+          },
+          {
+            "id": "p_step_2",
+            "x": 660,
+            "y": 340,
+            "w": 120,
+            "h": 20
+          },
+          {
+            "id": "p_goal",
+            "x": 820,
+            "y": 260,
+            "w": 140,
+            "h": 20
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-PARKOUR-GAP",
+      "name": "断桥跳跃",
+      "stableOrder": 10,
+      "runtimeVersion": "parkour@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "parkour@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "parkour": {
+            "gravity": 1600,
+            "jumpVelocity": 520,
+            "moveSpeed": 200,
+            "goalX": 900,
+            "timeLimitTicks": 1800
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 40,
+            "y": 450
+          }
+        ],
+        "platforms": [
+          {
+            "id": "p_start",
+            "x": 0,
+            "y": 480,
+            "w": 160,
+            "h": 30
+          },
+          {
+            "id": "p_island_1",
+            "x": 240,
+            "y": 440,
+            "w": 90,
+            "h": 20
+          },
+          {
+            "id": "p_island_2",
+            "x": 400,
+            "y": 380,
+            "w": 90,
+            "h": 20
+          },
+          {
+            "id": "p_island_3",
+            "x": 560,
+            "y": 320,
+            "w": 90,
+            "h": 20
+          },
+          {
+            "id": "p_finish",
+            "x": 740,
+            "y": 300,
+            "w": 180,
+            "h": 24
           }
         ]
       }

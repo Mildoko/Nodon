@@ -551,7 +551,8 @@
               "enum": [
                 "collect-chase@1",
                 "survive@1",
-                "survive-shooter@1"
+                "survive-shooter@1",
+                "parkour@1"
               ]
             },
             "presentation": {
@@ -667,6 +668,9 @@
                 },
                 {
                   "$ref": "#/definitions/shooterRules"
+                },
+                {
+                  "$ref": "#/definitions/parkourRules"
                 }
               ]
             },
@@ -676,7 +680,7 @@
             },
             "entities": {
               "type": "array",
-              "minItems": 2,
+              "minItems": 1,
               "maxItems": 18,
               "items": {
                 "type": "object",
@@ -712,6 +716,40 @@
                   }
                 }
               }
+            },
+            "platforms": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                  },
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  },
+                  "w": {
+                    "type": "integer"
+                  },
+                  "h": {
+                    "type": "integer"
+                  }
+                }
+              }
             }
           }
         },
@@ -719,7 +757,8 @@
           "enum": [
             "collect-chase@1",
             "survive@1",
-            "survive-shooter@1"
+            "survive-shooter@1",
+            "parkour@1"
           ]
         }
       }
@@ -1070,6 +1109,53 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 60
+            }
+          }
+        }
+      }
+    },
+    "parkourRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parkour"
+      ],
+      "properties": {
+        "parkour": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gravity",
+            "jumpVelocity",
+            "moveSpeed",
+            "goalX",
+            "timeLimitTicks"
+          ],
+          "properties": {
+            "gravity": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 3000
+            },
+            "jumpVelocity": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 900
+            },
+            "moveSpeed": {
+              "type": "integer",
+              "minimum": 80,
+              "maximum": 420
+            },
+            "goalX": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 940
+            },
+            "timeLimitTicks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7200
             }
           }
         }

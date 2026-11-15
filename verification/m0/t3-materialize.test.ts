@@ -108,7 +108,7 @@ test('T3-06 全部 31 条 proceed 用例都必须材料化成功且可玩', () =
       if (document.project.semanticHash !== record.semanticHash) failures.push(`${item.caseId}: hash drift`);
       if (document.runtimeVersion === 'collect-chase@1') {
         if (document.project.rules.goal.targetScore > record.goal.totalScore) failures.push(`${item.caseId}: goal > total`);
-      } else if (document.project.rules.survive.seconds < 10) {
+      } else if (document.runtimeVersion !== 'parkour@1' && document.project.rules.survive.seconds < 10) {
         failures.push(`${item.caseId}: survive seconds`);
       }
     } catch (error) {

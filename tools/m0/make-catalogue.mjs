@@ -54,6 +54,7 @@ const layouts = [
   },
 ];
 
+const PARKOUR = 'parkour@1';
 const CHASE = 'collect-chase@1';
 const SURVIVE = 'survive@1';
 const SHOOTER = 'survive-shooter@1';
@@ -152,6 +153,39 @@ const recipes = [
         bullets: { speed: 280, radius: 5, intervalTicks: 60, maxAlive: 4, leadTicks: 6 },
       },
       layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
+  // ---- 第四个玩法族：跑酷（重力/跳跃/矩形平台）----
+  {
+    recipeId: 'RCP-PARKOUR', name: '跳跃通关', stableOrder: 9, runtimeVersion: PARKOUR,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { parkour: { gravity: 1400, jumpVelocity: 560, moveSpeed: 220, goalX: 880, timeLimitTicks: 0 } },
+      platforms: [
+        { id: 'p_ground_a', x: 0, y: 500, w: 220, h: 40 },
+        { id: 'p_ground_b', x: 260, y: 500, w: 200, h: 40 },
+        { id: 'p_step_1', x: 500, y: 420, w: 120, h: 20 },
+        { id: 'p_step_2', x: 660, y: 340, w: 120, h: 20 },
+        { id: 'p_goal', x: 820, y: 260, w: 140, h: 20 },
+      ],
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-PARKOUR-GAP', name: '断桥跳跃', stableOrder: 10, runtimeVersion: PARKOUR,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { parkour: { gravity: 1600, jumpVelocity: 520, moveSpeed: 200, goalX: 900, timeLimitTicks: 1800 } },
+      platforms: [
+        { id: 'p_start', x: 0, y: 480, w: 160, h: 30 },
+        { id: 'p_island_1', x: 240, y: 440, w: 90, h: 20 },
+        { id: 'p_island_2', x: 400, y: 380, w: 90, h: 20 },
+        { id: 'p_island_3', x: 560, y: 320, w: 90, h: 20 },
+        { id: 'p_finish', x: 740, y: 300, w: 180, h: 24 },
+      ],
+      layoutStrategyId: 'LP-OPEN',
     },
   },
 ];
@@ -281,7 +315,16 @@ for (const recipe of recipes) {
     if (kind === 'player' || !layout) continue;
     if (layout.anchors[kind].length < count) problems.push(`${recipe.recipeId} ${kind} 锚点不足 (${layout.anchors[kind].length} < ${count})`);
   }
-  if (recipe.runtimeVersion !== 'collect-chase@1') {
+  if (recipe.runtimeVersion === 'parkour@1') {
+    const parkour = recipe.defaults.rules.parkour;
+    if (!parkour) problems.push(recipe.recipeId + ' parkour 规则缺失');
+    const platforms = recipe.defaults.platforms ?? [];
+    if (platforms.length === 0) problems.push(recipe.recipeId + ' parkour 至少需要一个平台');
+    for (const platform of platforms) {
+      if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 平台坐标非整数 ' + platform.id);
+      if (platform.w <= 0 || platform.h <= 0) problems.push(recipe.recipeId + ' 平台尺寸非正 ' + platform.id);
+    }
+  } else if (recipe.runtimeVersion !== 'collect-chase@1') {
     const seconds = recipe.defaults.rules.survive && recipe.defaults.rules.survive.seconds;
     if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
       problems.push(`${recipe.recipeId} survive.seconds 非法 ${String(seconds)}`);
@@ -319,7 +362,7 @@ const entityIdFor = (kind, index) => ({ player: 'p', guard: `g${index + 1}`, hig
 for (const recipe of recipes) {
   const layout = layouts.find(l => l.layoutStrategyId === recipe.defaults.layoutStrategyId);
   if (!layout) continue;
-  const entities = [];
+  let entities = [];
   for (const kind of ['player', 'guard', 'high', 'normal']) {
     for (let i = 0; i < recipe.defaults.counts[kind]; i++) {
       const anchor = layout.anchors[kind][i];
@@ -327,6 +370,14 @@ for (const recipe of recipes) {
       entities.push({ id: entityIdFor(kind, i), kind, x: anchor[0], y: anchor[1] });
     }
   }
+  // 跑酷：玩家站在「最靠下、最靠左」那块平台的左端上方（与 materializeParkour 同一规则）
+  if (recipe.runtimeVersion === 'parkour@1') {
+    const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
+    const startPlatform = plats[0];
+    if (startPlatform === undefined) problems.push(recipe.recipeId + ' parkour 缺少起始平台');
+    else entities = [{ id: 'p', kind: 'player', x: Math.round(startPlatform.x + 40), y: Math.round(startPlatform.y - 30) }];
+  }
+
   recipe.defaults = {
     world: { worldId: WORLD.worldId, width: WORLD.width, height: WORLD.height },
     runtimeVersion: recipe.runtimeVersion,
@@ -335,6 +386,7 @@ for (const recipe of recipes) {
     rules: recipe.defaults.rules,
     layoutStrategyId: recipe.defaults.layoutStrategyId,
     entities,
+    ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms }),
   };
 }
 

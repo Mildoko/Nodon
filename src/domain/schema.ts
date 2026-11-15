@@ -29,6 +29,23 @@ const bulletsSchema = object({
   leadTicks: integer(0, 60),
 });
 export const shooterRulesSchema = object({ survive: object({ seconds: integer(10, 300, 5) }), guards: guardsSchema, bullets: bulletsSchema });
+const platformSchema = object({
+  id: idSchema,
+  x: integer(0, 960 - 20),
+  y: integer(0, 540 - 10),
+  w: integer(20, 480),
+  h: integer(10, 120),
+});
+export const parkourRulesSchema = object({
+  parkour: object({
+    gravity: integer(400, 3000, 50),
+    jumpVelocity: integer(200, 900, 10),
+    moveSpeed: integer(80, 420, 10),
+    goalX: integer(100, 940, 10),
+    timeLimitTicks: integer(0, 7200),
+  }),
+});
+const parkourSceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: { type: 'array', minItems: 1, maxItems: 18, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }) }, platforms: { type: 'array', minItems: 1, maxItems: 40, items: platformSchema } });
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -40,6 +57,10 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'parkour@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: parkourSceneSchema, rules: parkourRulesSchema }),
+  }),
   documentOf('collect-chase@1', rulesSchema),
   documentOf('survive@1', surviveRulesSchema),
   documentOf('survive-shooter@1', shooterRulesSchema),

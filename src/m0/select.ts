@@ -74,6 +74,14 @@ export function softScores(catalogue: Catalogue, brief: Brief, recipes: readonly
   return scores;
 }
 
+function guardSpeed(recipe: Recipe): number {
+  const guards = (recipe.defaults.rules as { guards?: { speed: number } }).guards;
+  return guards?.speed ?? 0;
+}
+function guardDetect(recipe: Recipe): number {
+  const guards = (recipe.defaults.rules as { guards?: { detectRadius: number } }).guards;
+  return guards?.detectRadius ?? 0;
+}
 function requestedGuardMinimum(brief: Brief): number {
   return brief.counts.guard ?? (brief.exactGuard ?? (brief.requiresGuard ? 1 : 0));
 }
@@ -104,13 +112,23 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
 
   // 玩法族：明确说"生存"就只选 survive 配方；其余情况只在 collect-chase 里选
     const modeMatches = (recipe: Recipe): boolean => {
+    if (brief.mode === 'parkour') return recipe.runtimeVersion === 'parkour@1';
     if (brief.mode === 'shooter') return recipe.runtimeVersion === 'survive-shooter@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
     return recipe.runtimeVersion === 'collect-chase@1';
   };
-  const surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
+  let surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
     && rewardSourceSatisfied(recipe, brief));
+  // 跑酷难度：明确说"断桥/悬空/更难"时选更难的那份（stableOrder 最大的跑酷配方）
+  const parkourHarder = brief.mode === 'parkour' && /(断桥|悬空|更难|更险|空档)/.test(brief.text);
+  if (parkourHarder) {
+    const parkourOnly = surviving.filter(recipe => recipe.runtimeVersion === 'parkour@1');
+    if (parkourOnly.length > 1) {
+      const hardest = Math.max(...parkourOnly.map(recipe => recipe.stableOrder));
+      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'parkour@1' || recipe.stableOrder === hardest);
+    }
+  }
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) {
@@ -143,11 +161,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     const guardLeft = Math.max(0, left.defaults.counts.guard - minimumGuard);
     const guardRight = Math.max(0, right.defaults.counts.guard - minimumGuard);
     if (guardLeft !== guardRight) return guardLeft - guardRight;
-    if (left.defaults.rules.guards.speed !== right.defaults.rules.guards.speed) {
-      return left.defaults.rules.guards.speed - right.defaults.rules.guards.speed;
+    if (guardSpeed(left) !== guardSpeed(right)) {
+      return guardSpeed(left) - guardSpeed(right);
     }
-    if (left.defaults.rules.guards.detectRadius !== right.defaults.rules.guards.detectRadius) {
-      return left.defaults.rules.guards.detectRadius - right.defaults.rules.guards.detectRadius;
+    if (guardDetect(left) !== guardDetect(right)) {
+      return guardDetect(left) - guardDetect(right);
     }
     if (left.stableOrder !== right.stableOrder) return left.stableOrder - right.stableOrder;
     return left.recipeId < right.recipeId ? -1 : 1;
@@ -161,11 +179,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     const guardLeft = Math.max(0, left.defaults.counts.guard - minimumGuard);
     const guardRight = Math.max(0, right.defaults.counts.guard - minimumGuard);
     if (guardLeft !== guardRight) return guardLeft - guardRight;
-    if (left.defaults.rules.guards.speed !== right.defaults.rules.guards.speed) {
-      return left.defaults.rules.guards.speed - right.defaults.rules.guards.speed;
+    if (guardSpeed(left) !== guardSpeed(right)) {
+      return guardSpeed(left) - guardSpeed(right);
     }
-    if (left.defaults.rules.guards.detectRadius !== right.defaults.rules.guards.detectRadius) {
-      return left.defaults.rules.guards.detectRadius - right.defaults.rules.guards.detectRadius;
+    if (guardDetect(left) !== guardDetect(right)) {
+      return guardDetect(left) - guardDetect(right);
     }
     if (left.stableOrder !== right.stableOrder) return left.stableOrder - right.stableOrder;
     return left.recipeId < right.recipeId ? -1 : 1;
@@ -228,10 +246,11 @@ export function modifiersFor(catalogue: Catalogue, brief: Brief, recipe: Recipe)
   const emitted: string[] = [];
   const has = (id: string): boolean => catalogue.modifiers.some((modifier: Modifier) => modifier.modifierId === id);
   const numericCounts = brief.counts.guard !== undefined || brief.counts.normal !== undefined || brief.counts.high !== undefined;
-  const isSurvive = recipe.runtimeVersion === 'survive@1';
+  const isSurvive = recipe.runtimeVersion !== 'collect-chase@1';
   const goalNeedsCounts = !isSurvive && brief.goal !== undefined && (() => {
     const { counts, rules } = recipe.defaults;
-    const rewards = (rules as { rewards: { normalValue: number; highValue: number } }).rewards;
+    const rewards = (rules as { rewards?: { normalValue: number; highValue: number } }).rewards;
+    if (rewards === undefined) return false;
     return counts.normal * rewards.normalValue + counts.high * rewards.highValue < brief.goal;
   })();
   if (numericCounts || goalNeedsCounts || brief.forbiddenKinds.length > 0) emitted.push('MOD-COUNTS');

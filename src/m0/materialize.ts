@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type Document, type Entity, type EntityKind, type SurviveRules,
+  type BulletRules, type CollectChaseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -372,6 +372,71 @@ export function materializeSurvive(
   };
 }
 
+
+/** 跑酷（parkour@1）：平台来自配方，玩家站在第一个平台上方。 */
+export function materializeParkour(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as ParkourRules;
+  const platforms = (recipe.defaults.platforms ?? []).map(platform => ({ ...platform }));
+  if (platforms.length === 0) throw new MaterializeError('E_NO_PLATFORM', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.parkour.moveSpeed']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const rules: ParkourRules = {
+    parkour: {
+      ...baseRules.parkour,
+      ...(brief.speed === undefined ? {} : { moveSpeed: brief.speed }),
+    },
+  };
+  // 玩家站在第一个平台的左端上方，保证不会被平台卡住
+  // 起始平台 = 最靠下（y 最大）、最靠左的那块，即地面起点
+  const sortedPlatforms = [...platforms].sort((left, right) => (right.y - left.y) || (left.x - right.x));
+  const first = sortedPlatforms[0];
+  if (first === undefined) throw new MaterializeError('E_NO_PLATFORM', recipe.recipeId);
+  const playerStart = { id: 'p', kind: 'player' as const, x: Math.round(first.x + 40), y: Math.round(first.y - 30) };
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'parkour@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '跳过平台，跑到终点。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [playerStart],
+        platforms: [...platforms].sort((left, right) => (left.id < right.id ? -1 : 1)),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: 0, totalScore: 0, changedCounts: false, changedValues: false, steps: [`platforms=${platforms.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 export function materialize(
   catalogue: Catalogue, brief: Brief, decision: Decision, options: MaterializeOptions = {},
 ): MaterializeResult {
@@ -382,6 +447,9 @@ export function materialize(
   if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
+  if (recipe.runtimeVersion === 'parkour@1') {
+    return materializeParkour(catalogue, brief, decision, recipe, writeSet, options);
+  }
   if (recipe.runtimeVersion !== 'collect-chase@1') {
     return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);
   }

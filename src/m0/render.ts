@@ -82,7 +82,9 @@ const TAU = Math.PI * 2;
 const SURVIVE = DOC.runtimeVersion === 'survive@1' || DOC.runtimeVersion === 'survive-shooter@1';
 const SURVIVE_SECONDS = SURVIVE ? DOC.project.rules.survive.seconds : 0;
 const SHOOTER = DOC.runtimeVersion === 'survive-shooter@1';
-const stepTick = SURVIVE ? stepSurvive : stepRun;
+const PARKOUR = DOC.runtimeVersion === 'parkour@1';
+const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
+const stepTick = PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
 const ZOOM = 2;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
@@ -93,7 +95,8 @@ function rehydrate(snapshot) {
   return {
     document: DOC, context: snapshot.context, options: snapshot.options, tick: snapshot.tick, status: snapshot.status,
     positions, collectedIds: new Set(snapshot.collectedIds), chasingGuardIds: new Set(snapshot.chasingGuardIds),
-    score: snapshot.score, terminal: snapshot.terminal, projectiles: snapshot.projectiles || [], lastEventSequence: snapshot.lastEventSequence,
+    score: snapshot.score, terminal: snapshot.terminal, projectiles: snapshot.projectiles || [],
+    velocityY: snapshot.velocityY || 0, onGround: snapshot.onGround === true, lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
 }
@@ -280,6 +283,17 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  // 平台（跑酷）：圆角矩形 + 顶部高光，让孩子一眼看出「能站的地方」
+  for (const platform of PLATFORMS) {
+    const radius = 6;
+    ctx.fillStyle = COLORS_ART.bodyDark || '#8A5A36';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(platform.x, platform.y, platform.w, platform.h, radius);
+    else ctx.rect(platform.x, platform.y, platform.w, platform.h);
+    ctx.fill();
+    ctx.fillStyle = COLORS_ART.straw || '#E8B44A';
+    ctx.fillRect(platform.x, platform.y, platform.w, Math.min(4, platform.h));
+  }
   // 背景网格点：让孩子有"地面"感，纯代码、无素材
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
   for (let gx = 40; gx < DOC.project.scene.width; gx += 80) {
@@ -352,6 +366,18 @@ function draw() {
   if (hitFlash > 0) hitFlash -= 1;
   const elapsed = state.tick / 60;
   const terminalText = state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason);
+  if (PARKOUR) {
+    const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+    const point = player ? state.positions.get(player.id) : null;
+    const goalX = DOC.project.rules.parkour.goalX;
+    const progress = point ? Math.max(0, Math.min(100, Math.round(point.x / goalX * 100))) : 0;
+    hud.textContent = '终点 ' + goalX + ' · 已跑 ' + (point ? Math.round(point.x) : 0) + '（' + progress + '%）' +
+      (paused ? ' · 已暂停' : '') + terminalText;
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，用方向键左右移动，上键/W/空格跳。' : '进行中…';
+    return;
+  }
   hud.textContent = SURVIVE
     ? '坚持 ' + elapsed.toFixed(1) + ' / ' + SURVIVE_SECONDS + ' 秒' + (paused ? ' · 已暂停' : '') + terminalText
     : '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +

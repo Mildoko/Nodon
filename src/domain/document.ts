@@ -41,6 +41,20 @@ export function validateDocument(input: unknown): DocumentValidation {
     if (rules.goal.targetScore > rules.rewards.highValue * counts.high + rules.rewards.normalValue * counts.normal && counts.normal + counts.high === 0) {
       // 无奖励时目标分必然不可达，交给 playability 报 E_NO_REWARD
     }
+  } else if (doc.runtimeVersion === 'parkour@1') {
+    const scene = doc.project.scene as { platforms?: { id: string; x: number; y: number; w: number; h: number }[] };
+    const platforms = scene.platforms ?? [];
+    if (platforms.length === 0) add('E_NO_PLATFORM', '/project/scene/platforms', 'parkour 至少需要一个平台');
+    const ids = new Set<string>();
+    for (const [index, platform] of platforms.entries()) {
+      if (ids.has(platform.id)) add('E_DUPLICATE_ID', `/project/scene/platforms/${index}/id`, 'Platform ID must be unique');
+      ids.add(platform.id);
+      if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) {
+        add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform must use safe integers');
+      }
+      if (platform.w <= 0 || platform.h <= 0) add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform size must be positive');
+    }
+    if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
   } else if (doc.runtimeVersion === 'survive@1' || doc.runtimeVersion === 'survive-shooter@1') {
     // 生存模式：必须有威胁，否则"活下来"没有意义
     if (counts.guard < 1) add('E_NO_THREAT', '/project/scene/entities', 'survive 模式至少需要 1 个守卫');
@@ -62,6 +76,11 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
   const { entities } = valid.document.project.scene;
   const errors: ValidationError[] = [];
   let totalScore = 0, rewardCount = 0;
+  if (valid.document.runtimeVersion === 'parkour@1') {
+    const platforms = (valid.document.project.scene as { platforms?: unknown[] }).platforms ?? [];
+    if (platforms.length === 0) errors.push({ code: 'E_NO_PLATFORM', path: '/project/scene/platforms', message: '跑酷至少需要一个平台' });
+    return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
+  }
   if (valid.document.runtimeVersion === 'survive@1' || valid.document.runtimeVersion === 'survive-shooter@1') {
     // 生存模式的可玩性 = 有威胁（守卫数量已由结构校验保证）
     return { playable: true, totalScore: 0, rewardCount: 0, errors };
