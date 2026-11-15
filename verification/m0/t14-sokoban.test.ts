@@ -341,3 +341,18 @@ test('T14-06 冷却时钟：moveTicks 决定一秒走几格，和渲染帧率无
   const moved = ([...state.positions.values()][0]!.x - startX) / 60;
   assert.equal(moved, Math.floor(60 / rules.moveTicks), `一秒到位 ${moved} 格，期望 ${Math.floor(60 / rules.moveTicks)}`);
 });
+
+test('T14-07 无守卫玩法族里"轻松/紧张"这类压力标签不构成矛盾（回归：曾被判成自相矛盾）', () => {
+  // 真实踩到的：模型对"做一个推箱子游戏，三个箱子，有点难"回了 softTags=['relaxed']，
+  // 而推箱子配方在 softWeights 里没有分，于是被误判成 contradiction。
+  const brief = { ...parseBrief('做一个推箱子游戏，三个箱子，有点难'), softTags: ['relaxed'] as const };
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'proceed', `无守卫玩法族不该因为压力标签没分就澄清：${decision.reasonCode ?? ''}`);
+  assert.equal(decision.recipeId, 'RCP-SOKOBAN-HARD');
+  // 放宽范围必须严格受限：只豁免"压力/轻松"这类对无守卫族无意义的标签，
+  // 其它标签（例如只在收集族有分的 rhythm）在跑酷族里仍然算"要求落不了地"，必须澄清。
+  const parkourOnly = { ...parseBrief('做一个跑酷游戏'), softTags: ['rhythm'] as const };
+  const parkourDecision = select(catalogue, parkourOnly);
+  assert.equal(parkourDecision.action, 'clarify', '除压力标签外，无落点标签仍要澄清');
+  assert.equal(parkourDecision.reasonCode, 'contradiction');
+});

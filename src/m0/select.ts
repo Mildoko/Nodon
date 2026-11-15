@@ -165,8 +165,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
 
   const scores = softScores(catalogue, brief, surviving);
   // relaxed 可由 MOD-RELAXED-GUARDS 在有守卫配方上落地，故不参与“软分全 0”冲突判定
+  // 没有守卫的玩法族（跑酷/守卫战/推箱子）里，"轻松/紧张"这类压力标签根本没有落点，
+  // 不该因为它没分就判矛盾——那会把"做一个推箱子游戏，三个箱子，有点难"判成自相矛盾。
+  const guardlessFamily = surviving.every(recipe => recipe.signature.guards.max === 0);
   const relaxableByModifier = (brief.softTags.includes('relaxed') || brief.gentlePressure)
-    && surviving.some(recipe => recipe.signature.guards.max >= 1);
+    && (guardlessFamily || surviving.some(recipe => recipe.signature.guards.max >= 1));
   const effectiveTags = (brief.softTags as readonly string[]).filter(tag => !(tag === 'relaxed' && relaxableByModifier));
   const hasPreferences = effectiveTags.length > 0 || (brief.primaryExperience !== undefined && brief.primaryExperience !== 'relaxed');
   // 排序仍用全量 soft 分；冲突判定只用“没有 modifier 兜底”的偏好
