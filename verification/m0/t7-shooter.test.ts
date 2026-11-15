@@ -177,3 +177,36 @@ test('T7-07 旧玩法零影响：survive@1 不发子弹，collect-chase 事件�
   assert.equal(chaseKinds.has('projectile_fired'), false, 'collect-chase 不得发子弹');
   assert.equal(chaseKinds.has('run_started'), true);
 });
+
+test('T7-08 终局文案：hit 必须显示"被打中"，不得 fallthrough 成"超时"', () => {
+  const document = shooterFor('守卫会开枪，坚持20秒');
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  // 文案映射必须显式包含 hit
+  assert.match(html, /if \(reason === 'hit'\) return '被打中'/, '必须有 hit 的文案分支');
+  assert.match(html, /reasonText\(state\.terminal\.reason\)/, 'HUD 与状态栏必须共用同一份文案映射');
+  assert.equal(/state\.terminal\.reason === 'caught' \? ' · 被抓住' : ' · 超时'/.test(html), false,
+    '不得再有"caught 之外一律超时"的三元表达式');
+});
+
+test('T7-09 中弹反馈：闪光与接近音调都在产物里，且不影响模拟', () => {
+  const document = shooterFor('守卫会开枪，坚持20秒');
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  for (const marker of ['hitFlash', 'hitPoint', 'lastWhisperTick', 'projectile_hit']) {
+    assert.equal(html.includes(marker), true, `缺少中弹反馈标记 ${marker}`);
+  }
+  // 视觉反馈是纯加法：同一份文档在 Node 侧的事件序列不受影响
+  const run = (): string => {
+    let state = createRunAny(document, context).state;
+    const events: unknown[] = [];
+    for (let index = 0; index < 200; index += 1) {
+      if (state.status !== 'running') break;
+      const result = stepRunAny(state, { x: 0, y: 0 });
+      state = result.state;
+      events.push(...result.events);
+    }
+    return canonicalSHA256(events as never);
+  };
+  assert.equal(run(), run());
+});

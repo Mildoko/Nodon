@@ -114,13 +114,36 @@ function refreshHeld() {
   held = { x: Math.sign(x), y: Math.sign(y) };
   if (held.x !== 0 || held.y !== 0) facing = { x: held.x, y: held.y };
 }
+// 终局原因 → 中文（hit 曾经 fallthrough 成"超时"，这是本次修的 bug）
+function reasonText(reason) {
+  if (reason === 'survived') return '活下来了';
+  if (reason === 'win') return '达成目标';
+  if (reason === 'hit') return '被打中';
+  if (reason === 'caught') return '被抓住';
+  return '超时';
+}
+let hitFlash = 0;
+let hitPoint = null;
+let lastWhisperTick = -100;
 function tickOnce(direction) {
   if (state.status !== 'running') return null;
   const result = stepTick(state, direction);
   state = result.state;
   if (result.events.length > 0) {
     events = events.concat(result.events);
-    for (const event of result.events) playEventSound(event);
+    for (const event of result.events) {
+      playEventSound(event);
+      // 中弹：记录命中点并闪一下（纯视觉，不影响模拟）
+      if (event.kind === 'projectile_hit') {
+        hitFlash = 14;
+        hitPoint = { x: event.actualValues.bulletX, y: event.actualValues.bulletY };
+      }
+      if (event.kind === 'round_ended' && event.actualValues.reason === 'caught') {
+        const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+        const point = player ? state.positions.get(player.id) : null;
+        if (point) { hitFlash = 14; hitPoint = { x: point.x, y: point.y }; }
+      }
+    }
   }
   return result;
 }
@@ -296,22 +319,46 @@ function draw() {
     ctx.globalAlpha = 1;
     ctx.beginPath(); ctx.arc(projectile.x, projectile.y, bulletRadius, 0, TAU); ctx.fill();
   }
+  // 命中闪光（世界坐标内绘制，跟着 2× 相机放大）
+  if (hitFlash > 0 && hitPoint) {
+    const ratio = hitFlash / 14;
+    ctx.globalAlpha = ratio * 0.55;
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath(); ctx.arc(hitPoint.x, hitPoint.y, 26 + (1 - ratio) * 34, 0, TAU); ctx.fill();
+    ctx.globalAlpha = ratio;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(hitPoint.x, hitPoint.y, 10 * ratio, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // 子弹接近提示：越近音调越高（纯音频提示，不改模拟）
+  if (SHOOTER && state.status === 'running' && state.projectiles.length > 0) {
+    const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+    const point = player ? state.positions.get(player.id) : null;
+    if (point) {
+      let nearest = Infinity;
+      for (const projectile of state.projectiles) {
+        const dx = projectile.x - point.x, dy = projectile.y - point.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < nearest) nearest = distance;
+      }
+      if (nearest < 150 && state.tick - lastWhisperTick >= 7) {
+        lastWhisperTick = state.tick;
+        const closeness = 1 - nearest / 150;
+        blip(520 + closeness * 460, 520 + closeness * 460, 0.035, 'sine', 0.05 + closeness * 0.05);
+      }
+    }
+  }
+  if (hitFlash > 0) hitFlash -= 1;
   const elapsed = state.tick / 60;
-  const terminalText = state.terminal === null ? '' :
-    state.terminal.reason === 'win' ? ' · 达成目标' :
-    state.terminal.reason === 'survived' ? ' · 活下来了' :
-    state.terminal.reason === 'caught' ? ' · 被抓住' : ' · 超时';
+  const terminalText = state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason);
   hud.textContent = SURVIVE
     ? '坚持 ' + elapsed.toFixed(1) + ' / ' + SURVIVE_SECONDS + ' 秒' + (paused ? ' · 已暂停' : '') + terminalText
     : '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
       ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') + terminalText;
   if (!DOC_INTACT) return; // 完整性错误提示优先，不被每帧状态覆盖
   if (state.terminal) {
-    const reasonText = state.terminal.reason === 'survived' ? '活下来了' :
-      state.terminal.reason === 'win' ? '达成目标' :
-      state.terminal.reason === 'caught' ? '被抓住' : '超时';
-    status.textContent = '本局结束（' + reasonText + '）。按 R 重来。';
+    status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
   }
   else status.textContent = paused ? '点击「开始/继续」后可用方向键或 WASD 移动。' : '进行中…';
 }
