@@ -6,6 +6,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/interpret.js';
 import { applyChipEditsSafe, buildIntentView, levelSnapshotOf } from '../../dist-m0/src/m1/intent-view.js';
 import { buildAiCard } from '../../dist-m0/src/m1/ai-card.js';
+import { buildAuditQuiz } from '../../dist-m0/src/m1/audit-quiz.js';
 import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
@@ -65,11 +66,16 @@ const server = createServer(async (request, response) => {
       // 意图视图一律返回：即使这版没生成，也要让孩子看到"AI 理解成了什么、为什么没成"
       const intent = buildIntentView(catalogue, brief, decision, droppedDetails ?? [], restated ?? []);
       const aiCard = buildAiCard({ brief, decision, model, dropped: droppedDetails ?? [], restated: restated ?? [], catalogue });
+      // 审核挑战：只有当程序真的丢掉了一条"模型编的"东西时才出题
+      const audit = buildAuditQuiz({
+        brief, model, dropped: droppedDetails ?? [], catalogue,
+        ...(decision.recipeId === undefined ? {} : { recipeId: decision.recipeId }),
+      });
       if (decision.action !== 'proceed') {
         return reply(200, {
           ok: false,
           reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）`,
-          intent, brief, aiCard,
+          intent, brief, aiCard, audit,
         });
       }
       const { document, record } = materialize(catalogue, brief, decision);
@@ -80,7 +86,7 @@ const server = createServer(async (request, response) => {
       const summary = `${record.recipeId}（${document.runtimeVersion}）`;
       console.log(`[generate] ${text} → ${summary}${dropped.length ? ' 丢弃:' + dropped.join(',') : ''}`);
       // 把"AI 的理解"一起返回：标签 + 程序给出的理由 + 被忽略的字段
-      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief, aiCard });
+      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief, aiCard, audit });
     } catch (error) {
       console.error('[generate] 失败', error);
       return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 160) });

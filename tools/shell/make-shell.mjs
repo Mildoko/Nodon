@@ -95,6 +95,11 @@ const html = `<!DOCTYPE html>
            padding:8px 10px; border:3px solid #3B2A1A; display:none; }
   .status.on{ display:block; }
   /* 意图面板：AI 的理解摊开给孩子看，还能改 */
+  #auditbox{ background:#FFF4E5; }
+  #auditbox .opt{ cursor:pointer; }
+  #auditbox .opt.correct{ background:#DCFCE7; border-color:#16A34A; }
+  #auditbox .opt.wrong{ background:#FEE2E2; border-color:#DC2626; }
+  #auditbox .opt:disabled{ cursor:default; }
   .aibox{ margin-top:12px; border:3px solid #3B2A1A; background:#EAF6FF; padding:12px; display:none; }
   .aibox.on{ display:block; }
   .aibox h3{ margin:0 0 6px; font-size:15px; color:#0B3B5A; }
@@ -141,6 +146,13 @@ const html = `<!DOCTYPE html>
     <button id="go">生成游戏</button>
   </div>
   <div class="status" id="status"></div>
+  <div class="aibox" id="auditbox">
+    <h3>审核挑战 · 找出 AI 编的那一条</h3>
+    <p id="audit-question"></p>
+    <div class="chips" id="audit-options"></div>
+    <p id="audit-result"></p>
+    <p class="hint" id="audit-score"></p>
+  </div>
   <div class="aibox" id="aibox">
     <h3 id="ai-title">AI 知识卡</h3>
     <div id="ai-concept"></div>
@@ -245,6 +257,57 @@ const aiTitle = document.getElementById('ai-title');
 const aiConcept = document.getElementById('ai-concept');
 const aiEvidence = document.getElementById('ai-evidence');
 const aiTask = document.getElementById('ai-task');
+// ---- 审核挑战：把"AI 会瞎说"变成一关 ----
+const auditBox = document.getElementById('auditbox');
+const auditQuestion = document.getElementById('audit-question');
+const auditOptions = document.getElementById('audit-options');
+const auditResult = document.getElementById('audit-result');
+const auditScore = document.getElementById('audit-score');
+const AUDIT_KEY = 'nodon.audit.v1';
+function auditStats() {
+  try { return JSON.parse(window.localStorage.getItem(AUDIT_KEY) || '{"caught":0,"tried":0}'); }
+  catch (error) { return { caught: 0, tried: 0 }; }
+}
+function auditRecord(caught) {
+  const stats = auditStats();
+  stats.tried += 1;
+  if (caught) stats.caught += 1;
+  try { window.localStorage.setItem(AUDIT_KEY, JSON.stringify(stats)); } catch (error) { /* 忽略 */ }
+  return stats;
+}
+function renderAudit(quiz) {
+  if (!quiz) { auditBox.className = 'aibox'; return; }
+  auditQuestion.textContent = quiz.question;
+  auditResult.textContent = '';
+  auditOptions.textContent = '';
+  let answered = false;
+  for (const option of quiz.options) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip opt';
+    button.textContent = option.text;
+    button.addEventListener('click', () => {
+      if (answered) return;
+      answered = true;
+      const correct = option.fabricated;
+      button.classList.add(correct ? 'correct' : 'wrong');
+      // 全选后把正确的那条标出来，并给出理由
+      for (const [index, other] of quiz.options.entries()) {
+        const node = auditOptions.children[index];
+        if (node) {
+          node.disabled = true;
+          if (other.fabricated) node.classList.add('correct');
+        }
+      }
+      const right = quiz.options.find(item => item.fabricated);
+      auditResult.textContent = (correct ? '抓到了！' : '不是这条。') + (right ? ' 正确的那条是「' + right.text + '」：' + right.explain : '');
+      const stats = auditRecord(correct);
+      auditScore.textContent = '你一共抓到 ' + stats.caught + ' / ' + stats.tried + ' 次。' + quiz.concept;
+    });
+    auditOptions.appendChild(button);
+  }
+  auditBox.className = 'aibox on';
+}
 function renderAiCard(card) {
   if (!card) { aiBox.className = 'aibox'; return; }
   aiTitle.textContent = 'AI 知识卡 · ' + card.title;
@@ -416,12 +479,14 @@ go.addEventListener('click', async () => {
       status.textContent = '没能生成：' + (payload.reason ?? payload.error ?? '未知原因');
       renderIntent(payload.intent);
       renderAiCard(payload.aiCard);
+      renderAudit(payload.audit);
       go.disabled = false;
       return;
     }
     status.textContent = '完成：' + payload.summary + ' → 正在打开…';
     renderIntent(payload.intent);
     renderAiCard(payload.aiCard);
+    renderAudit(payload.audit);
     window.open(encodeURI(payload.file), '_blank', 'noopener');
     setTimeout(() => window.location.reload(), 1200);
   } catch (error) {
