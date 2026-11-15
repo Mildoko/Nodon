@@ -32,7 +32,9 @@
     "shell:build": "npm run m0:build && node tools/shell/make-shell.mjs",
     "shell": "npm run shell:build && node tools/shell/serve.mjs",
     "smoke": "npm run m0:build && node tools/smoke/browser-smoke.mjs",
-    "smoke:10": "npm run m0:build && node tools/smoke/browser-smoke.mjs --repeat 10"
+    "smoke:10": "npm run m0:build && node tools/smoke/browser-smoke.mjs --repeat 10",
+    "smoke:course": "node tools/smoke/course-smoke.mjs",
+    "smoke:all": "npm run m0:build && node tools/smoke/browser-smoke.mjs && node tools/smoke/course-smoke.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"

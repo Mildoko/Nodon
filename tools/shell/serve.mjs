@@ -7,6 +7,7 @@ import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/
 import { applyChipEditsSafe, buildIntentView, levelSnapshotOf } from '../../dist-m0/src/m1/intent-view.js';
 import { buildAiCard } from '../../dist-m0/src/m1/ai-card.js';
 import { buildAuditQuiz } from '../../dist-m0/src/m1/audit-quiz.js';
+import { checkClearRequest, checkRemix, buildGraduationCard } from '../../dist-m0/src/m1/graduation.js';
 import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
@@ -86,7 +87,10 @@ const server = createServer(async (request, response) => {
       const summary = `${record.recipeId}（${document.runtimeVersion}）`;
       console.log(`[generate] ${text} → ${summary}${dropped.length ? ' 丢弃:' + dropped.join(',') : ''}`);
       // 把"AI 的理解"一起返回：标签 + 程序给出的理由 + 被忽略的字段
-      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief, aiCard, audit });
+      return reply(200, {
+        ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief, aiCard, audit,
+        recipeId: record.recipeId, semanticHash: document.project.semanticHash,
+      });
     } catch (error) {
       console.error('[generate] 失败', error);
       return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 160) });
@@ -140,11 +144,42 @@ const server = createServer(async (request, response) => {
       console.log(`[remix] ${text} + ${JSON.stringify(edits)} → ${record.recipeId}`);
       return reply(200, {
         ok: true, file: slug + '.html', summary: `${record.recipeId}（${document.runtimeVersion}）`,
-        model: 'none', dropped: [], intent, brief, ignoredEdits, aiCard,
+        model: 'none', dropped: [], intent, brief, ignoredEdits, aiCard, recipeId: record.recipeId,
       });
     } catch (error) {
       console.error('[remix] 失败', error);
       return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 200) });
+    }
+  }
+
+  // 结业挑战判定与结业卡：逻辑只在 Node 侧有一份（页面不复制规则）
+  if (request.method === 'POST' && url.pathname === '/grade') {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) { chunks.push(chunk); size += chunk.length; if (size > 16384) break; }
+    let payload = {};
+    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* ignore */ }
+    const reply = (code, body) => { response.writeHead(code, { 'Content-Type': MIME['.json'] }); response.end(JSON.stringify(body)); };
+    try {
+      if (payload.kind === 'clear') {
+        return reply(200, checkClearRequest(String(payload.text ?? ''), String(payload.expected ?? '')));
+      }
+      if (payload.kind === 'remix') {
+        return reply(200, checkRemix(String(payload.text ?? ''), payload.edits ?? {}, String(payload.expected ?? '')));
+      }
+      if (payload.kind === 'card') {
+        const card = buildGraduationCard({
+          unitsDone: Number(payload.unitsDone ?? 0), unitsTotal: Number(payload.unitsTotal ?? 0),
+          auditCaught: Number(payload.auditCaught ?? 0), auditTried: Number(payload.auditTried ?? 0),
+          graduated: payload.graduated === true,
+          scoreMoves: Number(payload.scoreMoves ?? 0), scoreTicks: Number(payload.scoreTicks ?? 0),
+          gameSemanticHash: String(payload.gameSemanticHash ?? `sha256:${'0'.repeat(64)}`),
+        });
+        return reply(200, card);
+      }
+      return reply(400, { pass: false, reason: 'unknown grade kind' });
+    } catch (error) {
+      return reply(500, { pass: false, reason: String(error.code ?? error.message).slice(0, 160) });
     }
   }
 

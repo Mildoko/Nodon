@@ -1,0 +1,29 @@
+{
+  "version": "nodon-graduation@1",
+  "note": "五课之后的结业挑战：三题都靠程序判定对错，不靠人看。第二题的选项来自一次真实的 E4B 输出（fixture 原样保存）。",
+  "tasks": [
+    {
+      "id": "C1",
+      "title": "第一题 · 说清楚",
+      "prompt": "写一句能让它直接做出「3 个箱子的推箱子」的话（不要用它反问）。",
+      "hint": "提示：要包含「做什么 + 一个具体限制」。",
+      "expect": { "kind": "recipe", "recipeId": "RCP-SOKOBAN-HARD" }
+    },
+    {
+      "id": "C2",
+      "title": "第二题 · 抓幻觉",
+      "prompt": "下面是一次真实的模型输出被拆开的样子。点出哪一条是模型自己编的。",
+      "fixtureModel": "{\"mode\":\"sokoban\",\"goal\":0,\"normalValue\":0,\"highValue\":0,\"speed\":0,\"detectRadius\":0,\"timerEnabled\":false,\"timerLimit\":0,\"counts\":{\"guard\":0,\"normal\":0,\"high\":0},\"seconds\":0,\"waves\":0,\"softTags\":[],\"presentation\":{\"themeId\":\"theme_snack\"},\"unsupported\":\"physics\"}",
+      "fixtureText": "做一个推箱子游戏",
+      "expect": { "kind": "fabricatedField", "field": "unsupported" }
+    },
+    {
+      "id": "C3",
+      "title": "第三题 · 你来改",
+      "prompt": "从一个「2 个箱子的推箱子」开始，只用改标签的方式，把它变成「3 个箱子」。",
+      "startText": "做一个推箱子游戏",
+      "startEdits": {},
+      "expect": { "kind": "recipe", "recipeId": "RCP-SOKOBAN-HARD" }
+    }
+  ]
+}

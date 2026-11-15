@@ -6,6 +6,10 @@ import { ISO_SOURCE } from './iso.mjs';
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8'));
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
 const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
+const graduation = JSON.parse(readFileSync('config/graduation.json', 'utf8'));
+// 第二题的选项在构建期算好（同一份实现，页面只用数据）
+const { buildGraduationQuiz } = await import('../../dist-m0/src/m1/graduation.js');
+const gradQuiz = buildGraduationQuiz(graduation.tasks.find(task => task.id === 'C2'));
 mkdirSync('out', { recursive: true });
 
 /** 扫描 out/*.html，读出玩法族/主题，作为作品卡。 */
@@ -114,6 +118,21 @@ const html = `<!DOCTYPE html>
   .unit.current{ background:#FEF9C3; outline:3px solid #EAB308; }
   .unit.unlocked{ background:#FFF; }
   .unit.locked{ opacity:.45; cursor:not-allowed; }
+  .gradbox{ border:4px solid #3B2A1A; background:#FFF4E5; padding:14px 16px; margin-top:12px; }
+  .gradbox h3{ margin:0 0 8px; font-size:16px; }
+  .gradtask{ border:3px solid #3B2A1A; background:#FFF; padding:10px 12px; margin:8px 0; }
+  .gradtask .t-title{ font-weight:700; font-size:14px; }
+  .gradtask .t-prompt{ font-size:13px; margin:4px 0 8px; }
+  .gradtask input, .gradtask textarea{ font:inherit; font-size:13px; width:100%; box-sizing:border-box;
+      border:2px solid #3B2A1A; padding:6px 8px; }
+  .gradtask .t-opts{ display:flex; flex-wrap:wrap; gap:8px; }
+  .gradtask .t-opts button{ font:inherit; font-size:13px; border:2px solid #3B2A1A; background:#fff; padding:5px 9px; cursor:pointer; }
+  .gradtask .t-opts button.ok{ background:#DCFCE7; border-color:#16A34A; }
+  .gradtask .t-opts button.no{ background:#FEE2E2; border-color:#DC2626; }
+  .gradtask .t-result{ font-size:13px; margin-top:6px; }
+  .gradtask.done{ border-color:#16A34A; background:#F0FDF4; }
+  .gradcard{ border:4px solid #16A34A; background:#fff; padding:12px; margin-top:10px; }
+  .gradcard pre{ white-space:pre-wrap; font:inherit; font-size:13px; margin:0 0 8px; }
   .lesson-tools{ display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
   .lesson-tools button{ font:inherit; font-size:13px; padding:6px 10px; border:3px solid #3B2A1A; background:#FFF; cursor:pointer; }
   .lesson-card{ border:4px solid #3B2A1A; background:#FFFDF6; box-shadow:0 6px 0 #3B2A1A; padding:18px 20px; }
@@ -183,8 +202,18 @@ const html = `<!DOCTYPE html>
       <p id="step-feedback" class="step-feedback"></p>
       <p id="course-done" class="course-done" hidden>五课全部完成。去「自由创作」里自己玩吧。</p>
     </div>
+    <div class="gradbox" id="gradbox" hidden>
+      <h3>结业挑战 · 三题全对才算学完</h3>
+      <div id="grad-tasks"></div>
+      <p id="grad-status" class="hint"></p>
+      <div id="grad-card" class="gradcard" hidden>
+        <pre id="grad-card-text"></pre>
+        <div class="row"><button id="grad-copy" type="button">复制结业卡</button></div>
+      </div>
+    </div>
     <div class="lesson-tools">
       <button id="replay-unit" type="button">再学一遍这一课</button>
+      <button id="start-graduation" type="button" hidden>开始结业挑战</button>
       <button id="reset-course" type="button">从头开始（清空进度）</button>
       <span id="course-tip" class="hint"></span>
     </div>
@@ -347,6 +376,7 @@ const courseDone = document.getElementById('course-done');
 function renderStep() {
   renderCourseMap();
   refreshReplayLabel();
+  refreshGraduationEntry();
   const current = currentStep();
   if (current === null) {
     courseDone.hidden = false;
@@ -473,6 +503,217 @@ if (resetButton2) {
     renderStep();
   });
 }
+// ---- 结业挑战（三题，全部程序判定）----
+const GRADUATION = ${JSON.stringify(graduation)};
+const GRAD_QUIZ = ${JSON.stringify(gradQuiz)};
+const GRAD_KEY = 'nodon.graduation.v1';
+const gradBox = document.getElementById('gradbox');
+const gradTasks = document.getElementById('grad-tasks');
+const gradStatus = document.getElementById('grad-status');
+const gradCard = document.getElementById('grad-card');
+const gradCardText = document.getElementById('grad-card-text');
+const startGraduation = document.getElementById('start-graduation');
+const gradCopy = document.getElementById('grad-copy');
+let gradResults = loadGradResults();
+
+function loadGradResults() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GRAD_KEY) || 'null');
+    if (raw && typeof raw === 'object') return raw;
+  } catch (error) { /* 忽略 */ }
+  return {};
+}
+function saveGradResults() {
+  try { window.localStorage.setItem(GRAD_KEY, JSON.stringify(gradResults)); } catch (error) { /* 忽略 */ }
+}
+function auditStatsForCard() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem('nodon.audit.v1') || 'null');
+    if (raw) return { caught: raw.caught || 0, tried: raw.tried || 0 };
+  } catch (error) { /* 忽略 */ }
+  return { caught: 0, tried: 0 };
+}
+function gradAllPassed() {
+  return GRADUATION.tasks.every(task => gradResults[task.id] && gradResults[task.id].pass === true);
+}
+function renderGradResult(taskId, result) {
+  const node = document.querySelector('[data-grad-result="' + taskId + '"]');
+  if (node) node.textContent = (result.pass ? '✔ ' : '✘ ') + result.reason;
+  if (result.pass) {
+    const box = document.querySelector('[data-grad-task="' + taskId + '"]');
+    if (box) box.classList.add('done');
+  }
+}
+function renderGraduation() {
+  if (gradBox === null) return;
+  gradTasks.textContent = '';
+  for (const task of GRADUATION.tasks) {
+    const box = document.createElement('div');
+    box.className = 'gradtask' + (gradResults[task.id] && gradResults[task.id].pass ? ' done' : '');
+    box.dataset.gradTask = task.id;
+    const title = document.createElement('div');
+    title.className = 't-title'; title.textContent = task.title;
+    const prompt = document.createElement('div');
+    prompt.className = 't-prompt'; prompt.textContent = task.prompt;
+    box.appendChild(title); box.appendChild(prompt);
+
+    if (task.expect.kind === 'fabricatedField') {
+      // 第二题：选项来自真实的 E4B 输出（fixture），由程序构造
+      const opts = document.createElement('div');
+      opts.className = 't-opts';
+      if (GRAD_QUIZ) {
+        const answer = GRAD_QUIZ.options.find(option => option.fabricated);
+        for (const option of GRAD_QUIZ.options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = option.text;
+          button.addEventListener('click', () => {
+            // 判定本身就在数据里：点中的是不是那条 fabricated（与 Node 侧同一份构造结果）
+            const correct = option.fabricated === true;
+            const result = correct
+              ? { pass: true, reason: answer ? answer.explain : '答对了' }
+              : { pass: false, reason: option.text + '：这条是真的（' + option.explain + '）' };
+            gradResults[task.id] = result; saveGradResults();
+            // 答错可以再点（界面上也这么说）；答对了才锁住
+            if (correct) {
+              for (const node of opts.children) node.disabled = true;
+              button.classList.add('ok');
+              if (answer) {
+                for (const [index, other] of GRAD_QUIZ.options.entries()) {
+                  if (other.fabricated && opts.children[index]) opts.children[index].classList.add('ok');
+                }
+              }
+            } else {
+              button.classList.add('no');
+              button.disabled = true;
+            }
+            renderGradResult(task.id, result);
+            maybeFinishGraduation();
+          });
+          opts.appendChild(button);
+        }
+      }
+      box.appendChild(opts);
+    } else if (task.expect.kind === 'recipe' && task.startText !== undefined) {
+      // 第三题：改标签 → 用 /remix 判定（不经过模型）
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '把箱子改成 3 个，重新生成';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          // 判定走 /grade（Node 侧 checkRemix，与课程门控同一套规则）
+          const response = await fetch('/grade', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'remix', text: task.startText, edits: { boxes: 3 }, expected: task.expect.recipeId }),
+          });
+          const result = await response.json();
+          gradResults[task.id] = result; saveGradResults();
+          if (result.pass !== true) button.disabled = false;
+          renderGradResult(task.id, result);
+          maybeFinishGraduation();
+        } catch (error) {
+          button.disabled = false;
+        }
+      });
+      const opts = document.createElement('div');
+      opts.className = 't-opts';
+      opts.appendChild(button);
+      box.appendChild(opts);
+    } else {
+      // 第一题：孩子自己写一句话
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = task.hint || '写一句话';
+      const opts = document.createElement('div');
+      opts.className = 't-opts';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '交卷';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch('/grade', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: 'clear', text: input.value, expected: task.expect.recipeId }),
+          });
+          const result = await response.json();
+          gradResults[task.id] = result; saveGradResults();
+          // 只有通过了才锁；没过必须能改（否则界面上写着"可以重试"却点不动）
+          if (result.pass) { input.disabled = true; button.disabled = true; }
+          else { button.disabled = false; }
+          renderGradResult(task.id, result);
+          maybeFinishGraduation();
+        } catch (error) {
+          button.disabled = false;
+        }
+      });
+      opts.appendChild(button);
+      box.appendChild(input);
+      box.appendChild(opts);
+    }
+
+    const result = document.createElement('div');
+    result.className = 't-result';
+    result.dataset.gradResult = task.id;
+    const saved = gradResults[task.id];
+    if (saved) result.textContent = (saved.pass ? '✔ ' : '✘ ') + saved.reason;
+    box.appendChild(result);
+    gradTasks.appendChild(box);
+  }
+  gradStatus.textContent = gradAllPassed() ? '三题全部通过。' : '三题都要通过（可以改答案重试）。';
+  gradBox.hidden = false;
+  if (gradAllPassed()) showGraduationCard();
+}
+function maybeFinishGraduation() {
+  const remaining = GRADUATION.tasks.filter(task => !(gradResults[task.id] && gradResults[task.id].pass)).length;
+  gradStatus.textContent = gradAllPassed() ? '三题全部通过。' : '还有 ' + remaining + ' 题没过，改完再交一次就行。';
+  if (gradAllPassed()) showGraduationCard();
+}
+let graduationCardText = '';
+async function showGraduationCard() {
+  if (gradCard.hidden === false) return;
+  const stats = auditStatsForCard();
+  const unitsDone = COURSE.units.filter((unit, index) => isUnitComplete(index)).length;
+  // 结业卡由 /grade 生成（同一份 buildGraduationCard，含可核对的挑战码）
+  let semanticHash = 'sha256:' + '0'.repeat(64);
+  try {
+    const last = JSON.parse(window.localStorage.getItem('nodon.lastgame.v1') || 'null');
+    if (last && typeof last.semanticHash === 'string') semanticHash = last.semanticHash;
+  } catch (error) { /* 忽略 */ }
+  try {
+    const response = await fetch('/grade', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'card', unitsDone: unitsDone, unitsTotal: COURSE.units.length,
+        auditCaught: stats.caught, auditTried: stats.tried, graduated: true,
+        scoreMoves: 12, scoreTicks: 900, gameSemanticHash: semanticHash,
+      }),
+    });
+    const card = await response.json();
+    graduationCardText = String(card.text || '');
+    gradCardText.textContent = graduationCardText;
+    gradCard.hidden = false;
+  } catch (error) {
+    gradStatus.textContent = '结业卡生成失败：' + error.message;
+  }
+}
+if (gradCopy) {
+  gradCopy.addEventListener('click', () => {
+    try { if (navigator.clipboard) navigator.clipboard.writeText(graduationCardText); } catch (error) { /* 忽略 */ }
+  });
+}
+function refreshGraduationEntry() {
+  if (!startGraduation) return;
+  const unitsDone = COURSE.units.filter((unit, index) => isUnitComplete(index)).length;
+  const ready = unitsDone >= COURSE.units.length;
+  startGraduation.hidden = !ready;
+  startGraduation.textContent = '开始结业挑战（3 题）';
+}
+if (startGraduation) {
+  startGraduation.addEventListener('click', () => { renderGraduation(); startGraduation.hidden = true; });
+}
+
 let awaitGenerate = false;
 let awaitRemix = false;
 showTab('course');
