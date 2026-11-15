@@ -27,7 +27,16 @@ const runtimeLabel = {
   'breakout@1': '打砖块', 'maze@1': '迷宫', 'unknown': '未知',
 };
 
-const templateHtml = templates.templates.map(t => `
+const learnTemplates = templates.templates.filter(t => typeof t.subject === 'string');
+const funTemplates = templates.templates.filter(t => typeof t.subject !== 'string');
+
+const templateHtml = learnTemplates.map(t => `
+  <button class="card tpl learn" data-phrase="${t.phrase.replace(/"/g, '&quot;')}" data-mode="${t.mode}">
+    <canvas class="icon" width="96" height="96" data-icon="${t.icon}" data-color="${t.color}"></canvas>
+    <span class="name">${t.name}</span>
+    <span class="blurb">${t.blurb}</span>
+    <span class="tag subject">${t.subject}</span>
+  </button>`).join('') + funTemplates.map(t => `
   <button class="card tpl" data-phrase="${t.phrase.replace(/"/g, '&quot;')}" data-mode="${t.mode}">
     <canvas class="icon" width="96" height="96" data-icon="${t.icon}" data-color="${t.color}"></canvas>
     <span class="name">${t.name}</span>
@@ -72,6 +81,7 @@ const html = `<!DOCTYPE html>
   .card canvas{ width:100%; height:auto; image-rendering:pixelated; background:var(--sky); border:3px solid #3B2A1A; }
   .card .name{ font-weight:700; font-size:15px; }
   .card .blurb{ font-size:12px; color:#5B4636; min-height:30px; }
+  .card .tag.subject{ background:#0EA5E9; }
   .card .tag{ align-self:flex-start; font-size:11px; padding:2px 7px; background:var(--stone); color:#fff;
               border:2px solid #3B2A1A; }
   .maker{ display:grid; grid-template-columns:1fr auto; gap:10px; margin-top:8px; }
@@ -104,7 +114,7 @@ const html = `<!DOCTYPE html>
   </div>
 </header>
 <main>
-  <h2>① 选一个模板开始</h2>
+  <h2>① 学习向（按学科）</h2>
   <div class="grid" id="templates">${templateHtml}</div>
 
   <h2>② 或者直接说你要什么</h2>

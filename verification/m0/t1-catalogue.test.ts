@@ -23,21 +23,21 @@ test('T1-01 目录形状与版本冻结', () => {
   assertCatalogueShape(catalogue);
   assert.equal(catalogue.catalogueVersion, 'collect-chase-recipes@1-m0');
   assert.equal(catalogue.runtimeVersion, 'collect-chase@1');
-  assert.equal(catalogue.recipes.length, 19, '5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 2 推箱子 + 2 打砖块 + 2 迷宫');
+  assert.equal(catalogue.recipes.length, 22, '5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 4 推箱子 + 2 打砖块 + 3 迷宫');
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').length, 5);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'parkour@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'defense@1').length, 2);
-  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').length, 2);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').length, 4);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'breakout@1').length, 2);
-  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'maze@1').length, 2);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'maze@1').length, 3);
   assert.equal(catalogue.modifiers.length, 7);
   assert.equal(catalogue.layouts.length, 4);
   assert.equal(catalogue.cases.length, 53);
   assert.deepEqual(catalogue.recipes.map(r => r.recipeId),
-    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP', 'RCP-DEFENSE', 'RCP-DEFENSE-HARD', 'RCP-SOKOBAN', 'RCP-SOKOBAN-HARD', 'RCP-BREAKOUT', 'RCP-BREAKOUT-HARD', 'RCP-MAZE', 'RCP-MAZE-KEYS']);
-  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP', 'RCP-DEFENSE', 'RCP-DEFENSE-HARD', 'RCP-SOKOBAN', 'RCP-SOKOBAN-HARD', 'RCP-BREAKOUT', 'RCP-BREAKOUT-HARD', 'RCP-MAZE', 'RCP-MAZE-KEYS', 'RCP-SOKOBAN-SYMMETRY', 'RCP-SOKOBAN-TIGHT', 'RCP-MAZE-ONEWAY']);
+  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
 });
 
 test('T1-02 目录半径/世界与 domain 实际实现一致（防漂移）', () => {

@@ -1,6 +1,6 @@
 {
   "version": "nodon-templates@1",
-  "note": "面向孩子的模板：一句话就能开始。phrase 会填进生成框，mode 是期望的玩法族（用于自检）。",
+  "note": "面向孩子的模板：一句话就能开始。phrase 会填进生成框，mode 是期望的玩法族（用于自检）。；subject 字段是学习向模板的学科标签（数学/物理/逻辑/思维），休闲模板不带。",
   "templates": [
     {
       "id": "T-EXPLORE",
@@ -127,6 +127,66 @@
       "mode": "maze",
       "blurb": "先拿齐钥匙，再走到出口",
       "phrase": "迷宫，要拿钥匙才能出去"
+    },
+    {
+      "id": "T-LEARN-SYMMETRY",
+      "name": "对称推箱",
+      "icon": "crate",
+      "color": "#0EA5E9",
+      "mode": "sokoban",
+      "subject": "数学·对称",
+      "blurb": "箱子和目标左右对称：先想象翻过来的位置",
+      "phrase": "推箱子，对称的"
+    },
+    {
+      "id": "T-LEARN-TIGHT",
+      "name": "一步三思",
+      "icon": "crate",
+      "color": "#6366F1",
+      "mode": "sokoban",
+      "subject": "思维·预判",
+      "blurb": "推错一次就救不回来：想清楚再动手",
+      "phrase": "推箱子，一步三思的那种"
+    },
+    {
+      "id": "T-LEARN-KEYS",
+      "name": "条件门",
+      "icon": "maze",
+      "color": "#16A34A",
+      "mode": "maze",
+      "subject": "逻辑·条件",
+      "blurb": "先拿钥匙，门才开——「如果…就…」",
+      "phrase": "迷宫，要拿钥匙才能出去"
+    },
+    {
+      "id": "T-LEARN-ONEWAY",
+      "name": "单向通道",
+      "icon": "maze",
+      "color": "#0D9488",
+      "mode": "maze",
+      "subject": "逻辑·方向",
+      "blurb": "走廊只能走一个方向，走错要退回去",
+      "phrase": "迷宫，要走单向通道那种"
+    },
+    {
+      "id": "T-LEARN-REFLECT",
+      "name": "反射角",
+      "icon": "brick",
+      "color": "#F59E0B",
+      "mode": "breakout",
+      "subject": "物理·反射",
+      "blurb": "挡板接哪一点，决定球弹到哪里",
+      "phrase": "打砖块，我要研究反弹角度"
+    },
+    {
+      "id": "T-LEARN-MATH",
+      "name": "计时心算",
+      "icon": "clock",
+      "color": "#EC4899",
+      "mode": "collect",
+      "subject": "数学·口算",
+      "blurb": "30 秒内算清楚哪几个加到目标分",
+      "phrase": "限时30秒的收集游戏，不要守卫"
     }
   ]
 }

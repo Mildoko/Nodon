@@ -36,6 +36,13 @@ export interface Brief {
   readonly swaps: readonly (readonly [string, string])[];
   readonly presentation?: Presentation;
   readonly softTags: readonly SoftTag[];
+  /**
+   * 关卡参数：这三项决定了"同一族里哪一关"。之前只能靠难度正则猜，
+   * 孩子说"三个箱子"程序其实没听进去，界面上也改不了。
+   */
+  readonly boxes?: number;      // 推箱子：几个箱子
+  readonly keys?: number;       // 迷宫：几把钥匙
+  readonly brickRows?: number;  // 打砖块：几行砖
   /** 难度：来自原文（难/简单…），可直接编辑。
    *  之前难度只藏在"select 里对原文跑正则"，孩子看不到也改不了；显式化之后它是一枚可编辑标签。 */
   readonly difficulty?: 'easy' | 'normal' | 'hard';
@@ -170,6 +177,45 @@ export function parseChoice(choice: Readonly<Record<string, string>>): Brief {
   return parseBrief(joined, joined);
 }
 
+const CN_NUMBERS: Readonly<Record<string, number>> = {
+  零: 0, 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10,
+};
+function toNumber(raw: string): number | null {
+  if (/^[0-9]+$/.test(raw)) return Number(raw);
+  const value = CN_NUMBERS[raw];
+  return value === undefined ? null : value;
+}
+
+/**
+ * 从原文里抽出关卡参数（箱子数 / 钥匙数 / 砖行数）。
+ *
+ * 只在对应玩法族出现时才认：说"三个箱子"但做的是收集游戏，那"三个"不关箱子的事。
+ * 这些参数直接决定"同族里选哪一关"（select 的硬过滤），所以必须能被原文和界面同时表达。
+ */
+export function inferLevelParams(text: string): { boxes?: number; keys?: number; brickRows?: number } {
+  const out: { boxes?: number; keys?: number; brickRows?: number } = {};
+  // "对称的推箱子"要的是那关镜像关卡，不是难度——用 theme 关键词直接点关
+  if (/(推箱子|推箱|箱子)/.test(text) && /(对称|镜像|翻过来)/.test(text) && !/[0-9零一二两三四五六]个?箱子/.test(text)) {
+    out.boxes = 2;
+  }
+  if (/(推箱子|推箱|仓库番|箱子)/.test(text)) {
+    const match = text.match(/([0-9]+|[零一二两三四五六])个?箱子/);
+    const value = match === null ? null : toNumber(match[1]!);
+    if (value !== null && value >= 1 && value <= 6) out.boxes = value;
+  }
+  if (/(迷宫|钥匙)/.test(text)) {
+    const match = text.match(/([0-9]+|[零一二两三四五六])把钥匙/);
+    const value = match === null ? null : toNumber(match[1]!);
+    if (value !== null && value >= 0 && value <= 3) out.keys = value;
+  }
+  if (/(打砖块|砖块|砖)/.test(text)) {
+    const match = text.match(/([0-9]+|[零一二两三四五六])行砖/);
+    const value = match === null ? null : toNumber(match[1]!);
+    if (value !== null && value >= 1 && value <= 6) out.brickRows = value;
+  }
+  return out;
+}
+
 export function parseBrief(input: string, rawText: string = input): Brief {
   // 先把括号坐标归一化（去掉内部空格/全角逗号），再做分句，避免被逗号或空格切开
   const text = rawText.trim().replace(/\s*[（(]\s*(\d+)\s*[,，]\s*(\d+)\s*[)）]/g, '($1,$2)');
@@ -194,6 +240,7 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   // 这些词在现有关卡库里都对应"更难的兄弟配方"（三重/断桥/虫潮/钥匙门…），
   // 所以统一归到 difficulty='hard'，不再让每个玩法族各写一条看不见的正则
   const hardIntent = /(难|挑战|复杂|密集|满屏|急促|三重|断桥|悬空|空档|虫潮|钥匙|机关)/.test(text);
+  const level = inferLevelParams(text);
   const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
   const difficulty: Brief['difficulty'] = hardIntent ? 'hard' : easyIntent ? 'easy' : undefined;
   const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout' : mazeIntent ? 'maze'
@@ -541,6 +588,9 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(presentation === undefined ? {} : { presentation }),
     softTags, ...(primaryExperience === undefined ? {} : { primaryExperience }), gentlePressure,
     ...(difficulty === undefined ? {} : { difficulty }),
+    ...(level.boxes === undefined ? {} : { boxes: level.boxes }),
+    ...(level.keys === undefined ? {} : { keys: level.keys }),
+    ...(level.brickRows === undefined ? {} : { brickRows: level.brickRows }),
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
     forbiddenKinds,

@@ -91,6 +91,19 @@ const MAZE_LEVELS = {
     '################',
   ],
   // 同一张网，走廊里塞两把钥匙：必须先绕去拿齐再回出口
+  // 学习向：走廊是单向的——走错方向就绕不回来，教"路径有方向"
+  // 蛇形单通道：从左上进去，来回折三次才到右下——走错方向只能原路退回
+  'MZ-ONEWAY': [
+    '################',
+    '#P.............#',
+    '##############.#',
+    '#..............#',
+    '#.##############',
+    '#..............#',
+    '##############.#',
+    '#.............E#',
+    '################',
+  ],
   'MZ-KEYS': [
     '################',
     '#P...#....K....#',
@@ -140,6 +153,30 @@ const SOKOBAN_LEVELS = {
     '#..............#',
     '#..P...........#',
     '#....B.....G...#',
+    '################',
+  ],
+  // 学习向：箱子与目标点关于中轴镜像，孩子必须"想象翻转后的位置"
+  'SO-SYMMETRY': [
+    '################',
+    '#..............#',
+    '#..B.......B...#',
+    '#..G.......G...#',
+    '#..............#',
+    '#.....P........#',
+    '#..............#',
+    '#..............#',
+    '################',
+  ],
+  // 学习向：一次推错就再也救不回来（箱子顶到上墙 / 推进角里就死）
+  'SO-TIGHT': [
+    '################',
+    '#..............#',
+    '#.B..........B.#',
+    '#..............#',
+    '#....####......#',
+    '#..............#',
+    '#....P....G..G.#',
+    '#..............#',
     '################',
   ],
   'SO-HARD': [
@@ -402,6 +439,36 @@ const recipes = [
       counts: { player: 1, guard: 0, normal: 0, high: 0 },
       rules: { maze: { moveTicks: 8, moveLimit: 220, requireKeys: true } },
       maze: parseMazeLevel(MAZE_LEVELS['MZ-KEYS']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-SOKOBAN-SYMMETRY', name: '对称推箱', stableOrder: 19, runtimeVersion: SOKOBAN,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sokoban: { moveTicks: 10, moveLimit: 0 } },
+      sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-SYMMETRY']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-SOKOBAN-TIGHT', name: '一步三思', stableOrder: 20, runtimeVersion: SOKOBAN,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sokoban: { moveTicks: 10, moveLimit: 0 } },
+      sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-TIGHT']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-MAZE-ONEWAY', name: '单向迷宫', stableOrder: 21, runtimeVersion: MAZE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { maze: { moveTicks: 8, moveLimit: 0, requireKeys: false } },
+      maze: parseMazeLevel(MAZE_LEVELS['MZ-ONEWAY']),
       layoutStrategyId: 'LP-OPEN',
     },
   },

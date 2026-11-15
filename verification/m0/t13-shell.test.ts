@@ -28,7 +28,12 @@ test('T13-02 模板与作品库：数量与磁盘一致，每张卡都指向真�
   execFileSync(process.execPath, ['tools/shell/make-shell.mjs'], { stdio: 'pipe' });
   const html = readFileSync(shellPath, 'utf8');
   const templates = JSON.parse(readFileSync('config/templates.json', 'utf8')).templates;
-  assert.equal((html.match(/class="card tpl"/g) ?? []).length, templates.length, '模板卡数量必须与 config/templates.json 一致');
+  // 学习向模板的卡多一个 learn 类名，两种都要算
+  const rendered = (html.match(/class="card tpl(?: learn)?"/g) ?? []).length;
+  assert.equal(rendered, templates.length, '模板卡数量必须与 config/templates.json 一致');
+  // 学习向模板必须有学科标签，休闲模板不该有
+  const learn = templates.filter((template: { subject?: string }) => typeof template.subject === 'string');
+  assert.equal((html.match(/class="tag subject"/g) ?? []).length, learn.length, '学科标签数量必须与学习向模板一致');
   for (const template of templates) {
     assert.equal(html.includes(template.phrase.replace(/"/g, '&quot;')), true, `模板 ${template.id} 的句子未出现`);
   }

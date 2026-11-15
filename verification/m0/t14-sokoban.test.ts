@@ -169,12 +169,15 @@ function levelOf0(level: LevelShape): { col: number; row: number } {
   return { col: (player.x - level.grid.cell / 2) / level.grid.cell, row: (player.y - level.grid.cell / 2) / level.grid.cell };
 }
 
-test('T14-01 两个配方都真的可解（BFS 求解器，不靠人眼）', () => {
-  for (const recipeId of ['RCP-SOKOBAN', 'RCP-SOKOBAN-HARD']) {
+test('T14-01 全部推箱子配方都真的可解（求解器，不靠人眼）', () => {
+  // 学习向关卡也必须过这里：新加一关如果推不通，CI 直接红
+  const recipeIds = catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').map(recipe => recipe.recipeId);
+  assert.ok(recipeIds.length >= 4, `推箱子配方数异常：${recipeIds.length}`);
+  for (const recipeId of recipeIds) {
     const recipe = catalogue.recipes.find(item => item.recipeId === recipeId);
     assert.ok(recipe !== undefined, recipeId);
-    const brief = parseBrief(recipeId === 'RCP-SOKOBAN' ? '做一个推箱子游戏' : '做一个推箱子游戏，三个箱子，有点难');
-    const decision = select(catalogue, brief);
+    const decision = { action: 'proceed' as const, recipeId, writeSet: {}, modifiers: [] };
+    const brief = parseBrief('做一个推箱子游戏');
     assert.equal(decision.action, 'proceed');
     const { document } = materialize(catalogue, brief, decision);
     const level = levelOf(document);

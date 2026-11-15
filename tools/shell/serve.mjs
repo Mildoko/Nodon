@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/interpret.js';
-import { applyChipEditsSafe, buildIntentView } from '../../dist-m0/src/m1/intent-view.js';
+import { applyChipEditsSafe, buildIntentView, levelSnapshotOf } from '../../dist-m0/src/m1/intent-view.js';
 import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
@@ -99,8 +99,11 @@ const server = createServer(async (request, response) => {
       // 规则解析器（不是模型）先给出基础 brief，再叠加孩子的修改：
       // 改标签这件事必须是纯程序的，否则"我自己改的"就成了"AI 又猜了一次"
       const base = parseBrief(text);
-      // 只认这个玩法族真的能改的键（界面不会给出别的，但请求可以手写）
-      const { brief, ignored: ignoredEdits } = applyChipEditsSafe(base, edits);
+      // 只认这个玩法族真的能改的键（界面不会给出别的，但请求可以手写）。
+      // 关卡参数的值优先取原文，其次取当前配方——所以要先选一次拿到当前配方。
+      const baseDecision = select(catalogue, base);
+      const levelNow = levelSnapshotOf(catalogue, baseDecision.recipeId);
+      const { brief, ignored: ignoredEdits } = applyChipEditsSafe(base, edits, levelNow);
       if (ignoredEdits.length > 0) console.log(`[remix] 忽略不可改的键: ${ignoredEdits.join(',')}`);
       const decision = select(catalogue, brief);
       const intent = buildIntentView(catalogue, brief, decision, [], []);

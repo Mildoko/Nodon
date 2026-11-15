@@ -179,9 +179,10 @@ test('T21-07 丢弃原因分类正确：用不上 / 超范围 / 没证据 / 没�
 
 test('T21-08 不可改的键必须被忽略而不是变成天书错误（请求可以手写，界面不会给出）', async () => {
   const { applyChipEditsSafe } = await import('../../src/m1/intent-view.js');
-  const { brief } = briefOf('做一个推箱子游戏，三个箱子，有点难');
+  // 注意：不带"几个箱子"，否则关卡参数会把难度钉死（T22 覆盖这条优先级）
+  const { brief } = briefOf('做一个推箱子游戏，难一点');
   // 推箱子里没有守卫：这个键不在 chips 里
-  const safe = applyChipEditsSafe(brief, { 'counts.guard': 0, difficulty: 'easy' });
+  const safe = applyChipEditsSafe(brief, { 'counts.guard': 0, difficulty: 'easy' }, { boxes: 3 });
   assert.deepEqual([...safe.ignored], ['counts.guard'], '应当点名被忽略的键');
   assert.equal(safe.brief.difficulty, 'easy', '可改的键照常生效');
   const decision = select(catalogue, safe.brief);

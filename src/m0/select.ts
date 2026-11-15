@@ -41,6 +41,45 @@ function guardBoundsSatisfied(recipe: Recipe, brief: Brief): boolean {
   if (brief.requiresGuard) return recipe.signature.guards.max >= 1;
   return true;
 }
+/**
+ * 关卡参数是否对得上：孩子说"三个箱子"，就只能选真的有 3 个箱子的那一关。
+ * 对不上时 select 会给 clarify/level_unsupported —— 绝不"凑一个最像的"。
+ */
+function levelSatisfied(recipe: Recipe, brief: Brief): boolean {
+  if (brief.boxes !== undefined) {
+    const level = recipe.defaults.sokoban;
+    if (level === undefined) return false;
+    if (level.boxes.length !== brief.boxes) return false;
+  }
+  if (brief.keys !== undefined) {
+    const level = recipe.defaults.maze;
+    if (level === undefined) return false;
+    if (level.keys.length !== brief.keys) return false;
+  }
+  if (brief.brickRows !== undefined) {
+    const bricks = recipe.defaults.bricks;
+    if (bricks === undefined) return false;
+    const rows = new Set(bricks.map(brick => brick.y)).size;
+    if (rows !== brief.brickRows) return false;
+  }
+  return true;
+}
+
+/**
+ * 提到"钥匙"就必须选带钥匙的那一关。
+ * 否则"迷宫，要拿钥匙才能出去"会被难度规则推到最难的那关（单向迷宫），
+ * 孩子要的"先拿钥匙"就丢了——这是关键词与关卡参数之间最容易打架的一处。
+ */
+function keyPreferenceSatisfied(recipe: Recipe, brief: Brief): boolean {
+  const wantsKeys = brief.keys !== undefined || /钥匙/.test(brief.text);
+  if (!wantsKeys) return true;
+  if (brief.mode !== 'maze') return true;
+  const level = recipe.defaults.maze;
+  if (level === undefined) return false;
+  if (brief.keys !== undefined) return level.keys.length === brief.keys;
+  return level.keys.length > 0;
+}
+
 function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
   return brief.timerEnabled === undefined || recipe.signature.timer === brief.timerEnabled;
 }
@@ -137,7 +176,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   };
   let surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
-    && rewardSourceSatisfied(recipe, brief));
+    && rewardSourceSatisfied(recipe, brief) && levelSatisfied(recipe, brief) && keyPreferenceSatisfied(recipe, brief));
   /**
    * 难度筛选：显式字段优先（`brief.difficulty`，界面上是可编辑标签），
    * 其次才是原文关键词——正则只是兜底，不再替孩子做看不见的决定。
@@ -153,12 +192,30 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   };
   pickByDifficulty('parkour@1', wantsHarder && brief.mode === 'parkour');
   pickByDifficulty('defense@1', wantsHarder && brief.mode === 'defense');
+  // 学习向关卡的直呼其名：说"一步三思"要的是那关"推错就救不回来"，不是难度
+  if (brief.mode === 'sokoban' && /(一步三思|推错|想清楚|救不回来)/.test(brief.text)) {
+    const tight = surviving.find(recipe => recipe.recipeId === 'RCP-SOKOBAN-TIGHT');
+    if (tight !== undefined) surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'sokoban@1' || recipe.recipeId === tight.recipeId);
+  }
+  // 说"对称/镜像"就选对称关：这是学习向的关卡选择，不该被难度规则覆盖
+  if (brief.mode === 'sokoban' && /(对称|镜像|翻过来)/.test(brief.text)) {
+    const symmetric = surviving.find(recipe => recipe.recipeId === 'RCP-SOKOBAN-SYMMETRY');
+    if (symmetric !== undefined) surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'sokoban@1' || recipe.recipeId === symmetric.recipeId);
+  }
   pickByDifficulty('sokoban@1', wantsHarder && brief.mode === 'sokoban');
   pickByDifficulty('breakout@1', wantsHarder && brief.mode === 'breakout');
   pickByDifficulty('maze@1', wantsHarder && brief.mode === 'maze');
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) {
+    // 明确是"关卡参数对不上"时给专门的reason：孩子要知道"没有 4 个箱子的关"
+    const withoutLevel: Brief = { ...brief };
+    delete (withoutLevel as { boxes?: number }).boxes;
+    delete (withoutLevel as { keys?: number }).keys;
+    delete (withoutLevel as { brickRows?: number }).brickRows;
+    const levelMismatch = (brief.boxes !== undefined || brief.keys !== undefined || brief.brickRows !== undefined)
+      && catalogue.recipes.some(recipe => modeMatches(recipe) && levelSatisfied(recipe, withoutLevel));
+    if (levelMismatch) return { action: 'clarify', reasonCode: 'level_unsupported', hardFiltered };
     return { action: 'clarify', reasonCode: brief.mode === 'survive' ? 'survive_unsupported' : 'no_base', hardFiltered };
   }
 

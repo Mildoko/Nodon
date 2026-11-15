@@ -49,8 +49,10 @@ const MODE_LABEL: Readonly<Record<string, string>> = {
   defense: '守卫战', sokoban: '推箱子', breakout: '打砖块', maze: '走迷宫', unknown: '还没看懂',
 };
 
+export interface LevelSnapshot { readonly boxes?: number; readonly keys?: number; readonly brickRows?: number }
+
 /** Brief → 可编辑标签。只暴露"孩子真的会想改"的字段，不是把 12 个字段全摊开。 */
-export function intentChips(brief: Brief): IntentChip[] {
+export function intentChips(brief: Brief, level: LevelSnapshot = {}): IntentChip[] {
   const chips: IntentChip[] = [{
     key: 'mode', label: '玩法', kind: 'text', value: MODE_LABEL[brief.mode] ?? brief.mode, removable: false,
   }];
@@ -81,6 +83,19 @@ export function intentChips(brief: Brief): IntentChip[] {
   }
   if (brief.detectRadius !== undefined) {
     chips.push({ key: 'detectRadius', label: '发现范围', kind: 'number', value: brief.detectRadius, minimum: 60, maximum: 300, step: 10, removable: true });
+  }
+  // 关卡参数：值优先取孩子的原话，其次取当前配方（这样"没说"的族也能改）
+  const boxes = brief.boxes ?? level.boxes;
+  if (brief.mode === 'sokoban' && boxes !== undefined) {
+    chips.push({ key: 'boxes', label: '箱子', kind: 'count', value: boxes, minimum: 1, maximum: 6, step: 1, removable: true });
+  }
+  const keys = brief.keys ?? level.keys;
+  if (brief.mode === 'maze' && keys !== undefined) {
+    chips.push({ key: 'keys', label: '钥匙', kind: 'count', value: keys, minimum: 0, maximum: 3, step: 1, removable: true });
+  }
+  const rows = brief.brickRows ?? level.brickRows;
+  if (brief.mode === 'breakout' && rows !== undefined) {
+    chips.push({ key: 'brickRows', label: '砖行', kind: 'count', value: rows, minimum: 1, maximum: 6, step: 1, removable: true });
   }
   if (brief.difficulty !== undefined) {
     chips.push({
@@ -147,9 +162,9 @@ export function applyChipEdits(brief: Brief, edits: Readonly<Record<string, numb
  * 这里直接忽略，并把忽略的键返回给调用方说明。
  */
 export function applyChipEditsSafe(
-  brief: Brief, edits: Readonly<Record<string, number | boolean | string | null>>,
+  brief: Brief, edits: Readonly<Record<string, number | boolean | string | null>>, level: LevelSnapshot = {},
 ): { readonly brief: Brief; readonly ignored: readonly string[] } {
-  const allowed = new Set(intentChips(brief).map(chip => chip.key));
+  const allowed = new Set(intentChips(brief, level).map(chip => chip.key));
   const accepted: Record<string, number | boolean | string | null> = {};
   const ignored: string[] = [];
   for (const [key, value] of Object.entries(edits)) {
@@ -279,12 +294,26 @@ export function describeIgnored(details: readonly DropDetail[]): { field: string
   return lines;
 }
 
+/** 当前配方给了哪个关卡（箱子数/钥匙数/砖行数），用来补齐"孩子没说"的标签值 */
+export function levelSnapshotOf(catalogue: Catalogue, recipeId: string | undefined): LevelSnapshot {
+  const recipe = catalogue.recipes.find(item => item.recipeId === recipeId);
+  if (recipe === undefined) return {};
+  const boxes = recipe.defaults.sokoban?.boxes.length;
+  const keys = recipe.defaults.maze?.keys.length;
+  const brickRows = recipe.defaults.bricks === undefined ? undefined : new Set(recipe.defaults.bricks.map(brick => brick.y)).size;
+  return {
+    ...(boxes === undefined ? {} : { boxes }),
+    ...(keys === undefined ? {} : { keys }),
+    ...(brickRows === undefined ? {} : { brickRows }),
+  };
+}
+
 export function buildIntentView(
   catalogue: Catalogue, brief: Brief, decision: Decision,
   modelDropped: readonly DropDetail[], restated: readonly string[],
 ): IntentView {
   return {
-    chips: intentChips(brief),
+    chips: intentChips(brief, levelSnapshotOf(catalogue, decision.recipeId)),
     why: explainDecision(catalogue, brief, decision),
     ignored: describeIgnored(modelDropped),
     restated: [...restated],
