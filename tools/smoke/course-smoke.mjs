@@ -89,6 +89,25 @@ try {
   check(cardText.includes('Nodon 结业卡'), '结业卡标题缺失');
   check(/成绩码：NODON1\./.test(cardText), '结业卡缺少可核对的成绩码');
   check(cardText.includes('完成 5 / 5 课'), '结业卡缺少课程统计');
+
+  // 5) 证书：可见、有成绩码、印章真的画出来了、祖传尺寸固定
+  check(await page.isVisible('#certificate'), '结业证书应当可见');
+  const certBox = await page.locator('#certificate').boundingBox();
+  check(certBox !== null && Math.round(certBox.width) === 640, `证书宽度应当是 640，实际 ${certBox ? certBox.width : 'none'}`);
+  check(/#\^|NODON1\./.test((await page.textContent('#cert-code')) ?? ''), '证书上缺少成绩码');
+  const sealDrawn = await page.evaluate(() => {
+    const canvas = document.getElementById('cert-seal');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    return data.some(value => value !== 0);
+  });
+  check(sealDrawn === true, '印章没有画出来');
+  // 名字只存本地；刷新后证书还在（不必重新点开）
+  await page.fill('#cert-name', '小明');
+  await page.dispatchEvent('#cert-name', 'change');
+  await page.reload();
+  await page.waitForTimeout(400);
+  check(await page.isVisible('#certificate'), '刷新后证书应当自动重新出现');
+  check(((await page.inputValue('#cert-name')) ?? '') === '小明', '名字应当持久化在本地');
 } catch (error) {
   problems.push('执行失败: ' + error.message.split('\n')[0]);
 } finally {

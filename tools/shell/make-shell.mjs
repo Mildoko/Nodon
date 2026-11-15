@@ -131,8 +131,34 @@ const html = `<!DOCTYPE html>
   .gradtask .t-opts button.no{ background:#FEE2E2; border-color:#DC2626; }
   .gradtask .t-result{ font-size:13px; margin-top:6px; }
   .gradtask.done{ border-color:#16A34A; background:#F0FDF4; }
-  .gradcard{ border:4px solid #16A34A; background:#fff; padding:12px; margin-top:10px; }
+  .gradcard{ margin-top:12px; }
   .gradcard pre{ white-space:pre-wrap; font:inherit; font-size:13px; margin:0 0 8px; }
+  /* 结业证书：固定尺寸、纯 CSS 绘制，方便直接截图 */
+  .certificate{ position:relative; width:640px; max-width:100%; box-sizing:border-box;
+    border:6px solid #3B2A1A; background:#FFFDF6; box-shadow:0 8px 0 #3B2A1A; padding:20px 24px 16px; }
+  .certificate::before{ content:''; position:absolute; inset:8px; border:2px dashed #C9A227; pointer-events:none; }
+  .cert-head{ display:flex; align-items:baseline; gap:10px; border-bottom:3px solid #3B2A1A; padding-bottom:8px; }
+  .cert-brand{ font-size:26px; font-weight:800; letter-spacing:2px; color:#1F6E3A; text-shadow:2px 2px 0 #C9E7D2; }
+  .cert-kind{ font-size:13px; letter-spacing:3px; color:#5B4636; }
+  .cert-seal{ position:absolute; right:22px; top:64px; image-rendering:pixelated; }
+  .cert-body{ padding:16px 110px 8px 0; }
+  .cert-to{ font-size:15px; margin:0 0 12px; color:#3B2A1A; }
+  .cert-name{ font:inherit; font-size:17px; font-weight:700; border:none; border-bottom:2px solid #3B2A1A;
+              background:transparent; color:#1F6E3A; width:8em; text-align:center; }
+  .cert-line{ font-size:14px; margin:4px 0; color:#3B2A1A; line-height:1.6; }
+  .cert-code-label{ font-size:11px; color:#5B4636; margin:12px 0 2px; letter-spacing:1px; }
+  .cert-code{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; word-break:break-all;
+              background:#F3F4F6; border:2px solid #D1D5DB; padding:6px; margin:0; color:#374151; }
+  .cert-foot{ display:flex; justify-content:space-between; gap:10px; margin-top:10px; padding-top:8px;
+              border-top:2px solid #3B2A1A; font-size:11px; color:#5B4636; }
+  /* 打印时只留证书 */
+  @media print{
+    body{ background:#fff; }
+    header, .tabs, #tab-free, .coursemap, .lesson-card, .lesson-tools, .aibox, .intent, main > h2{ display:none !important; }
+    #gradbox{ border:0; padding:0; background:#fff; }
+    #grad-tasks, #grad-status, .row, .gradcard .hint{ display:none !important; }
+    .certificate{ box-shadow:none; margin:0 auto; }
+  }
   .lesson-tools{ display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
   .lesson-tools button{ font:inherit; font-size:13px; padding:6px 10px; border:3px solid #3B2A1A; background:#FFF; cursor:pointer; }
   .lesson-card{ border:4px solid #3B2A1A; background:#FFFDF6; box-shadow:0 6px 0 #3B2A1A; padding:18px 20px; }
@@ -207,8 +233,31 @@ const html = `<!DOCTYPE html>
       <div id="grad-tasks"></div>
       <p id="grad-status" class="hint"></p>
       <div id="grad-card" class="gradcard" hidden>
-        <pre id="grad-card-text"></pre>
-        <div class="row"><button id="grad-copy" type="button">复制结业卡</button></div>
+        <div id="certificate" class="certificate">
+          <div class="cert-head">
+            <span class="cert-brand">Nodon</span>
+            <span class="cert-kind">AI 素养 · 结业证书</span>
+          </div>
+          <canvas id="cert-seal" class="cert-seal" width="96" height="96"></canvas>
+          <div class="cert-body">
+            <p class="cert-to">授予 <input id="cert-name" class="cert-name" type="text" maxlength="12" spellcheck="false" value="一位小小创作者" /></p>
+            <p class="cert-line" id="cert-line-units">完成全部 5 课</p>
+            <p class="cert-line" id="cert-line-audit">在审核挑战里抓到 0 次 AI 编造</p>
+            <p class="cert-line" id="cert-line-grad">通过结业挑战 3 / 3</p>
+            <p class="cert-code-label">成绩码（可粘贴核对）</p>
+            <p class="cert-code" id="cert-code"></p>
+          </div>
+          <div class="cert-foot">
+            <span id="cert-date"></span>
+            <span class="cert-note">课程统计为本地记录，成绩码绑定这一份作品</span>
+          </div>
+        </div>
+        <pre id="grad-card-text" hidden></pre>
+        <div class="row">
+          <button id="grad-copy" type="button">复制文字</button>
+          <button id="grad-print" type="button">打印 / 存 PDF</button>
+          <span class="hint">想发朋友圈？直接对这张卡截图就行。</span>
+        </div>
       </div>
     </div>
     <div class="lesson-tools">
@@ -693,11 +742,92 @@ async function showGraduationCard() {
     const card = await response.json();
     graduationCardText = String(card.text || '');
     gradCardText.textContent = graduationCardText;
+    renderCertificate({
+      unitsDone: unitsDone, unitsTotal: COURSE.units.length,
+      caught: stats.caught, tried: stats.tried, code: String(card.code || ''),
+    });
     gradCard.hidden = false;
   } catch (error) {
     gradStatus.textContent = '结业卡生成失败：' + error.message;
   }
 }
+// ---- 结业证书：填内容、画印章、记住名字、打印 ----
+const certName = document.getElementById('cert-name');
+const certCode = document.getElementById('cert-code');
+const certSeal = document.getElementById('cert-seal');
+const certDate = document.getElementById('cert-date');
+const NAME_KEY = 'nodon.name.v1';
+
+function certHash(x, y, salt) {
+  let hash = (x | 0) * 374761393 + (y | 0) * 668265263 + (salt | 0) * 2147483647;
+  hash = (hash ^ (hash >>> 13)) * 1274126177;
+  hash = hash ^ (hash >>> 16);
+  return (hash >>> 0) / 4294967296;
+}
+/**
+ * 印章：用方块拼一个卡皮巴拉头像 + 一圈"像素齿"。
+ * 全部 fillRect、噪点由 certHash 决定（不用随机数），所以每次打开长得一样。
+ */
+function drawSeal() {
+  if (!certSeal || typeof certSeal.getContext !== 'function') return;
+  const ctx = certSeal.getContext('2d');
+  const size = certSeal.width;
+  ctx.clearRect(0, 0, size, size);
+  // 外圈：方块齿
+  const cell = 8;
+  for (let index = 0; index < size / cell; index += 1) {
+    const on = certHash(index, 0, 7) > 0.5;
+    ctx.fillStyle = on ? '#1F6E3A' : '#C9E7D2';
+    ctx.fillRect(index * cell, 0, cell - 1, 4);
+    ctx.fillRect(index * cell, size - 4, cell - 1, 4);
+    ctx.fillRect(0, index * cell, 4, cell - 1);
+    ctx.fillRect(size - 4, index * cell, 4, cell - 1);
+  }
+  // 中心：方块头像
+  ctx.fillStyle = '#8A5A36';
+  ctx.fillRect(24, 30, 48, 40);
+  ctx.fillStyle = '#C08A5A';
+  ctx.fillRect(28, 26, 40, 12);
+  ctx.fillStyle = '#20180F';
+  ctx.fillRect(36, 44, 6, 6);
+  ctx.fillRect(54, 44, 6, 6);
+  ctx.fillRect(44, 56, 8, 4);
+  // 底部一句话（像素字块）
+  ctx.fillStyle = '#1F6E3A';
+  for (let index = 0; index < 10; index += 1) {
+    if (certHash(index, 9, 3) > 0.35) ctx.fillRect(26 + index * 5, 76, 3, 3);
+  }
+}
+function renderCertificate(data) {
+  const units = document.getElementById('cert-line-units');
+  const audit = document.getElementById('cert-line-audit');
+  const gradLine = document.getElementById('cert-line-grad');
+  if (units) units.textContent = '完成全部 ' + data.unitsTotal + ' 课（' + data.unitsDone + ' / ' + data.unitsTotal + '）';
+  if (audit) audit.textContent = data.tried === 0
+    ? '在审核挑战里还没遇到 AI 编造的内容'
+    : '在审核挑战里抓到 ' + data.caught + ' / ' + data.tried + ' 次 AI 编造';
+  if (gradLine) gradLine.textContent = '通过结业挑战 3 / 3：说清楚 · 抓幻觉 · 会改';
+  if (certCode) certCode.textContent = data.code;
+  if (certDate) {
+    const now = new Date();
+    certDate.textContent = now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日';
+  }
+  if (certName) {
+    try {
+      const saved = window.localStorage.getItem(NAME_KEY);
+      if (saved) certName.value = saved;
+    } catch (error) { /* 忽略 */ }
+  }
+  drawSeal();
+}
+if (certName) {
+  certName.addEventListener('change', () => {
+    try { window.localStorage.setItem(NAME_KEY, certName.value.slice(0, 12)); } catch (error) { /* 忽略 */ }
+  });
+}
+const gradPrint = document.getElementById('grad-print');
+if (gradPrint) gradPrint.addEventListener('click', () => { try { window.print(); } catch (error) { /* 忽略 */ } });
+
 if (gradCopy) {
   gradCopy.addEventListener('click', () => {
     try { if (navigator.clipboard) navigator.clipboard.writeText(graduationCardText); } catch (error) { /* 忽略 */ }
@@ -707,6 +837,12 @@ function refreshGraduationEntry() {
   if (!startGraduation) return;
   const unitsDone = COURSE.units.filter((unit, index) => isUnitComplete(index)).length;
   const ready = unitsDone >= COURSE.units.length;
+  // 已经通过三题：直接展示结业卡（证书是能留着的纪念，不该每次都要重新点开）
+  if (ready && gradAllPassed()) {
+    startGraduation.hidden = true;
+    if (gradBox.hidden) renderGraduation();
+    return;
+  }
   startGraduation.hidden = !ready;
   startGraduation.textContent = '开始结业挑战（3 题）';
 }
