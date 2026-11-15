@@ -105,6 +105,17 @@ const html = `<!DOCTYPE html>
   .tab{ font:inherit; font-size:15px; font-weight:700; padding:10px 16px; border:4px solid #3B2A1A;
         background:#FFF8E7; cursor:pointer; box-shadow:0 4px 0 #3B2A1A; }
   .tab.active{ background:var(--grass); }
+  .coursemap{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .unit{ font:inherit; font-size:13px; padding:8px 10px; border:3px solid #3B2A1A; background:#FFF;
+         cursor:pointer; box-shadow:0 3px 0 #3B2A1A; text-align:left; min-width:170px; }
+  .unit .u-title{ display:block; font-weight:700; font-size:13px; }
+  .unit .u-meta{ display:block; font-size:11px; color:#5B4636; margin-top:2px; }
+  .unit.done{ background:#DCFCE7; }
+  .unit.current{ background:#FEF9C3; outline:3px solid #EAB308; }
+  .unit.unlocked{ background:#FFF; }
+  .unit.locked{ opacity:.45; cursor:not-allowed; }
+  .lesson-tools{ display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .lesson-tools button{ font:inherit; font-size:13px; padding:6px 10px; border:3px solid #3B2A1A; background:#FFF; cursor:pointer; }
   .lesson-card{ border:4px solid #3B2A1A; background:#FFFDF6; box-shadow:0 6px 0 #3B2A1A; padding:18px 20px; }
   .lesson-head{ display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; font-size:12px; color:#5B4636; margin-bottom:8px; }
   .lesson-unit{ font-weight:700; color:#3B2A1A; font-size:14px; }
@@ -155,6 +166,7 @@ const html = `<!DOCTYPE html>
     <button id="tab-free-btn" class="tab" type="button">自由创作</button>
   </nav>
   <section id="tab-course">
+    <div class="coursemap" id="coursemap"></div>
     <div class="lesson-card">
       <div class="lesson-head">
         <span class="lesson-unit" id="lesson-unit"></span>
@@ -170,6 +182,11 @@ const html = `<!DOCTYPE html>
       </div>
       <p id="step-feedback" class="step-feedback"></p>
       <p id="course-done" class="course-done" hidden>五课全部完成。去「自由创作」里自己玩吧。</p>
+    </div>
+    <div class="lesson-tools">
+      <button id="replay-unit" type="button">再学一遍这一课</button>
+      <button id="reset-course" type="button">从头开始（清空进度）</button>
+      <span id="course-tip" class="hint"></span>
     </div>
   </section>
   <section id="tab-free" hidden>
@@ -244,6 +261,62 @@ function saveCourseState() {
   try { window.localStorage.setItem(COURSE_KEY, JSON.stringify(courseState)); } catch (error) { /* 忽略 */ }
 }
 function courseTotal() { return COURSE.units.reduce((sum, unit) => sum + unit.steps.length, 0); }
+function unitStepIds(unit) { return unit.steps.map(step => step.id); }
+function isUnitComplete(index) {
+  const unit = COURSE.units[index];
+  if (!unit) return false;
+  const done = courseState.done;
+  return unitStepIds(unit).every(id => done.includes(id));
+}
+function isUnitUnlocked(index) { return index === 0 ? true : isUnitComplete(index - 1); }
+function courseMapEntries() {
+  return COURSE.units.map((unit, index) => {
+    const total = unit.steps.length;
+    const done = unitStepIds(unit).filter(id => courseState.done.includes(id)).length;
+    const status = isUnitComplete(index) ? 'done' : index === courseState.unitIndex ? 'current'
+      : isUnitUnlocked(index) ? 'unlocked' : 'locked';
+    return { id: unit.id, title: unit.title, status: status, done: done, total: total };
+  });
+}
+function renderCourseMap() {
+  const box = document.getElementById('coursemap');
+  if (!box) return;
+  box.textContent = '';
+  for (const [index, entry] of courseMapEntries().entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'unit ' + entry.status;
+    const title = document.createElement('span');
+    title.className = 'u-title';
+    title.textContent = (entry.status === 'done' ? '✓ ' : entry.status === 'locked' ? '🔒 ' : '') + entry.title;
+    const meta = document.createElement('span');
+    meta.className = 'u-meta';
+    meta.textContent = entry.status === 'locked' ? '完成上一课才解锁' : entry.done + ' / ' + entry.total + ' 步';
+    button.appendChild(title); button.appendChild(meta);
+    if (entry.status !== 'locked') {
+      button.addEventListener('click', () => {
+        courseState = goToUnitState(index);
+        saveCourseState();
+        renderStep();
+      });
+    }
+    box.appendChild(button);
+  }
+}
+function goToUnitState(index) {
+  if (!isUnitUnlocked(index)) return courseState;
+  if (isUnitComplete(index)) return { unitIndex: index, stepIndex: 0, done: courseState.done };
+  const unit = COURSE.units[index];
+  const firstUndone = unit.steps.findIndex(step => !courseState.done.includes(step.id));
+  return { unitIndex: index, stepIndex: firstUndone < 0 ? 0 : firstUndone, done: courseState.done };
+}
+function replayUnitState(index) {
+  const unit = COURSE.units[index];
+  if (!unit) return courseState;
+  const removed = unitStepIds(unit);
+  // 复习第 N 课会清掉第 N 课，于是第 N+1 课重新变成"未解锁"——课程是顺序的，这是对的
+  return { unitIndex: index, stepIndex: 0, done: courseState.done.filter(id => !removed.includes(id)) };
+}
 function currentStep() {
   const unit = COURSE.units[courseState.unitIndex];
   if (!unit) return null;
@@ -272,6 +345,8 @@ const lessonProgress = document.getElementById('lesson-progress');
 const courseDone = document.getElementById('course-done');
 
 function renderStep() {
+  renderCourseMap();
+  refreshReplayLabel();
   const current = currentStep();
   if (current === null) {
     courseDone.hidden = false;
@@ -279,6 +354,13 @@ function renderStep() {
     return;
   }
   const { unit, step } = current;
+  // 当前课必须已解锁（防手改 localStorage 跳课）
+  if (!isUnitUnlocked(courseState.unitIndex)) {
+    courseState = { unitIndex: 0, stepIndex: 0, done: courseState.done };
+    saveCourseState();
+    renderStep();
+    return;
+  }
   lessonUnit.textContent = unit.title;
   lessonGoal.textContent = '本课目标：' + unit.goal;
   lessonProgress.textContent = (courseState.done.length + 1) + ' / ' + courseTotal();
@@ -369,6 +451,28 @@ stepDo.addEventListener('click', () => {
     return;
   }
 });
+const replayButton = document.getElementById('replay-unit');
+function refreshReplayLabel() {
+  if (!replayButton) return;
+  const unit = COURSE.units[courseState.unitIndex];
+  replayButton.textContent = unit ? '再学一遍「' + unit.title + '」' : '再学一遍这一课';
+}
+const resetButton2 = document.getElementById('reset-course');
+if (replayButton) {
+  replayButton.addEventListener('click', () => {
+    courseState = replayUnitState(courseState.unitIndex);
+    saveCourseState();
+    renderStep();
+  });
+}
+if (resetButton2) {
+  resetButton2.addEventListener('click', () => {
+    if (!window.confirm('清空全部课程进度，从头开始？')) return;
+    courseState = { unitIndex: 0, stepIndex: 0, done: [] };
+    saveCourseState();
+    renderStep();
+  });
+}
 let awaitGenerate = false;
 let awaitRemix = false;
 showTab('course');
@@ -548,9 +652,7 @@ function renderIntent(intent) {
       const area = document.createElement('textarea');
       area.dataset.key = chip.key;
       area.rows = Math.min(6, Math.max(2, (chip.value || []).length));
-      area.value = (chip.value || []).join('
-');
-      area.addEventListener('input', () => { area.dataset.dirty = '1'; });
+      area.value = (chip.value || []).join(String.fromCharCode(10));
       node.appendChild(area);
     } else if (Array.isArray(chip.options) && chip.options.length > 0) {
       const select = document.createElement('select');

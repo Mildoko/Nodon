@@ -110,6 +110,96 @@ export function isCourseComplete(course: Course, state: CourseState): boolean {
   return state.done.length >= total;
 }
 
+/** 一课的全部步骤 id（用于判定"这一课学完了吗"） */
+export function unitStepIds(unit: CourseUnit): string[] {
+  return unit.steps.map(step => step.id);
+}
+
+export function isUnitComplete(course: Course, state: CourseState, unitIndex: number): boolean {
+  const unit = course.units[unitIndex];
+  if (unit === undefined) return false;
+  const done = new Set(state.done);
+  return unitStepIds(unit).every(id => done.has(id));
+}
+
+/**
+ * 解锁规则：第一课永远开放；之后每一课都要求**上一课学完**。
+ *
+ * 为什么用"上一课学完"而不是"任意一课学完"：课程的价值在于顺序，
+ * 跳着学就不是课程了（这也是本轮需求的原话）。
+ */
+export function isUnitUnlocked(course: Course, state: CourseState, unitIndex: number): boolean {
+  if (unitIndex < 0 || unitIndex >= course.units.length) return false;
+  if (unitIndex === 0) return true;
+  return isUnitComplete(course, state, unitIndex - 1);
+}
+
+export type UnitStatus = 'done' | 'current' | 'unlocked' | 'locked';
+export interface UnitMapEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly status: UnitStatus;
+  /** 这一课已完成几步 / 共几步 */
+  readonly done: number;
+  readonly total: number;
+}
+
+/** 课程地图：孩子一眼看到"我学到哪了、下一步能点哪" */
+export function courseMap(course: Course, state: CourseState): UnitMapEntry[] {
+  return course.units.map((unit, index) => {
+    const total = unit.steps.length;
+    const doneSet = new Set(state.done);
+    const done = unitStepIds(unit).filter(id => doneSet.has(id)).length;
+    const status: UnitStatus = isUnitComplete(course, state, index) ? 'done'
+      : index === state.unitIndex ? 'current'
+        : isUnitUnlocked(course, state, index) ? 'unlocked' : 'locked';
+    return { id: unit.id, title: unit.title, status, done, total };
+  });
+}
+
+/** 跳到某一课的第一小步；没解锁就拒绝（返回 null，而不是"默默跳过去"） */
+export function goToUnit(course: Course, state: CourseState, unitIndex: number): CourseState | null {
+  if (!isUnitUnlocked(course, state, unitIndex)) return null;
+  if (isUnitComplete(course, state, unitIndex)) {
+    // 已经学完的课：跳过去从第一步"复习"
+    return { unitIndex, stepIndex: 0, done: state.done };
+  }
+  const unit = course.units[unitIndex]!;
+  const doneSet = new Set(state.done);
+  const firstUndone = unit.steps.findIndex(step => !doneSet.has(step.id));
+  return { unitIndex, stepIndex: firstUndone < 0 ? 0 : firstUndone, done: state.done };
+}
+
+/**
+ * 复习某一课：清掉这一课的完成记录，从第一步重来；其它课的记录保留。
+ * （这就是"再学一遍"——不是把整个课程清零）
+ */
+export function replayUnit(course: Course, state: CourseState, unitIndex: number): CourseState {
+  const unit = course.units[unitIndex];
+  if (unit === undefined) return state;
+  // 注意：复习第 N 课会清空第 N 课，于是第 N+1 课会重新变成"未解锁"——
+  // 这是对的：课程是顺序的，重学前一课意味着后面的进度要重新确认。
+  const removed = new Set(unitStepIds(unit));
+  return { unitIndex, stepIndex: 0, done: state.done.filter(id => !removed.has(id)) };
+}
+
+/** 整个课程清零 */
+export function resetCourse(): CourseState {
+  return initialCourseState();
+}
+
+/** 从当前进度找回"该从哪一步继续"（刷新/换设备时用） */
+export function resumeStep(course: Course, state: CourseState): { unitIndex: number; stepIndex: number } {
+  for (let unitIndex = 0; unitIndex < course.units.length; unitIndex += 1) {
+    const unit = course.units[unitIndex]!;
+    const doneSet = new Set(state.done);
+    const index = unit.steps.findIndex(step => !doneSet.has(step.id));
+    if (index >= 0) return { unitIndex, stepIndex: index };
+  }
+  const lastUnit = Math.max(0, course.units.length - 1);
+  return { unitIndex: lastUnit, stepIndex: Math.max(0, (course.units[lastUnit]?.steps.length ?? 1) - 1) };
+}
+
 export function progressText(course: Course, state: CourseState): string {
   const total = course.units.reduce((sum, unit) => sum + unit.steps.length, 0);
   return `${Math.min(state.done.length + 1, total)} / ${total}`;
