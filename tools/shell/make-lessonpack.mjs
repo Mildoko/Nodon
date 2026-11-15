@@ -53,6 +53,9 @@ const worksheetHtml = lesson.worksheet.map(item => `
   <div class="wq">
     <div class="wq-title">${item.title}</div>
     <div class="wq-prompt">${item.prompt}</div>
+    ${Array.isArray(item.fields) && item.fields.length > 0
+      ? `<div class="wfields">${item.fields.map(field => `<span class="wfield"><b>${field}</b> __________</span>`).join('')}</div>`
+      : ''}
     ${Array.from({ length: item.lines }, () => '<div class="wline"></div>').join('')}
   </div>`).join('');
 
@@ -85,6 +88,8 @@ const html = `<!DOCTYPE html>
   .wq-title{ font-weight:700; font-size:14px; }
   .wq-prompt{ font-size:13px; color:#374151; margin:2px 0 6px; }
   .wline{ border-bottom:1.5px dashed #9CA3AF; height:24px; }
+  .wfields{ display:flex; flex-wrap:wrap; gap:18px; font-size:13px; margin:4px 0 8px; }
+  .wfield b{ font-weight:600; color:#374151; }
   .toolbar{ display:flex; gap:10px; align-items:center; margin:16px 0; }
   .toolbar button{ font:inherit; font-size:14px; padding:8px 14px; border:3px solid var(--line); background:#6BBF59; box-shadow:0 3px 0 var(--line); cursor:pointer; }
   .toolbar .hint{ font-size:12px; color:#6B7280; }

@@ -150,6 +150,8 @@ const html = `<!DOCTYPE html>
   .cert-code-label{ font-size:11px; color:#5B4636; margin:12px 0 2px; letter-spacing:1px; }
   .cert-code{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; word-break:break-all;
               background:#F3F4F6; border:2px solid #D1D5DB; padding:6px; margin:0; color:#374151; }
+  .cert-short{ font-size:11px; color:#5B4636; margin:6px 0 0; }
+  .cert-short b{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; letter-spacing:2px; color:#1F6E3A; }
   .cert-foot{ display:flex; justify-content:space-between; gap:10px; margin-top:10px; padding-top:8px;
               border-top:2px solid #3B2A1A; font-size:11px; color:#5B4636; }
   /* 打印时只留证书 */
@@ -211,6 +213,7 @@ const html = `<!DOCTYPE html>
     <button id="tab-course-btn" class="tab active" type="button">课程（按顺序学）</button>
     <button id="tab-free-btn" class="tab" type="button">自由创作</button>
     <a class="tab teacher" href="lessonpack.html" target="_blank" rel="noopener">教师课时包 ↗</a>
+    <a class="tab teacher" href="verify.html" target="_blank" rel="noopener">核验结业卡 ↗</a>
   </nav>
   <section id="tab-course">
     <div class="coursemap" id="coursemap"></div>
@@ -248,6 +251,7 @@ const html = `<!DOCTYPE html>
             <p class="cert-line" id="cert-line-grad">通过结业挑战 3 / 3</p>
             <p class="cert-code-label">成绩码（可粘贴核对）</p>
             <p class="cert-code" id="cert-code"></p>
+            <p class="cert-short">把下面的校验短码抄到任务单上：<b id="cert-short"></b></p>
           </div>
           <div class="cert-foot">
             <span id="cert-date"></span>
@@ -746,7 +750,8 @@ async function showGraduationCard() {
     gradCardText.textContent = graduationCardText;
     renderCertificate({
       unitsDone: unitsDone, unitsTotal: COURSE.units.length,
-      caught: stats.caught, tried: stats.tried, code: String(card.code || ''),
+      caught: stats.caught, tried: stats.tried,
+      code: String(card.code || ''), shortCheck: String(card.shortCheck || ''),
     });
     gradCard.hidden = false;
   } catch (error) {
@@ -756,6 +761,7 @@ async function showGraduationCard() {
 // ---- 结业证书：填内容、画印章、记住名字、打印 ----
 const certName = document.getElementById('cert-name');
 const certCode = document.getElementById('cert-code');
+const certShort = document.getElementById('cert-short');
 const certSeal = document.getElementById('cert-seal');
 const certDate = document.getElementById('cert-date');
 const NAME_KEY = 'nodon.name.v1';
@@ -810,6 +816,7 @@ function renderCertificate(data) {
     : '在审核挑战里抓到 ' + data.caught + ' / ' + data.tried + ' 次 AI 编造';
   if (gradLine) gradLine.textContent = '通过结业挑战 3 / 3：说清楚 · 抓幻觉 · 会改';
   if (certCode) certCode.textContent = data.code;
+  if (certShort) certShort.textContent = String(data.shortCheck || '—');
   if (certDate) {
     const now = new Date();
     certDate.textContent = now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日';

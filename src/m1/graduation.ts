@@ -15,7 +15,7 @@ import { parseBrief } from '../m0/brief.js';
 import { select } from '../m0/select.js';
 import { materialize } from '../m0/materialize.js';
 import { buildAuditQuiz, type AuditQuiz } from './audit-quiz.js';
-import { encodeSaveCode, gameIdOf } from '../runtime/save.js';
+import { crc32, encodeSaveCode, gameIdOf } from '../runtime/save.js';
 import { normalizeModelBrief, parseModelBrief } from './brief-protocol.js';
 
 export interface GraduationExpect {
@@ -118,11 +118,26 @@ export interface LearningRecord {
   readonly gameSemanticHash: string;
 }
 
+/**
+ * 校验短码：整串成绩码的 CRC32 前 8 位，写成 XXXX-XXXX。
+ *
+ * 它**只防抄错，不防伪造**——没有后端，任何人都能编一串码。
+ * 所以它的用途是：孩子在任务单上抄这 8 位，教师把长码粘进核验页，
+ * 对一眼短码是否一致，就知道"有没有抄错"。
+ * （要防伪造必须有后端签名，这与"离线单文件"是互斥的，我们不假装有。）
+ */
+export function shortCheckOf(code: string): string {
+  const crc = crc32(String(code).trim());
+  return `${crc.slice(0, 4)}-${crc.slice(4, 8)}`.toUpperCase();
+}
+
 export interface GraduationCard {
   readonly title: string;
   readonly lines: readonly string[];
   /** 可粘贴给别人的码：绑定这一份游戏 + 这次结业的成绩 */
   readonly code: string;
+  /** 抄在任务单上的 8 位校验短码（只防抄错） */
+  readonly shortCheck: string;
   /** 卡片正文（可截图/可复制） */
   readonly text: string;
 }
@@ -138,20 +153,23 @@ export function buildGraduationCard(record: LearningRecord): GraduationCard {
     v: 1, kind: 'challenge', game: gameId,
     score: { moves: record.scoreMoves, ticks: record.scoreTicks, cleared: record.graduated },
   });
+  const shortCheck = shortCheckOf(code);
   const lines = [
     `结业：${record.graduated ? '已通过结业挑战（3/3）' : '未通过'}`,
     `课程：完成 ${record.unitsDone} / ${record.unitsTotal} 课`,
     `审核挑战：抓到 ${accuracy} 次 AI 编造`,
     `成绩码：${code}`,
+    `校验短码：${shortCheck}`,
   ];
   const text = [
     '—— Nodon 结业卡 ——',
     ...lines,
     '',
     '成绩码可以粘回任意一份同款游戏里核对（它绑定了这份作品与这次成绩）。',
-    '课程与审核次数是本地记录，没有上传、也无法被外人验证。',
+    `把校验短码 ${shortCheck} 抄到任务单上：老师用长码在核验页里一算，就知道有没有抄错。`,
+    '课程与审核次数是本地记录，没有上传、也无法被外人验证；短码只防抄错，不防伪造。',
   ].join('\n');
-  return { title: record.graduated ? 'AI 素养 · 结业证书' : '尚未结业', lines, code, text };
+  return { title: record.graduated ? 'AI 素养 · 结业证书' : '尚未结业', lines, code, shortCheck, text };
 }
 
 export function canStartGraduation(unitsDone: number, unitsTotal: number): boolean {
