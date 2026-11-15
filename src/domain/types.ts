@@ -133,7 +133,14 @@ export interface ShooterRules {
 }
 export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules
   | BreakoutRules | MazeRules | SequenceRules | TypingRules | JumpcountRules;
-export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
+/** 四种美术风格：方块像素（默认）/ 涂鸦 / 简笔 / 钢笔 / 速写 */
+export type ArtStyle = 'blocky-pixel' | 'doodle' | 'line' | 'ink' | 'sketch';
+export interface Presentation {
+  themeId: 'theme_snack' | 'theme_r0_contrast';
+  playerSkinId: 'snack_player_01';
+  /** 省略 = 'blocky-pixel'（历史文档不受影响） */
+  artStyle?: ArtStyle;
+}
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
   designIntent: string | null; sourceProject: null; scene: Scene;

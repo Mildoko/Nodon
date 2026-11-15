@@ -14,6 +14,7 @@ import {
   type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules, type SequenceRules, type TypingRules, type JumpcountRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
+import type { Presentation } from '../domain/types.js';
 import type { Catalogue, Recipe } from './catalogue.js';
 import { PLACEHOLDER_HASH, slotId } from './defaults.js';
 import { scoreCeiling, type Decision } from './select.js';
@@ -352,7 +353,7 @@ export function materializeSurvive(
         entities: [...entities].sort((left, right) => (left.id < right.id ? -1 : 1)),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -417,7 +418,7 @@ export function materializeParkour(
         platforms: [...platforms].sort((left, right) => (left.id < right.id ? -1 : 1)),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -470,7 +471,7 @@ export function materializeJumpcount(
         line: { ...scene.line }, start: scene.start, target: scene.target, prompt: scene.prompt,
       },
       rules: { jumpcount: { ...baseRules.jumpcount } },
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -526,7 +527,7 @@ export function materializeSequence(
         items: level.items.map(item => ({ ...item })),
       },
       rules: baseRules.sequence.moveTicks === undefined ? baseRules : { sequence: { ...baseRules.sequence } },
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -595,7 +596,7 @@ export function materializeTyping(
         items,
       },
       rules: { typing: { ...baseRules.typing, targetCount } },
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -653,7 +654,7 @@ export function materializeBreakout(
         bricks: [...bricks].sort((left, right) => (left.y - right.y) || (left.x - right.x)),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -716,7 +717,7 @@ export function materializeMaze(
         keys: level.keys.map(key => ({ ...key })),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -780,7 +781,7 @@ export function materializeSokoban(
         goals: level.goals.map(goal => ({ ...goal })),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -839,7 +840,7 @@ export function materializeDefense(
         towers: [...towers].sort((left, right) => (left.id < right.id ? -1 : 1)),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   });
@@ -857,6 +858,15 @@ export function materializeDefense(
       semanticHash: document.project.semanticHash,
     },
   };
+}
+
+/**
+ * 呈现层：主题来自 brief/catalogue，美术风格来自 brief.artStyle。
+ * 风格是"文档的一部分"（不是渲染开关），所以它进 semanticHash，同一份存档风格也一致。
+ */
+function presentationFor(brief: Brief, catalogue: Catalogue): Presentation {
+  const base = brief.presentation ?? catalogue.defaultPresentation;
+  return brief.artStyle === undefined ? base : { ...base, artStyle: brief.artStyle };
 }
 
 export function materialize(
@@ -1013,7 +1023,7 @@ export function materialize(
         entities: [...placedEntities].sort((left, right) => (left.id < right.id ? -1 : 1)),
       },
       rules,
-      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      presentation: presentationFor(brief, catalogue),
       semanticHash: PLACEHOLDER_HASH,
     },
   };

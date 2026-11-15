@@ -191,6 +191,15 @@ function refreshBestLine() {
 const PALETTES = ${JSON.stringify(palettes)};
 const ACTIVE = PALETTES.find(item => item.themeId === DOC.project.presentation.themeId) || PALETTES[0];
 const COLORS = ACTIVE.colors;
+// 美术风格：默认方块像素；其余四种都是"用笔画出来"的风格，全部程序生成、无位图
+const ART_STYLE = (DOC.project.presentation && DOC.project.presentation.artStyle) || 'blocky-pixel';
+const PEN = {
+  ink: '#1F2937',      // 钢笔
+  pencil: '#4B5563',   // 速写
+  marker: '#111827',   // 涂鸦
+  line: '#111827',     // 简笔
+  paper: '#FDFDF8',
+};
 const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
 const TAU = Math.PI * 2;
@@ -484,6 +493,113 @@ function drawBlocky(ctx, kind, x, y, radius, entityId, flipped) {
   return true;
 }
 
+/**
+ * 风格化的落笔方式：只决定"填充用不用、描边多粗、颜色深浅"，几何形状与零件数据完全共用。
+ *
+ * 这样加风格不需要重画素材——同一份零件在不同风格下就是同一只卡皮巴拉的不同画法。
+ */
+function stylePaint(part, baseColor) {
+  if (ART_STYLE === 'line') {
+    // 简笔画：不填色，只描轮廓
+    return { fill: 'rgba(0,0,0,0)', stroke: PEN.line, width: Math.max(2, (part.width || 2) * 1.1) };
+  }
+  if (ART_STYLE === 'ink') {
+    // 钢笔画：深色墨水 + 细描边（排线由下面的 hatchPart 负责）
+    return { fill: mixInk(baseColor), stroke: PEN.ink, width: 1.2 };
+  }
+  if (ART_STYLE === 'sketch') {
+    // 速写：淡彩打底 + 铅笔描边
+    return { fill: withAlpha(baseColor, 0.32), stroke: PEN.pencil, width: 1.4 };
+  }
+  if (ART_STYLE === 'doodle') {
+    // 涂鸦：厚描边 + 满色填充（马克笔感）
+    return { fill: baseColor, stroke: PEN.marker, width: Math.max(3, (part.width || 2) * 1.6) };
+  }
+  return { fill: baseColor, stroke: baseColor, width: part.width || 2 };
+}
+function withAlpha(hex, alpha) {
+  const value = String(hex).replace('#', '');
+  if (value.length !== 6) return hex;
+  const red = parseInt(value.slice(0, 2), 16), green = parseInt(value.slice(2, 4), 16), blue = parseInt(value.slice(4, 6), 16);
+  return 'rgba(' + red + ',' + green + ',' + blue + ',' + alpha + ')';
+}
+/** 钢笔画：把颜色压成墨水浓度（保留明暗关系，但整体变深） */
+function mixInk(hex) {
+  const value = String(hex).replace('#', '');
+  if (value.length !== 6) return '#374151';
+  const red = Math.round(parseInt(value.slice(0, 2), 16) * 0.42);
+  const green = Math.round(parseInt(value.slice(2, 4), 16) * 0.42);
+  const blue = Math.round(parseInt(value.slice(4, 6), 16) * 0.42);
+  return 'rgb(' + red + ',' + green + ',' + blue + ')';
+}
+
+/**
+ * 表面（墙/箱子/砖/平台）的风格化绘制：四种风格共用同一个矩形，只换"笔触"。
+ * 排线与抖动的随机数全部来自 pixelHash，所以任何机器画出来一样。
+ */
+function drawSurface(ctx, x, y, w, h, baseColor, salt) {
+  if (ART_STYLE === 'blocky-pixel' || ART_STYLE === undefined) {
+    // 方块像素：沿用像素质感格（调用方通常已经画好，这里只兜底铺底色）
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  if (ART_STYLE === 'line') {
+    ctx.fillStyle = PEN.paper;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = PEN.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    return;
+  }
+  if (ART_STYLE === 'ink') {
+    ctx.fillStyle = mixInk(baseColor);
+    ctx.fillRect(x, y, w, h);
+    // 排线：45°、间距 6px，长度按格子切分
+    ctx.strokeStyle = 'rgba(17,24,39,0.55)';
+    ctx.lineWidth = 1;
+    for (let offset = -h; offset < w; offset += 6) {
+      ctx.beginPath();
+      ctx.moveTo(x + offset, y + h);
+      ctx.lineTo(x + offset + h, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = PEN.ink;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
+  if (ART_STYLE === 'sketch') {
+    ctx.fillStyle = withAlpha(baseColor, 0.3);
+    ctx.fillRect(x, y, w, h);
+    // 速写：同一条边画两遍，第二遍抖一点（手绘感）
+    ctx.strokeStyle = PEN.pencil;
+    for (const pass of [0, 1]) {
+      const jitter = pass === 0 ? 0 : (pixelHash(x, y, salt) - 0.5) * 2.4;
+      ctx.lineWidth = pass === 0 ? 1.6 : 1;
+      ctx.globalAlpha = pass === 0 ? 0.9 : 0.5;
+      ctx.strokeRect(x + 1 + jitter, y + 1 + jitter, w - 2, h - 2);
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
+  // 涂鸦：满色 + 粗黑边 + 几笔涂痕
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = PEN.marker;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 3;
+  for (let index = 0; index < 3; index += 1) {
+    const offset = pixelHash(x + index, y, salt) * (h - 8);
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + 4 + offset);
+    ctx.lineTo(x + w - 4, y + 4 + offset);
+    ctx.stroke();
+  }
+}
+
 function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraParts) {
   const art = ART.entities[kind];
   if (!art) return false;
@@ -502,9 +618,17 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraPar
     : art.parts;
   if (Array.isArray(extraParts) && extraParts.length > 0) parts = parts.concat(extraParts);
   for (const part of parts) {
-    const color = colors[part.fill] || '#888888';
+    const baseColor = colors[part.fill] || '#888888';
+    // 每种风格只在"怎么落笔"上不同：填/描/排线/二次描，几何形状完全共用
+    const paint = stylePaint(part, baseColor);
+    const color = paint.fill;
     ctx.fillStyle = color;
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = paint.stroke;
+    ctx.lineWidth = paint.width;
+    if (ART_STYLE !== 'blocky-pixel' && ART_STYLE !== 'doodle' && ART_STYLE !== 'ink' && part.op === 'circle') {
+      ctx.beginPath(); ctx.arc(part.cx, part.cy, part.r, 0, TAU); ctx.stroke();
+      continue;
+    }
     if (part.op === 'circle') {
       ctx.beginPath(); ctx.arc(part.cx, part.cy, part.r, 0, TAU); ctx.fill();
     } else if (part.op === 'ellipse') {
@@ -744,6 +868,17 @@ function drawBreakoutScene(ctx) {
     if (state.collectedIds.has(brick.id)) continue;
     const rowIndex = Math.max(0, Math.round((brick.y - 60) / 26));
     const base = colors[rowIndex % colors.length];
+    if (ART_STYLE !== 'blocky-pixel') {
+      drawSurface(ctx, brick.x, brick.y, brick.w, brick.h, base, 71);
+      if (brick.label !== undefined) {
+        ctx.fillStyle = PEN.ink;
+        ctx.font = 'bold ' + Math.min(brick.h - 8, 20) + 'px ui-monospace, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(brick.label), brick.x + brick.w / 2, brick.y + brick.h / 2 + 1);
+        ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+      }
+      continue;
+    }
     ctx.fillStyle = base;
     ctx.fillRect(brick.x, brick.y, brick.w, brick.h);
     for (let gx = 0; gx < brick.w; gx += 6) {
@@ -1052,10 +1187,11 @@ function drawSokobanStatic(ctx) {
     ctx.fillRect(x + cell / 2 - 9, y + cell / 2 - 3, 18, 6);
   }
 
-  // 3) 墙体：立方块（正面深 + 顶面浅 + 6px 像素质感）
+  // 3) 墙体：立方块（正面深 + 顶面浅 + 6px 像素质感）；非像素风格走 drawSurface
   for (const wall of WALLS) {
     const parts = wall.split(',');
     const x = Number(parts[0]) * cell, y = Number(parts[1]) * cell;
+    if (ART_STYLE !== 'blocky-pixel') { drawSurface(ctx, x, y, cell, cell - 12, wallTop, 23); continue; }
     ctx.fillStyle = wallFace;
     ctx.fillRect(x, y, cell, cell);
     ctx.fillStyle = wallTop;
@@ -1108,6 +1244,15 @@ function drawSokobanScene(ctx) {
     const x = box.col * cell, y = box.row * cell;
     const onGoal = goalSet.has(box.col + ',' + box.row);
     const base = onGoal ? '#4ADE80' : (COLORS_ART.crate || '#C98A3E');
+    if (ART_STYLE !== 'blocky-pixel') {
+      drawSurface(ctx, x + 6, y + 6, cell - 12, cell - 12, base, 53);
+      if (onGoal) {
+        ctx.strokeStyle = PEN.ink; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x + cell * 0.3, y + cell * 0.55); ctx.lineTo(x + cell * 0.45, y + cell * 0.7);
+        ctx.lineTo(x + cell * 0.72, y + cell * 0.33); ctx.stroke();
+      }
+      continue;
+    }
     ctx.fillStyle = base;
     ctx.fillRect(x + 6, y + 6, cell - 12, cell - 12);
     for (let gx = 6; gx < cell - 6; gx += 6) {
@@ -1305,9 +1450,11 @@ function draw() {
       const flippedGuard = kind === 'guard';
       // 主角是"全身卡皮巴拉"：走素材包零件画，看得见孩子画上去的帽子和围巾。
       // 其余实体走方块像素，让方块世界保持统一（风格组合 A）。
-      const drawn = kind === 'player'
-        ? drawArt(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped)
-        : drawBlocky(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
+      const drawRadius = collected ? radius * 0.8 : radius;
+      // 非方块风格：所有实体都用同一份零件，只是落笔方式不同（简笔/钢笔/速写/涂鸦）
+      const drawn = (kind === 'player' || ART_STYLE !== 'blocky-pixel')
+        ? drawArt(ctx, kind, point.x, point.y, drawRadius, entity.id, flipped || flippedGuard)
+        : drawBlocky(ctx, kind, point.x, point.y, drawRadius, entity.id, flipped || flippedGuard);
       if (!drawn) {
         ctx.fillStyle = '#999999';
         ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, TAU); ctx.fill();

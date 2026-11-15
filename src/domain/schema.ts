@@ -16,7 +16,8 @@ export const coordinates = { x: integer(20, 940, 10), y: integer(20, 520, 10) };
 const target = integer(1, 99); const speed = integer(20, 180, 10); const radius = integer(60, 300, 10);
 export const rewardsSchema = object({ normalValue: integer(1, 3), highValue: integer(2, 9) });
 export const timerSchema = object({ enabled: { type: 'boolean' }, limit: integer(15, 120, 5) });
-export const presentationSchema = object({ themeId: { enum: ['theme_snack', 'theme_r0_contrast'] }, playerSkinId: { const: 'snack_player_01' } });
+export const presentationSchema = partialObject({ themeId: { enum: ['theme_snack', 'theme_r0_contrast'] }, playerSkinId: { const: 'snack_player_01' },
+  artStyle: { enum: ['blocky-pixel', 'doodle', 'line', 'ink', 'sketch'] } }, ['themeId', 'playerSkinId']);
 export const sceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: {
   type: 'array', minItems: 1, maxItems: 18, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }),
 } });

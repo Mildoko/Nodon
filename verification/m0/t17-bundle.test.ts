@@ -115,7 +115,7 @@ test('T17-03 体积：每个玩法族都在能发微信的预算内，且裁剪�
     const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
     const bytes = Buffer.byteLength(html, 'utf8');
     sizes[sample.runtimeVersion] = bytes;
-    assert.ok(bytes < 175_000, `${sample.runtimeVersion}: ${bytes} 字节超过 175KB（含存档/分享/贴花层）`);
+    assert.ok(bytes < 195_000, `${sample.runtimeVersion}: ${bytes} 字节超过 195KB（含存档/分享/贴花/风格层）`);
     assert.ok(bytes > 60_000, `${sample.runtimeVersion}: ${bytes} 字节过小，可能丢了视觉层`);
   }
   // 全内联 vs 裁剪：至少省下 40%（8 个引擎里 7 个是多余的）

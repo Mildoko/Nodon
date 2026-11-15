@@ -287,6 +287,46 @@
       "subject": "英语·自选题",
       "blurb": "用你自己的单词（或 汉字=拼音）出题",
       "phrase": "打字游戏，用这些词：cat dog apple book sun"
+    },
+    {
+      "id": "T-STYLE-LINE",
+      "name": "简笔画风",
+      "icon": "crate",
+      "color": "#111827",
+      "mode": "sokoban",
+      "subject": "美术·线条",
+      "blurb": "只画轮廓，像白描一样干净",
+      "phrase": "用简笔画做一个推箱子"
+    },
+    {
+      "id": "T-STYLE-INK",
+      "name": "钢笔画风",
+      "icon": "crate",
+      "color": "#374151",
+      "mode": "collect",
+      "subject": "美术·钢笔",
+      "blurb": "墨水加排线，有版画的味道",
+      "phrase": "用钢笔画个收集游戏"
+    },
+    {
+      "id": "T-STYLE-SKETCH",
+      "name": "速写风",
+      "icon": "brick",
+      "color": "#4B5563",
+      "mode": "breakout",
+      "subject": "美术·速写",
+      "blurb": "线条画两遍，像手绘草稿",
+      "phrase": "速写风格的打砖块"
+    },
+    {
+      "id": "T-STYLE-DOODLE",
+      "name": "涂鸦风",
+      "icon": "maze",
+      "color": "#DB2777",
+      "mode": "maze",
+      "subject": "美术·涂鸦",
+      "blurb": "粗黑边加满色，马克笔的感觉",
+      "phrase": "涂鸦风的迷宫"
     }
   ]
 }

@@ -54,6 +54,8 @@ export interface Brief {
    *   `猫=mao`     → 题面"猫"，要打 mao（汉字打拼音）
    */
   readonly words?: readonly string[];
+  /** 美术风格（说"简笔画/钢笔画/速写/涂鸦"时确定） */
+  readonly artStyle?: 'blocky-pixel' | 'doodle' | 'line' | 'ink' | 'sketch';
   /** 难度：来自原文（难/简单…），可直接编辑。
    *  之前难度只藏在"select 里对原文跑正则"，孩子看不到也改不了；显式化之后它是一枚可编辑标签。 */
   readonly difficulty?: 'easy' | 'normal' | 'hard';
@@ -286,6 +288,13 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const level = inferLevelParams(text);
   // 题组只在打字/识字场景里认：别的玩法里"这些词"没有意义
   const words = /(打字|拼音|字母|单词|识字|题组)/.test(text) ? inferWords(text) : undefined;
+  // 美术风格：这些词都很具体，命中就切换（"钢笔画"要在"简笔画"之前判，否则被子串抢走）
+  const artStyle: Brief['artStyle'] =
+    /(钢笔画|钢笔风|钢笔速写|铜版画)/.test(text) ? 'ink'
+      : /(速写|素描|铅笔|手绘草稿)/.test(text) ? 'sketch'
+        : /(涂鸦|马克笔|蜡笔|水彩笔)/.test(text) ? 'doodle'
+          : /(简笔画|线条画|白描|只画轮廓)/.test(text) ? 'line'
+            : undefined;
   // "凑十/恰好/正好/不能多"这类说法要的是"正好达到"
   const goalMode: Brief['goalMode'] = /(凑十|凑够|恰好|正好|不能多|多一个就)/.test(text) ? 'exactly' : undefined;
   const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
@@ -643,6 +652,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(level.brickRows === undefined ? {} : { brickRows: level.brickRows }),
     ...(level.step === undefined ? {} : { step: level.step }),
     ...(words === undefined ? {} : { words }),
+    ...(artStyle === undefined ? {} : { artStyle }),
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
     forbiddenKinds,

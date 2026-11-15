@@ -53,6 +53,8 @@ export interface LevelSnapshot {
   readonly boxes?: number; readonly keys?: number; readonly brickRows?: number;
   /** 当前配方的目标模式（收集类才有） */
   readonly goalMode?: 'atLeast' | 'exactly';
+  /** 当前作品的画风（切换用它显示当前值） */
+  readonly artStyle?: string | undefined;
 }
 
 /** Brief → 可编辑标签。只暴露"孩子真的会想改"的字段，不是把 12 个字段全摊开。 */
@@ -102,6 +104,18 @@ export function intentChips(brief: Brief, level: LevelSnapshot = {}): IntentChip
   if (brief.mode === 'breakout' && rows !== undefined) {
     chips.push({ key: 'brickRows', label: '砖行', kind: 'count', value: rows, minimum: 1, maximum: 6, step: 1, removable: true });
   }
+  // 美术风格：四选一，改完不需要重新问模型
+  const style = brief.artStyle ?? level.artStyle ?? 'blocky-pixel';
+  chips.push({
+    key: 'artStyle', label: '画风', kind: 'text', value: style, removable: false,
+    options: [
+      { value: 'blocky-pixel', label: '方块像素' },
+      { value: 'doodle', label: '涂鸦' },
+      { value: 'line', label: '简笔画' },
+      { value: 'ink', label: '钢笔画' },
+      { value: 'sketch', label: '速写' },
+    ],
+  });
   // 题组：孩子自己录的内容（列表型，界面上是一块多行文本框）
   if (brief.mode === 'typing' && brief.words !== undefined && brief.words.length > 0) {
     chips.push({ key: 'words', label: '题组', kind: 'list', value: [...brief.words], removable: true });
@@ -162,6 +176,12 @@ export function applyChipEdits(brief: Brief, edits: Readonly<Record<string, Chip
       continue;
     }
     if (value === null) { delete next[key]; continue; }
+    if (key === 'artStyle') {
+      // 只写 brief.artStyle：presentation 的完整形状（themeId/playerSkinId）由 materialize 补齐，
+      // 这里擅自拼一个半成品 presentation 会撞上 schema（required: themeId）
+      next['artStyle'] = value;
+      continue;
+    }
     next[key] = value;
   }
   next['softTags'] = [...tags];
@@ -328,12 +348,16 @@ export function levelSnapshotOf(catalogue: Catalogue, recipeId: string | undefin
   };
 }
 
+export function artStyleOf(presentation: { readonly artStyle?: string } | undefined): string {
+  return presentation?.artStyle ?? 'blocky-pixel';
+}
+
 export function buildIntentView(
   catalogue: Catalogue, brief: Brief, decision: Decision,
   modelDropped: readonly DropDetail[], restated: readonly string[],
 ): IntentView {
   return {
-    chips: intentChips(brief, levelSnapshotOf(catalogue, decision.recipeId)),
+    chips: intentChips(brief, { ...levelSnapshotOf(catalogue, decision.recipeId), artStyle: brief.artStyle }),
     why: explainDecision(catalogue, brief, decision),
     ignored: describeIgnored(modelDropped),
     restated: [...restated],

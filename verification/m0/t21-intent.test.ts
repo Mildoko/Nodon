@@ -37,7 +37,8 @@ test('T21-01 标签是 Brief 的忠实投影：不改动时应用回去必须一
       `${text}: 既没有可删的约束、也没有事实说明，孩子就什么都看不到`);
     // 每枚标签的 key 必须能在 Brief 里找到对应字段（不允许出现"界面有、数据没有"的标签）
     for (const chip of chips) {
-      if (chip.key === 'mode') continue;
+      // mode 与 artStyle 是"总是显示"的设置项：Brief 里可以没有，界面上给的是默认值
+      if (chip.key === 'mode' || chip.key === 'artStyle') continue;
       const path = chip.key.split('.');
       const root = (brief as unknown as Record<string, unknown>)[path[0]!];
       assert.notEqual(root, undefined, `${text}: 标签 ${chip.key} 在 Brief 里不存在`);
