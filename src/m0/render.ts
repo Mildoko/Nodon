@@ -10,6 +10,7 @@ import { canonicalJson, type Document } from '../domain/index.js';
 import { loadThemePalettes, type ThemePalette } from './catalogue.js';
 import { loadAssetRegistry, paletteFor, packById, type ArtPack } from './asset.js';
 import { buildBrowserBundle } from './bundle.js';
+import { buildDecal, type Decal } from './decal.js';
 
 /** 内联进 HTML 的素材视图：只带默认包，减少体积。 */
 export interface EmbeddedArt {
@@ -21,13 +22,14 @@ export interface EmbeddedArt {
   readonly entityScale: Readonly<Record<string, number>>;
   readonly accessories: ArtPack['accessories'];
   readonly variants: ArtPack['variants'];
+  readonly partsHash: string;
   readonly defaultVariantId: string;
 }
 export function loadEmbeddedArt(packId?: string, registryPath?: string): EmbeddedArt {
   const registry = loadAssetRegistry(registryPath);
   const pack = packById(registry, packId ?? registry.defaultPackId);
   return {
-    packId: pack.packId, licence: pack.licence, palette: pack.palette,
+    packId: pack.packId, licence: pack.licence, palette: pack.palette, partsHash: pack.partsHash,
     themeOverrides: pack.themeOverrides, entities: pack.entities, entityScale: pack.entityScale,
     accessories: pack.accessories, variants: pack.variants, defaultVariantId: pack.defaultVariantId,
   };
@@ -60,6 +62,7 @@ const PLAYER_SCRIPT = (
   document: Document, initial: unknown, canonical: { doc: string; initial: string },
   palettes: readonly ThemePalette[],
   art: EmbeddedArt,
+  decal: Decal | null,
 ): string => `
 const canvasElement = document.getElementById('play-canvas');
 const hud = document.getElementById('hud');
@@ -357,6 +360,8 @@ function playEventSound(event) {
 }
 
 const ART = ${JSON.stringify(art)};
+// 方块贴花：孩子笔画的 12×12 整数网格（没有孩子画过时为 null）
+const DECAL = ${JSON.stringify(decal)};
 const ART_COLORS = ${'{'}...(ART.palette || ${'{}'})${'}'};
 const ART_SCALE = ART.entityScale || {};
 
@@ -525,6 +530,71 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraPar
   return true;
 }
 
+/**
+ * 方块贴花：把孩子的笔画按 12×12 网格画到一块表面上。
+ *
+ * 固定 alpha、固定格子尺寸、无随机——所以同一份存档在任何机器上画出来一模一样。
+ * 颜色按主题解析：孩子在浅色主题下画的东西，在深色主题里也不会糊成一片。
+ */
+let decalTile = null;
+let decalTileTried = false;
+/**
+ * 贴花小图：把 12×12 网格先烘到一张离屏画布上，之后每个方块只 blit 一次。
+ *
+ * 为什么必须这样做：打砖块一屏有 76 块砖，逐格 fillRect 就是 5000+ 次调用/帧，
+ * 直接把这个玩法拖回"卡"的状态（推箱子当年就是这么修的）。
+ * 烘一次之后每块砖只多 1 次 drawImage。
+ */
+function decalTileFor() {
+  if (decalTileTried) return decalTile;
+  decalTileTried = true;
+  if (DECAL === null || DECAL === undefined) return null;
+  try {
+    if (typeof document.createElement !== 'function') return null;
+    const size = DECAL.size;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    if (!canvas || typeof canvas.getContext !== 'function') return null;
+    const context = canvas.getContext('2d');
+    if (context === null || context === undefined) return null;
+    for (const cell of DECAL.cells) {
+      context.fillStyle = ART_COLORS[cell.fill] || COLORS_ART[cell.fill] || '#3B2A1A';
+      context.fillRect(cell.i % size, Math.floor(cell.i / size), 1, 1);
+    }
+    decalTile = canvas;
+    return canvas;
+  } catch (error) {
+    return null;
+  }
+}
+function drawDecal(ctx, x, y, w, h, alpha) {
+  if (DECAL === null || DECAL === undefined) return false;
+  const previousAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha === undefined ? 0.62 : alpha;
+  const tile = decalTileFor();
+  if (tile !== null) {
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tile, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    ctx.imageSmoothingEnabled = smoothing;
+    ctx.globalAlpha = previousAlpha;
+    return true;
+  }
+  // 没有离屏画布（测试桩 / 极端浏览器）时逐格画：结果一致，只是慢一点
+  const size = DECAL.size;
+  const cellW = w / size;
+  const cellH = h / size;
+  for (const cell of DECAL.cells) {
+    const col = cell.i % size;
+    const row = Math.floor(cell.i / size);
+    ctx.fillStyle = ART_COLORS[cell.fill] || COLORS_ART[cell.fill] || '#3B2A1A';
+    ctx.fillRect(x + col * cellW, y + row * cellH, Math.ceil(cellW), Math.ceil(cellH));
+  }
+  ctx.globalAlpha = previousAlpha;
+  return true;
+}
+
 let cameraX = null;
 let cameraY = null;
 function camera() {
@@ -595,6 +665,8 @@ function drawMazeStatic(ctx) {
     }
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(x, y + cell - 12, cell, 12);
+    // 墙上也贴上孩子画的图案（静态层里画，只烘一次）
+    drawDecal(ctx, x, y, cell, cell - 12, 0.3);
   }
   // 钥匙：金块 + 缺口（太小的细节在方块语言里就用像素表示）
   for (const key of MAZE_KEYS) {
@@ -672,6 +744,7 @@ function drawBreakoutScene(ctx) {
     ctx.fillRect(brick.x, brick.y, brick.w, 3);
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(brick.x, brick.y + brick.h - 3, brick.w, 3);
+    drawDecal(ctx, brick.x, brick.y, brick.w, brick.h, 0.45);
   }
   const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
   const point = player ? state.positions.get(player.id) : null;
@@ -773,6 +846,7 @@ function drawSokobanStatic(ctx) {
     }
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(x, y + cell - 12, cell, 12);
+    drawDecal(ctx, x, y, cell, cell - 12, 0.28);
   }
   void goalSet;
 }
@@ -825,6 +899,8 @@ function drawSokobanScene(ctx) {
     ctx.fillRect(x + cell / 2 - 3, y + 6, 6, cell - 12);
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(x + 6, y + cell - 12, cell - 12, 3);
+    // 孩子画的图案贴在箱子上：这样"我画的"出现在世界里的每一个箱子上
+    drawDecal(ctx, x + 6, y + 6, cell - 12, cell - 12, 0.6);
     if (onGoal) {
       ctx.fillStyle = '#14532D';
       ctx.fillRect(x + cell / 2 - 10, y + cell / 2 + 6, 6, 6);
@@ -946,6 +1022,8 @@ function draw() {
     }
     ctx.fillStyle = 'rgba(20,14,10,0.3)';
     ctx.fillRect(platform.x, platform.y + platform.h - 2, platform.w, 2);
+    // 平台顶面贴一小块孩子的图案（按平台宽度铺，窄平台自动裁）
+    drawDecal(ctx, platform.x, platform.y, Math.min(platform.w, platform.h * 4), capH, 0.5);
   }
   // 背景网格点：让孩子有"地面"感，纯代码、无素材
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
@@ -1466,6 +1544,8 @@ export interface RenderOptions {
   readonly title?: string;
   readonly palettes?: readonly ThemePalette[];
   readonly art?: EmbeddedArt;
+  /** 显式指定贴花（测试用）；省略时从素材包里的孩子笔画自动生成 */
+  readonly decal?: Decal | null;
 }
 /** 生成自包含 HTML。内容只取决于入参，不含时间戳/随机数。 */
 export function renderHtml(options: RenderOptions): string {
@@ -1476,7 +1556,9 @@ export function renderHtml(options: RenderOptions): string {
   const canonical = { doc: canonicalJson(document), initial: canonicalJson(playable.initial) };
   const palettes = options.palettes ?? loadThemePalettes();
   const art = options.art ?? loadEmbeddedArt();
-  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical, palettes, art)}\n})();`;
+  // 贴花：把孩子的笔画烘成 12×12 的整数网格（纯数字，不是位图），进播放器后只画 fillRect
+  const decal = options.decal === undefined ? buildDecal(art) : options.decal;
+  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical, palettes, art, decal)}\n})();`;
   if (/https?:\/\//.test(script)) throw new Error('E_HTML_EXTERNAL_URL');
   const style = [
     ':root{color-scheme:light}',
