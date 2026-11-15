@@ -93,7 +93,11 @@ const DEFENSE = DOC.runtimeVersion === 'defense@1';
 const TOWERS = DEFENSE ? (DOC.project.scene.towers || []) : [];
 const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
 const stepTick = DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
-const ZOOM = 2;
+// 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
+// 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
+const ZOOM = PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
+// 相机死区：角色在死区内时相机不动，这样小幅移动也能被看见
+const CAMERA_DEADZONE = PARKOUR ? 0 : 90;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
 
@@ -142,10 +146,19 @@ function reasonText(reason) {
   return '超时';
 }
 let hitFlash = 0;
+const trail = []
 let shotsFired = 0;
 let shotsHit = 0;
 let hitPoint = null;
 let lastWhisperTick = -100;
+function pushTrail() {
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  if (!player) return;
+  const point = state.positions.get(player.id);
+  if (!point) return;
+  trail.push({ x: point.x, y: point.y });
+  if (trail.length > 8) trail.shift();
+}
 function tickOnce(direction) {
   if (state.status !== 'running') return null;
   const result = stepTick(state, direction);
@@ -168,6 +181,7 @@ function tickOnce(direction) {
       }
     }
   }
+  pushTrail();
   syncResult();
   return result;
 }
@@ -283,17 +297,32 @@ function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraPar
   return true;
 }
 
+let cameraX = null;
+let cameraY = null;
 function camera() {
   const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
   const point = player ? state.positions.get(player.id) : null;
-  const focusX = point ? point.x : WORLD_W / 2;
-  const focusY = point ? point.y : WORLD_H / 2;
+  const targetX = point ? point.x : WORLD_W / 2;
+  const targetY = point ? point.y : WORLD_H / 2;
+  if (cameraX === null || cameraY === null) { cameraX = targetX; cameraY = targetY; }
+  // 死区：只有超出死区才推相机，避免角色永远钉在正中
+  if (Math.abs(targetX - cameraX) > CAMERA_DEADZONE) cameraX += (targetX - cameraX) - Math.sign(targetX - cameraX) * CAMERA_DEADZONE;
+  if (Math.abs(targetY - cameraY) > CAMERA_DEADZONE) cameraY += (targetY - cameraY) - Math.sign(targetY - cameraY) * CAMERA_DEADZONE;
+  const focusX = cameraX;
+  const focusY = cameraY;
   const viewW = WORLD_W / ZOOM;
   const viewH = WORLD_H / ZOOM;
   const left = Math.min(Math.max(focusX - viewW / 2, 0), WORLD_W - viewW);
   const top = Math.min(Math.max(focusY - viewH / 2, 0), WORLD_H - viewH);
   return { left: left, top: top, viewW: viewW, viewH: viewH };
 }
+function heldHint() {
+  if (keys.size === 0) return '';
+  const list = [];
+  for (const key of keys) list.push(key === 'arrowleft' ? '←' : key === 'arrowright' ? '→' : key === 'arrowup' ? '↑' : key === 'arrowdown' ? '↓' : key.toUpperCase());
+  return ' · 按住 ' + list.join('+');
+}
+function setHud(text) { hud.textContent = text + heldHint(); }
 function draw() {
   const ctx = canvasElement.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -408,6 +437,16 @@ function draw() {
       }
     }
   }
+  // 移动轨迹：最近 8 帧的落点，越旧越淡（证明"角色真的在动"）
+  for (let index = 0; index < trail.length; index += 1) {
+    const sample = trail[index];
+    const alpha = (index + 1) / trail.length * 0.28;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = COLORS_ART.player || '#2563EB';
+    ctx.beginPath(); ctx.arc(sample.x, sample.y, ENTITY_RADII.player * 0.9, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   // 炮塔（作者布置）与敌人（运行时波次）
   if (DEFENSE) {
     for (const tower of TOWERS) {
@@ -436,10 +475,10 @@ function draw() {
   const terminalText = state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason);
   if (DEFENSE) {
     const rules = DOC.project.rules.defend;
-    hud.textContent = '血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
+    setHud('血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
       ' · 第 ' + Math.max(1, Math.min(rules.waves, state.wave)) + ' / ' + rules.waves + ' 波' +
       ' · 击杀 ' + state.killedEnemies + ' / ' + (rules.waves * rules.enemiesPerWave) +
-      (paused ? ' · 已暂停' : '') + terminalText;
+      (paused ? ' · 已暂停' : '') + terminalText);
     if (!DOC_INTACT) return;
     if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
     else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
@@ -450,17 +489,17 @@ function draw() {
     const point = player ? state.positions.get(player.id) : null;
     const goalX = DOC.project.rules.parkour.goalX;
     const progress = point ? Math.max(0, Math.min(100, Math.round(point.x / goalX * 100))) : 0;
-    hud.textContent = '终点 ' + goalX + ' · 已跑 ' + (point ? Math.round(point.x) : 0) + '（' + progress + '%）' +
-      (paused ? ' · 已暂停' : '') + terminalText;
+    setHud('终点 ' + goalX + ' · 已跑 ' + (point ? Math.round(point.x) : 0) + '（' + progress + '%）' +
+      (paused ? ' · 已暂停' : '') + terminalText);
     if (!DOC_INTACT) return;
     if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
     else status.textContent = paused ? '点「开始/继续」，用方向键左右移动，上键/W/空格跳。' : '进行中…';
     return;
   }
-  hud.textContent = SURVIVE
+  setHud(SURVIVE
     ? '坚持 ' + elapsed.toFixed(1) + ' / ' + SURVIVE_SECONDS + ' 秒' + (paused ? ' · 已暂停' : '') + terminalText
     : '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
-      ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') + terminalText;
+      ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') + terminalText);
   if (!DOC_INTACT) return; // 完整性错误提示优先，不被每帧状态覆盖
   if (state.terminal) {
     status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
@@ -559,6 +598,11 @@ canvasElement.addEventListener('keydown', event => {
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
     event.preventDefault();
     keys.add(key);
+    // 按方向键即开始：避免「按钮没点 / 焦点丢了」被误认为"不能移动"
+    if (paused && state.terminal === null && DOC_INTACT) {
+      ensureAudio();
+      paused = false;
+    }
     refreshHeld();
   }
 });
