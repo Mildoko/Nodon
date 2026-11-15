@@ -29,7 +29,7 @@
     "m0:assets:add": "npm run m0:build && node tools/m0/add-pack.mjs",
     "m1:demo": "npm run m0:build && node tools/m1/interpret-demo.mjs",
     "m1:eval": "npm run m0:build && node tools/m1/eval-models.mjs",
-    "shell:build": "npm run m0:build && node tools/shell/make-shell.mjs",
+    "shell:build": "npm run m0:build && node tools/shell/make-shell.mjs && node tools/shell/make-lessonpack.mjs",
     "shell": "npm run shell:build && node tools/shell/serve.mjs",
     "smoke": "npm run m0:build && node tools/smoke/browser-smoke.mjs",
     "smoke:10": "npm run m0:build && node tools/smoke/browser-smoke.mjs --repeat 10",

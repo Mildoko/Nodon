@@ -109,6 +109,7 @@ const html = `<!DOCTYPE html>
   .tab{ font:inherit; font-size:15px; font-weight:700; padding:10px 16px; border:4px solid #3B2A1A;
         background:#FFF8E7; cursor:pointer; box-shadow:0 4px 0 #3B2A1A; }
   .tab.active{ background:var(--grass); }
+  .tab.teacher{ background:#FFF; text-decoration:none; color:inherit; display:inline-block; }
   .coursemap{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
   .unit{ font:inherit; font-size:13px; padding:8px 10px; border:3px solid #3B2A1A; background:#FFF;
          cursor:pointer; box-shadow:0 3px 0 #3B2A1A; text-align:left; min-width:170px; }
@@ -209,6 +210,7 @@ const html = `<!DOCTYPE html>
   <nav class="tabs">
     <button id="tab-course-btn" class="tab active" type="button">课程（按顺序学）</button>
     <button id="tab-free-btn" class="tab" type="button">自由创作</button>
+    <a class="tab teacher" href="lessonpack.html" target="_blank" rel="noopener">教师课时包 ↗</a>
   </nav>
   <section id="tab-course">
     <div class="coursemap" id="coursemap"></div>
