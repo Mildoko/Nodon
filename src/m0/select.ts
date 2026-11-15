@@ -98,6 +98,12 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
       || (brief.counts.normal ?? 0) > 0 || (brief.counts.high ?? 0) > 0)) {
     return { action: 'clarify', reasonCode: 'contradiction' };
   }
+  // 无守卫的玩法族里要"2 个守卫"是自相矛盾（推箱子/迷宫/跑酷/守卫战/打砖块都没有守卫实体）。
+  // 不拦住的话会一路走到 materialize 抛 E_MODIFIER_WRITE_PATH——那对孩子就是一句天书。
+  const GUARDLESS_MODES = new Set(['parkour', 'defense', 'sokoban', 'breakout', 'maze']);
+  if (GUARDLESS_MODES.has(brief.mode) && (brief.counts.guard ?? 0) > 0) {
+    return { action: 'clarify', reasonCode: 'contradiction' };
+  }
   // 同一类别既被明确要求存在、又被明确禁止 ⇒ 真冲突，一次澄清
   for (const kind of brief.forbiddenKinds) {
     if (brief.requiredActiveKinds.includes(kind)) {
@@ -132,43 +138,24 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   let surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
     && rewardSourceSatisfied(recipe, brief));
-  // 守卫战难度：说"虫潮/很多/更难"时选更难的那份
-  const defenseHarder = brief.mode === 'defense' && /(虫潮|很多|更多|更难|海量|密集)/.test(brief.text);
-  if (defenseHarder) {
-    const defenseOnly = surviving.filter(recipe => recipe.runtimeVersion === 'defense@1');
-    if (defenseOnly.length > 1) {
-      const hardest = Math.max(...defenseOnly.map(recipe => recipe.stableOrder));
-      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'defense@1' || recipe.stableOrder === hardest);
-    }
-  }
-  // 跑酷难度：明确说"断桥/悬空/更难"时选更难的那份（stableOrder 最大的跑酷配方）
-  const parkourHarder = brief.mode === 'parkour' && /(断桥|悬空|更难|更险|空档)/.test(brief.text);
-  if (parkourHarder) {
-    const parkourOnly = surviving.filter(recipe => recipe.runtimeVersion === 'parkour@1');
-    if (parkourOnly.length > 1) {
-      const hardest = Math.max(...parkourOnly.map(recipe => recipe.stableOrder));
-      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'parkour@1' || recipe.stableOrder === hardest);
-    }
-  }
-  // 推箱子难度：说"难/三重/多个/更多"时选更难的那份（stableOrder 最大的推箱子配方）
-  const sokobanHarder = brief.mode === 'sokoban' && /(难|三重|多个|更多|三个|挑战)/.test(brief.text);
-  if (sokobanHarder) {
-    const sokobanOnly = surviving.filter(recipe => recipe.runtimeVersion === 'sokoban@1');
-    if (sokobanOnly.length > 1) {
-      const hardest = Math.max(...sokobanOnly.map(recipe => recipe.stableOrder));
-      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'sokoban@1' || recipe.stableOrder === hardest);
-    }
-  }
-  // 打砖块/迷宫难度：说"密/难/硬/钥匙/多个"时选更难的那份
-  const harderByMode = (mode: string, runtimeVersion: string, pattern: RegExp): void => {
-    if (brief.mode !== mode || !pattern.test(brief.text)) return;
-    const sameFamily = surviving.filter(recipe => recipe.runtimeVersion === runtimeVersion);
-    if (sameFamily.length < 2) return;
-    const hardest = Math.max(...sameFamily.map(recipe => recipe.stableOrder));
-    surviving = surviving.filter(recipe => recipe.runtimeVersion !== runtimeVersion || recipe.stableOrder === hardest);
+  /**
+   * 难度筛选：显式字段优先（`brief.difficulty`，界面上是可编辑标签），
+   * 其次才是原文关键词——正则只是兜底，不再替孩子做看不见的决定。
+   */
+  const wantsHarder = brief.difficulty === 'hard' || /(虫潮|更多|海量|密集|更险|空档)/.test(brief.text);
+  const wantsEasier = brief.difficulty === 'easy';
+  const pickByDifficulty = (runtimeVersion: string, harder: boolean): void => {
+    if (!harder && !wantsEasier) return;
+    const family = surviving.filter(recipe => recipe.runtimeVersion === runtimeVersion);
+    if (family.length < 2) return;
+    const target = harder ? Math.max(...family.map(item => item.stableOrder)) : Math.min(...family.map(item => item.stableOrder));
+    surviving = surviving.filter(recipe => recipe.runtimeVersion !== runtimeVersion || recipe.stableOrder === target);
   };
-  harderByMode('breakout', 'breakout@1', /(密|难|硬|多|满屏|挑战)/);
-  harderByMode('maze', 'maze@1', /(钥匙|难|复杂|大|机关|挑战)/);
+  pickByDifficulty('parkour@1', wantsHarder && brief.mode === 'parkour');
+  pickByDifficulty('defense@1', wantsHarder && brief.mode === 'defense');
+  pickByDifficulty('sokoban@1', wantsHarder && brief.mode === 'sokoban');
+  pickByDifficulty('breakout@1', wantsHarder && brief.mode === 'breakout');
+  pickByDifficulty('maze@1', wantsHarder && brief.mode === 'maze');
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) {

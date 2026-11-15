@@ -134,6 +134,8 @@ export interface NormalizedBrief {
   readonly brief: ModelBrief;
   /** 被程序丢弃的字段（模型多说了什么） */
   readonly dropped: readonly string[];
+  /** 丢弃原因：UI 用它说清"为什么忽略"，不靠模型自我解释 */
+  readonly droppedDetails: readonly DropDetail[];
   /** 被程序按原文补回的字段（模型漏了什么） */
   readonly restated: readonly string[];
 }
@@ -168,25 +170,58 @@ export function inferUnsupported(text: string): ModelBrief['unsupported'] {
   return undefined;
 }
 
+/** 丢弃原因：给孩子看的那一栏必须说得出"为什么"，不能只列字段名 */
+export type DropReason = 'not_applicable' | 'out_of_range' | 'count_out_of_range' | 'no_evidence' | 'conflict' | 'garbage';
+export interface DropDetail {
+  readonly field: string;
+  readonly reason: DropReason;
+  /** 给 UI 的一句话（如 "5 超出 1–3"），不含模板变量 */
+  readonly detail?: string;
+  /** 模型原始给的值：UI 用它过滤"0/false 这种占位噪音" */
+  readonly value?: unknown;
+}
+
+/** 原文里是否明确否定奖励（"不要奖励/不收集"）——只有这种情况 0 才是真实诉求 */
+function rewardsNegated(text: string): boolean {
+  return /(不要|没有|不需要|不带|别)[^，。]{0,6}(奖励|收集|道具|果子|糖果)/.test(text);
+}
+
 export function normalizeModelBrief(input: ModelBrief, text = ''): NormalizedBrief {
   const allowed = new Set(APPLICABLE[input.mode]);
   const kept: Record<string, unknown> = {};
   const dropped: string[] = [];
+  const droppedDetails: DropDetail[] = [];
   const restated: string[] = [];
+  const drop = (field: string, reason: DropReason, detail?: string, value?: unknown): void => {
+    dropped.push(field);
+    droppedDetails.push({ field, reason, ...(detail === undefined ? {} : { detail }), ...(value === undefined ? {} : { value }) });
+  };
   for (const [key, value] of Object.entries(input)) {
     if (value === undefined) continue;
-    if (!allowed.has(key)) { dropped.push(key); continue; }
+    if (!allowed.has(key)) { drop(key, 'not_applicable', undefined, value); continue; }
     const range = RANGES[key];
     if (range !== undefined && (typeof value !== 'number' || value < range[0] || value > range[1])) {
-      dropped.push(key); continue;
+      drop(key, 'out_of_range', typeof value === 'number' ? `${value} 超出 ${range[0]}–${range[1]}` : `${String(value)} 不是数字`, value);
+      continue;
     }
     if (key === 'counts') {
       const counts = value as Record<string, unknown>;
       const limits: Record<string, number> = { guard: 2, normal: 12, high: 3 };
       const clean: Record<string, number> = {};
       for (const [kind, count] of Object.entries(counts)) {
-        if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > (limits[kind] ?? 0)) { dropped.push(`counts.${kind}`); continue; }
+        if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > (limits[kind] ?? 0)) {
+          drop(`counts.${kind}`, 'count_out_of_range', `${String(count)} 超出 0–${limits[kind] ?? 0}`, count);
+          continue;
+        }
         clean[kind] = count;
+      }
+      // 小模型习惯把数字全填 0。对 normal/high 来说 0 个奖励做不出可玩的游戏，
+      // 而"不要奖励"这种真实诉求会由原文（rewardsNegated）保留下来——其余按"没给值"丢弃。
+      for (const kind of ['normal', 'high'] as const) {
+        if (clean[kind] === 0 && !rewardsNegated(text)) {
+          delete clean[kind];
+          drop(`counts.${kind}`, 'garbage', '模型没给值（这个玩法必须有奖励）', 0);
+        }
       }
       if (Object.keys(clean).length > 0) kept.counts = clean;
       continue;
@@ -194,21 +229,21 @@ export function normalizeModelBrief(input: ModelBrief, text = ''): NormalizedBri
     kept[key] = value;
   }
   // 模型常把 unsupported 当垃圾桶填 "other"（已从枚举移除）；历史输出也一并丢弃
-  if (kept.unsupported === 'other') { delete kept.unsupported; dropped.push('unsupported'); }
+  if (kept.unsupported === 'other') { delete kept.unsupported; drop('unsupported', 'garbage', 'other 不是有效取值'); }
   // 主张"不支持"必须能在原文里找到对应关键词，否则视为幻觉丢弃；
   // 反过来，原文里有证据而模型漏了，由程序补上（文本权威）
   const inferred = inferUnsupported(text);
   if (typeof kept.unsupported === 'string') {
     const pattern = UNSUPPORTED_EVIDENCE[kept.unsupported];
-    if (pattern === undefined || !pattern.test(text)) { delete kept.unsupported; dropped.push('unsupported'); }
+    if (pattern === undefined || !pattern.test(text)) { delete kept.unsupported; drop('unsupported', 'no_evidence', '原文里没有对应说法'); }
   }
   if (kept.unsupported === undefined && inferred !== undefined) {
     kept.unsupported = inferred;
     restated.push('unsupported');
   }
   // 拒答优先：两者同时出现时只留 unsupported
-  if (kept.unsupported !== undefined && kept.clarify !== undefined) { delete kept.clarify; dropped.push('clarify'); }
-  return { brief: kept as unknown as ModelBrief, dropped, restated };
+  if (kept.unsupported !== undefined && kept.clarify !== undefined) { delete kept.clarify; drop('clarify', 'conflict', '已经判定不支持，不需要再问'); }
+  return { brief: kept as unknown as ModelBrief, dropped, droppedDetails, restated };
 }
 
 /** 给模型的合同说明（与 schema 同源，避免两份事实）。 */

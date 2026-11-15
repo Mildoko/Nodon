@@ -36,6 +36,9 @@ export interface Brief {
   readonly swaps: readonly (readonly [string, string])[];
   readonly presentation?: Presentation;
   readonly softTags: readonly SoftTag[];
+  /** 难度：来自原文（难/简单…），可直接编辑。
+   *  之前难度只藏在"select 里对原文跑正则"，孩子看不到也改不了；显式化之后它是一枚可编辑标签。 */
+  readonly difficulty?: 'easy' | 'normal' | 'hard';
   readonly primaryExperience?: 'adventure' | 'relaxed' | 'dodge';
   readonly gentlePressure: boolean;
   readonly lowInformation: boolean;
@@ -188,6 +191,11 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
   // 规则解析器的默认玩法族是 collect（它认不出时不该让下游以为没听懂）；
   // 真正的"无法归类"只由模型显式返回 unknown 时出现
+  // 这些词在现有关卡库里都对应"更难的兄弟配方"（三重/断桥/虫潮/钥匙门…），
+  // 所以统一归到 difficulty='hard'，不再让每个玩法族各写一条看不见的正则
+  const hardIntent = /(难|挑战|复杂|密集|满屏|急促|三重|断桥|悬空|空档|虫潮|钥匙|机关)/.test(text);
+  const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
+  const difficulty: Brief['difficulty'] = hardIntent ? 'hard' : easyIntent ? 'easy' : undefined;
   const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout' : mazeIntent ? 'maze'
     : defenseIntent ? 'defense' : parkourIntent ? 'parkour'
     : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'collect';
@@ -511,7 +519,9 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
       : degreeOnly ? 'degree_only'
         : lowInformation ? 'low_information' : undefined;
 
-  const counts: { guard?: number; normal?: number; high?: number } = {
+  // 无守卫的玩法族（跑酷/守卫战/推箱子/打砖块/迷宫）根本没有守卫与奖励实体：
+  // 这时候 counts 是空话，留着只会变成一条改不动的写路径（E_MODIFIER_WRITE_PATH）。
+  const counts: { guard?: number; normal?: number; high?: number } = guardlessMode ? {} : {
     ...(guardCount === null ? {} : { guard: guardCount }),
     ...(normalCount === null ? {} : { normal: normalCount }),
     ...(highCount === null ? {} : { high: highCount }),
@@ -530,6 +540,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     counts, ...(exactGuard === undefined ? {} : { exactGuard }), requiresGuard, positions, swaps,
     ...(presentation === undefined ? {} : { presentation }),
     softTags, ...(primaryExperience === undefined ? {} : { primaryExperience }), gentlePressure,
+    ...(difficulty === undefined ? {} : { difficulty }),
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
     forbiddenKinds,

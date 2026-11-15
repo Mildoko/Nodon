@@ -82,6 +82,18 @@ const html = `<!DOCTYPE html>
   .status{ font-size:13px; margin-top:10px; min-height:20px; color:#0B3B5A; background:rgba(255,255,255,.7);
            padding:8px 10px; border:3px solid #3B2A1A; display:none; }
   .status.on{ display:block; }
+  /* 意图面板：AI 的理解摊开给孩子看，还能改 */
+  .intent{ margin-top:12px; border:3px solid #3B2A1A; background:#FFF8E7; padding:12px; display:none; }
+  .intent.on{ display:block; }
+  .intent h3{ margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:1px; color:#3B2A1A; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; border:3px solid #3B2A1A; background:#FFF; padding:4px 8px; font-size:13px; }
+  .chip b{ font-weight:700; }
+  .chip input{ width:56px; font:inherit; font-size:13px; border:2px solid #3B2A1A; padding:1px 4px; }
+  .chip select{ font:inherit; font-size:13px; border:2px solid #3B2A1A; padding:1px 2px; background:#FFF; }
+  .chip button{ border:0; background:transparent; font-size:14px; cursor:pointer; color:#B91C1C; padding:0 2px; }
+  .intent ul{ margin:8px 0 0; padding-left:18px; font-size:13px; color:#3B2A1A; }
+  .intent .ignored{ color:#7C2D12; }
   .hint{ font-size:12px; color:#5B4636; margin-top:8px; }
   footer{ text-align:center; font-size:12px; color:#3B2A1A; opacity:.7; padding:30px 0 50px; }
 </style></head><body>
@@ -101,6 +113,15 @@ const html = `<!DOCTYPE html>
     <button id="go">生成游戏</button>
   </div>
   <div class="status" id="status"></div>
+  <div class="intent" id="intent">
+    <h3>AI 的理解（点 ✕ 删掉，改数字再生成）</h3>
+    <div class="chips" id="chips"></div>
+    <ul id="why"></ul>
+    <ul class="ignored" id="ignored"></ul>
+    <div class="maker" style="margin-top:10px">
+      <button id="apply" type="button">按这些要求重新生成</button>
+    </div>
+  </div>
   <div class="hint">点模板会把句子填进输入框；点「生成游戏」由本机模型解析 → 程序校验 → 生成单文件游戏。</div>
 
   <h2>③ 作品库（${cards.length} 个）</h2>
@@ -181,12 +202,145 @@ for (const button of document.querySelectorAll('.tpl')) {
   });
 }
 
+// 意图面板：把 AI 的理解变成可改的东西（重物化不经过模型）
+const intentBox = document.getElementById('intent');
+const chipsBox = document.getElementById('chips');
+const whyBox = document.getElementById('why');
+const ignoredBox = document.getElementById('ignored');
+const applyButton = document.getElementById('apply');
+let lastText = '';
+let lastChips = [];
+
+const MODE_READONLY = new Set(['玩法']);
+
+function renderIntent(intent) {
+  if (!intent) { intentBox.className = 'intent'; return; }
+  lastChips = intent.chips || [];
+  chipsBox.textContent = '';
+  for (const chip of lastChips) {
+    const node = document.createElement('span');
+    node.className = 'chip';
+    const label = document.createElement('b');
+    label.textContent = chip.label;
+    node.appendChild(label);
+    if (chip.kind === 'number' || chip.kind === 'count') {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.dataset.key = chip.key;
+      input.value = String(chip.value);
+      if (chip.minimum !== undefined) input.min = String(chip.minimum);
+      if (chip.maximum !== undefined) input.max = String(chip.maximum);
+      input.addEventListener('change', () => { input.dataset.dirty = '1'; });
+      node.appendChild(input);
+    } else if (Array.isArray(chip.options) && chip.options.length > 0) {
+      const select = document.createElement('select');
+      select.dataset.key = chip.key;
+      for (const option of chip.options) {
+        const item = document.createElement('option');
+        item.value = option.value;
+        item.textContent = option.label;
+        if (option.value === chip.value) item.selected = true;
+        select.appendChild(item);
+      }
+      select.addEventListener('change', () => { select.dataset.dirty = '1'; });
+      node.appendChild(select);
+    } else {
+      const value = document.createElement('span');
+      value.textContent = String(chip.value);
+      node.appendChild(value);
+    }
+    if (chip.removable) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '✕';
+      remove.title = '删掉这条要求';
+      remove.addEventListener('click', () => {
+        node.dataset.removed = '1';
+        node.style.opacity = '0.35';
+        node.style.textDecoration = 'line-through';
+      });
+      node.appendChild(remove);
+    }
+    node.dataset.key = chip.key;
+    node.dataset.removable = chip.removable ? '1' : '0';
+    chipsBox.appendChild(node);
+  }
+  whyBox.textContent = '';
+  for (const line of intent.why || []) {
+    const item = document.createElement('li');
+    item.textContent = line;
+    whyBox.appendChild(item);
+  }
+  ignoredBox.textContent = '';
+  for (const item of intent.ignored || []) {
+    const line = document.createElement('li');
+    line.textContent = item.text;
+    ignoredBox.appendChild(line);
+  }
+  intentBox.className = 'intent on';
+}
+
+function collectEdits() {
+  const edits = {};
+  for (const node of chipsBox.children) {
+    const key = node.dataset.key;
+    if (node.dataset.removed === '1') { edits[key] = null; continue; }
+    const input = node.querySelector('input');
+    if (input && input.dataset.dirty === '1') edits[key] = Number(input.value);
+    const select = node.querySelector('select');
+    if (select && select.dataset.dirty === '1') edits[key] = select.value;
+  }
+  return edits;
+}
+
+if (applyButton) {
+  applyButton.addEventListener('click', async () => {
+    // 允许零改动：模型没听懂时，孩子点这一下就能用规则解析器 + 当前标签重新生成
+    const edits = collectEdits();
+    applyButton.disabled = true;
+    status.className = 'status on';
+    status.textContent = '按你的改动重新生成（这一步不用 AI，程序直接算）…';
+    try {
+      const response = await fetch('/remix', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: lastText, edits }),
+      });
+      const payload = await response.json();
+      if (!response.ok || payload.ok !== true) {
+        const FRIENDLY = {
+          E_MODIFIER_WRITE_PATH: '这个玩法改不了这条要求，试着把它删掉',
+          E_NOT_PLAYABLE: '这组要求做不出能玩的关卡（比如目标达不到、出口走不到）',
+          E_NO_REWARD: '这个玩法必须有奖励，别把奖励都删掉',
+          E_UNREACHABLE_GOAL: '目标分太高了，按现在的奖励拿不到',
+          clarify: '这组要求互相冲突，删掉其中一条再试',
+        };
+        const raw = String(payload.reason ?? payload.error ?? '未知原因');
+        const key = Object.keys(FRIENDLY).find(item => raw.includes(item));
+        status.textContent = '这组要求生成不了：' + (key === undefined ? raw : FRIENDLY[key]);
+        if (key === undefined) status.textContent += '（' + raw + '）';
+        renderIntent(payload.intent);
+        applyButton.disabled = false;
+        return;
+      }
+      status.textContent = '完成：' + payload.summary + ' → 正在打开…';
+      renderIntent(payload.intent);
+      window.open(encodeURI(payload.file), '_blank', 'noopener');
+      applyButton.disabled = false;
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (error) {
+      status.textContent = '请求失败：' + error.message;
+      applyButton.disabled = false;
+    }
+  });
+}
+
 // 生成
 const go = document.getElementById('go');
 const status = document.getElementById('status');
 go.addEventListener('click', async () => {
   const text = ask.value.trim();
   if (text === '') { status.className = 'status on'; status.textContent = '先写一句你想要什么。'; return; }
+  lastText = text;
   go.disabled = true;
   status.className = 'status on';
   status.textContent = '正在让本机模型解析（约 1–3 秒）…';
@@ -197,10 +351,12 @@ go.addEventListener('click', async () => {
     const payload = await response.json();
     if (!response.ok || payload.ok !== true) {
       status.textContent = '没能生成：' + (payload.reason ?? payload.error ?? '未知原因');
+      renderIntent(payload.intent);
       go.disabled = false;
       return;
     }
     status.textContent = '完成：' + payload.summary + ' → 正在打开…';
+    renderIntent(payload.intent);
     window.open(encodeURI(payload.file), '_blank', 'noopener');
     setTimeout(() => window.location.reload(), 1200);
   } catch (error) {

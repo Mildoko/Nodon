@@ -8,7 +8,7 @@
  * - 传输层可替换：测试用 stub，线上用 Command Code provider；两者同一份协议
  */
 import type { Brief, SoftTag } from '../m0/brief.js';
-import { ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type ModelBrief } from './brief-protocol.js';
+import { ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type DropDetail, type ModelBrief } from './brief-protocol.js';
 
 export type Transport = (request: { readonly system: string; readonly user: string }) => Promise<string>;
 
@@ -19,6 +19,10 @@ export interface InterpretResult {
   readonly raw: string;
   /** 程序丢掉了模型的哪些字段（审计用：不代表失败） */
   readonly dropped: readonly string[];
+  /** 丢弃原因（给 UI 说"为什么忽略"，不靠模型自述） */
+  readonly droppedDetails: readonly DropDetail[];
+  /** 被程序按原文补回的字段 */
+  readonly restated: readonly string[];
 }
 
 /** 模型输出 → 既有 Brief（补全程序侧必填字段；不覆盖模型显式给出的值）。 */
@@ -78,12 +82,12 @@ export function buildRequest(text: string): { system: string; user: string } {
 export async function interpret(transport: Transport, text: string): Promise<InterpretResult> {
   const raw = await transport(buildRequest(text));
   const parsed = parseModelBrief(raw);
-  const { brief: model, dropped } = normalizeModelBrief(parsed, text);
+  const { brief: model, dropped, droppedDetails, restated } = normalizeModelBrief(parsed, text);
   const brief = toBrief(model, text);
   if (model.clarify !== undefined) {
-    return { brief: { ...brief, ambiguities: ['model_clarify'] }, model, raw, dropped };
+    return { brief: { ...brief, ambiguities: ['model_clarify'] }, model, raw, dropped, droppedDetails, restated };
   }
-  return { brief, model, raw, dropped };
+  return { brief, model, raw, dropped, droppedDetails, restated };
 }
 
 /** 离线传输层：按输入文本查表，用于测试与无网络环境。 */

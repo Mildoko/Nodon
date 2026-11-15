@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/interpret.js';
+import { applyChipEditsSafe, buildIntentView } from '../../dist-m0/src/m1/intent-view.js';
+import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
 import { materialize } from '../../dist-m0/src/m0/materialize.js';
@@ -56,11 +58,17 @@ const server = createServer(async (request, response) => {
     const reply = (code, payload) => { response.writeHead(code, { 'Content-Type': MIME['.json'] }); response.end(JSON.stringify(payload)); };
     if (text === '') return reply(400, { ok: false, error: 'empty' });
     try {
-      const { brief, model, dropped, raw } = await interpret(transport, text);
-      console.log("[raw]", raw.slice(0, 200));
+      const { brief, model, dropped, droppedDetails, restated, raw } = await interpret(transport, text);
+      console.log('[raw]', raw.slice(0, 200));
       const decision = select(catalogue, brief);
+      // 意图视图一律返回：即使这版没生成，也要让孩子看到"AI 理解成了什么、为什么没成"
+      const intent = buildIntentView(catalogue, brief, decision, droppedDetails ?? [], restated ?? []);
       if (decision.action !== 'proceed') {
-        return reply(200, { ok: false, reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）` });
+        return reply(200, {
+          ok: false,
+          reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）`,
+          intent, brief,
+        });
       }
       const { document, record } = materialize(catalogue, brief, decision);
       const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
@@ -69,10 +77,49 @@ const server = createServer(async (request, response) => {
       writeFileSync(join(ROOT, slug + '.html'), html, 'utf8');
       const summary = `${record.recipeId}（${document.runtimeVersion}）`;
       console.log(`[generate] ${text} → ${summary}${dropped.length ? ' 丢弃:' + dropped.join(',') : ''}`);
-      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped });
+      // 把"AI 的理解"一起返回：标签 + 程序给出的理由 + 被忽略的字段
+      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief });
     } catch (error) {
       console.error('[generate] 失败', error);
       return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 160) });
+    }
+  }
+
+  if (request.method === 'POST' && url.pathname === '/remix') {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) { chunks.push(chunk); size += chunk.length; if (size > 16384) break; }
+    let payload = {};
+    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* ignore */ }
+    const reply = (code, body) => { response.writeHead(code, { 'Content-Type': MIME['.json'] }); response.end(JSON.stringify(body)); };
+    const text = String(payload.text ?? '').trim();
+    const edits = payload.edits ?? {};
+    if (text === '') return reply(400, { ok: false, error: 'empty' });
+    try {
+      // 规则解析器（不是模型）先给出基础 brief，再叠加孩子的修改：
+      // 改标签这件事必须是纯程序的，否则"我自己改的"就成了"AI 又猜了一次"
+      const base = parseBrief(text);
+      // 只认这个玩法族真的能改的键（界面不会给出别的，但请求可以手写）
+      const { brief, ignored: ignoredEdits } = applyChipEditsSafe(base, edits);
+      if (ignoredEdits.length > 0) console.log(`[remix] 忽略不可改的键: ${ignoredEdits.join(',')}`);
+      const decision = select(catalogue, brief);
+      const intent = buildIntentView(catalogue, brief, decision, [], []);
+      if (decision.action !== 'proceed') {
+        return reply(200, { ok: false, reason: `${decision.action}/${decision.reasonCode ?? ''}`, intent });
+      }
+      const { document, record } = materialize(catalogue, brief, decision);
+      const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
+      const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+      const slug = 'remix-' + Date.now().toString(36) + '-' + Math.abs(hash(text + JSON.stringify(edits))).toString(36);
+      writeFileSync(join(ROOT, slug + '.html'), html, 'utf8');
+      console.log(`[remix] ${text} + ${JSON.stringify(edits)} → ${record.recipeId}`);
+      return reply(200, {
+        ok: true, file: slug + '.html', summary: `${record.recipeId}（${document.runtimeVersion}）`,
+        model: 'none', dropped: [], intent, brief, ignoredEdits,
+      });
+    } catch (error) {
+      console.error('[remix] 失败', error);
+      return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 200) });
     }
   }
 
