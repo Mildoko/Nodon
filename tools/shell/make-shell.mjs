@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { ISO_SOURCE } from './iso.mjs';
 
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8'));
+const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
 mkdirSync('out', { recursive: true });
 
 /** 扫描 out/*.html，读出玩法族/主题，作为作品卡。 */
@@ -94,6 +95,12 @@ const html = `<!DOCTYPE html>
            padding:8px 10px; border:3px solid #3B2A1A; display:none; }
   .status.on{ display:block; }
   /* 意图面板：AI 的理解摊开给孩子看，还能改 */
+  .aibox{ margin-top:12px; border:3px solid #3B2A1A; background:#EAF6FF; padding:12px; display:none; }
+  .aibox.on{ display:block; }
+  .aibox h3{ margin:0 0 6px; font-size:15px; color:#0B3B5A; }
+  .aibox #ai-concept{ font-size:12px; color:#0B3B5A; opacity:.85; margin-bottom:8px; }
+  .aibox #ai-evidence{ font-size:13px; margin:6px 0; }
+  .aibox #ai-task{ font-size:13px; margin:6px 0; padding:8px 10px; background:#FFF; border-left:4px solid #0EA5E9; }
   .intent{ margin-top:12px; border:3px solid #3B2A1A; background:#FFF8E7; padding:12px; display:none; }
   .intent.on{ display:block; }
   .intent h3{ margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:1px; color:#3B2A1A; }
@@ -120,12 +127,26 @@ const html = `<!DOCTYPE html>
   <h2>① 学习向（按学科）</h2>
   <div class="grid" id="templates">${templateHtml}</div>
 
-  <h2>② 或者直接说你要什么</h2>
+  <h2>② AI 素养课：边玩边看懂 AI</h2>
+  <div class="grid" id="lessons">${aiLessons.map(lesson => `
+    <button class="card tpl lesson" data-phrase="${lesson.phrase.replace(/"/g, '&quot;')}">
+      <span class="name">${lesson.title}</span>
+      <span class="blurb">${lesson.concept}</span>
+      <span class="tag subject">AI 素养</span>
+    </button>`).join('')}</div>
+
+  <h2>③ 或者直接说你要什么</h2>
   <div class="maker">
     <input id="ask" placeholder="例如：做一个猫追老鼠的游戏，别太难" maxlength="120">
     <button id="go">生成游戏</button>
   </div>
   <div class="status" id="status"></div>
+  <div class="aibox" id="aibox">
+    <h3 id="ai-title">AI 知识卡</h3>
+    <div id="ai-concept"></div>
+    <p id="ai-evidence"></p>
+    <p id="ai-task"></p>
+  </div>
   <div class="intent" id="intent">
     <h3>AI 的理解（点 ✕ 删掉，改数字再生成）</h3>
     <div class="chips" id="chips"></div>
@@ -137,7 +158,7 @@ const html = `<!DOCTYPE html>
   </div>
   <div class="hint">点模板会把句子填进输入框；点「生成游戏」由本机模型解析 → 程序校验 → 生成单文件游戏。</div>
 
-  <h2>③ 作品库（${cards.length} 个）</h2>
+  <h2>④ 作品库（${cards.length} 个）</h2>
   <div class="grid" id="gallery">${cardHtml}</div>
 </main>
 <footer>方块像素风格由程序生成 · 无外部素材 · 全部离线可玩</footer>
@@ -219,6 +240,19 @@ for (const button of document.querySelectorAll('.tpl')) {
 }
 
 // 意图面板：把 AI 的理解变成可改的东西（重物化不经过模型）
+const aiBox = document.getElementById('aibox');
+const aiTitle = document.getElementById('ai-title');
+const aiConcept = document.getElementById('ai-concept');
+const aiEvidence = document.getElementById('ai-evidence');
+const aiTask = document.getElementById('ai-task');
+function renderAiCard(card) {
+  if (!card) { aiBox.className = 'aibox'; return; }
+  aiTitle.textContent = 'AI 知识卡 · ' + card.title;
+  aiConcept.textContent = card.concept;
+  aiEvidence.textContent = '刚刚发生：' + card.evidence;
+  aiTask.textContent = '你能试试：' + card.task;
+  aiBox.className = 'aibox on';
+}
 const intentBox = document.getElementById('intent');
 const chipsBox = document.getElementById('chips');
 const whyBox = document.getElementById('why');
@@ -381,11 +415,13 @@ go.addEventListener('click', async () => {
     if (!response.ok || payload.ok !== true) {
       status.textContent = '没能生成：' + (payload.reason ?? payload.error ?? '未知原因');
       renderIntent(payload.intent);
+      renderAiCard(payload.aiCard);
       go.disabled = false;
       return;
     }
     status.textContent = '完成：' + payload.summary + ' → 正在打开…';
     renderIntent(payload.intent);
+    renderAiCard(payload.aiCard);
     window.open(encodeURI(payload.file), '_blank', 'noopener');
     setTimeout(() => window.location.reload(), 1200);
   } catch (error) {

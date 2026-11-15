@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/interpret.js';
 import { applyChipEditsSafe, buildIntentView, levelSnapshotOf } from '../../dist-m0/src/m1/intent-view.js';
+import { buildAiCard } from '../../dist-m0/src/m1/ai-card.js';
 import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
@@ -63,11 +64,12 @@ const server = createServer(async (request, response) => {
       const decision = select(catalogue, brief);
       // 意图视图一律返回：即使这版没生成，也要让孩子看到"AI 理解成了什么、为什么没成"
       const intent = buildIntentView(catalogue, brief, decision, droppedDetails ?? [], restated ?? []);
+      const aiCard = buildAiCard({ brief, decision, model, dropped: droppedDetails ?? [], restated: restated ?? [], catalogue });
       if (decision.action !== 'proceed') {
         return reply(200, {
           ok: false,
           reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）`,
-          intent, brief,
+          intent, brief, aiCard,
         });
       }
       const { document, record } = materialize(catalogue, brief, decision);
@@ -78,7 +80,7 @@ const server = createServer(async (request, response) => {
       const summary = `${record.recipeId}（${document.runtimeVersion}）`;
       console.log(`[generate] ${text} → ${summary}${dropped.length ? ' 丢弃:' + dropped.join(',') : ''}`);
       // 把"AI 的理解"一起返回：标签 + 程序给出的理由 + 被忽略的字段
-      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief });
+      return reply(200, { ok: true, file: slug + '.html', summary, model: model.mode, dropped, intent, brief, aiCard });
     } catch (error) {
       console.error('[generate] 失败', error);
       return reply(500, { ok: false, error: String(error.code ?? error.message).slice(0, 160) });
@@ -113,8 +115,16 @@ const server = createServer(async (request, response) => {
       if (ignoredEdits.length > 0) console.log('[remix] 忽略不可改的键', ignoredEdits.join(','));
       const decision = select(catalogue, brief);
       const intent = buildIntentView(catalogue, brief, decision, [], []);
+      // 这一步没有模型参与 —— 本身就是一课：改动是你做的，结果是确定的
+      const aiCard = {
+        lessonId: 'AI-04',
+        title: '同一句话，同一个游戏',
+        concept: '确定性：同样的输入必须得到同样的结果，否则不能被信任',
+        evidence: '这一次没有经过 AI：你改的标签直接由程序算出了游戏（返回里 model 是 "none"）。同样的标签，永远得到同一个结果。',
+        task: '把同样的改动再做一次，比较两次生成的文件是否一致。',
+      };
       if (decision.action !== 'proceed') {
-        return reply(200, { ok: false, reason: `${decision.action}/${decision.reasonCode ?? ''}`, intent });
+        return reply(200, { ok: false, reason: `${decision.action}/${decision.reasonCode ?? ''}`, intent, aiCard });
       }
       const { document, record } = materialize(catalogue, brief, decision);
       const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
@@ -124,7 +134,7 @@ const server = createServer(async (request, response) => {
       console.log(`[remix] ${text} + ${JSON.stringify(edits)} → ${record.recipeId}`);
       return reply(200, {
         ok: true, file: slug + '.html', summary: `${record.recipeId}（${document.runtimeVersion}）`,
-        model: 'none', dropped: [], intent, brief, ignoredEdits,
+        model: 'none', dropped: [], intent, brief, ignoredEdits, aiCard,
       });
     } catch (error) {
       console.error('[remix] 失败', error);
