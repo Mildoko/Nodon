@@ -5,6 +5,7 @@ import { ISO_SOURCE } from './iso.mjs';
 
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8'));
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
+const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
 mkdirSync('out', { recursive: true });
 
 /** 扫描 out/*.html，读出玩法族/主题，作为作品卡。 */
@@ -100,6 +101,26 @@ const html = `<!DOCTYPE html>
   #auditbox .opt.correct{ background:#DCFCE7; border-color:#16A34A; }
   #auditbox .opt.wrong{ background:#FEE2E2; border-color:#DC2626; }
   #auditbox .opt:disabled{ cursor:default; }
+  .tabs{ display:flex; gap:10px; margin-bottom:14px; }
+  .tab{ font:inherit; font-size:15px; font-weight:700; padding:10px 16px; border:4px solid #3B2A1A;
+        background:#FFF8E7; cursor:pointer; box-shadow:0 4px 0 #3B2A1A; }
+  .tab.active{ background:var(--grass); }
+  .lesson-card{ border:4px solid #3B2A1A; background:#FFFDF6; box-shadow:0 6px 0 #3B2A1A; padding:18px 20px; }
+  .lesson-head{ display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; font-size:12px; color:#5B4636; margin-bottom:8px; }
+  .lesson-unit{ font-weight:700; color:#3B2A1A; font-size:14px; }
+  .lesson-progress{ margin-left:auto; background:var(--stone); color:#fff; padding:2px 8px; border:2px solid #3B2A1A; }
+  .lesson-goal{ flex-basis:100%; }
+  #step-title{ margin:6px 0 10px; font-size:20px; }
+  .step-body{ font-size:15px; line-height:1.75; white-space:pre-line; }
+  .step-prompt{ font-size:14px; background:#EAF6FF; border-left:4px solid #0EA5E9; padding:8px 10px; }
+  .step-actions{ display:flex; gap:10px; margin-top:12px; }
+  .step-actions button{ font:inherit; font-size:15px; font-weight:700; padding:12px 20px; border:4px solid #3B2A1A;
+                        box-shadow:0 4px 0 #3B2A1A; cursor:pointer; background:var(--stone); color:#fff; }
+  .step-actions button.primary{ background:var(--grass); color:#123; }
+  .step-actions button:disabled{ opacity:.5; cursor:not-allowed; }
+  .step-feedback{ font-size:14px; margin-top:12px; padding:10px; background:#DCFCE7; border:3px solid #16A34A; display:none; }
+  .step-feedback.on{ display:block; }
+  .course-done{ font-size:15px; font-weight:700; margin-top:12px; }
   .aibox{ margin-top:12px; border:3px solid #3B2A1A; background:#EAF6FF; padding:12px; display:none; }
   .aibox.on{ display:block; }
   .aibox h3{ margin:0 0 6px; font-size:15px; color:#0B3B5A; }
@@ -129,6 +150,29 @@ const html = `<!DOCTYPE html>
   </div>
 </header>
 <main>
+  <nav class="tabs">
+    <button id="tab-course-btn" class="tab active" type="button">课程（按顺序学）</button>
+    <button id="tab-free-btn" class="tab" type="button">自由创作</button>
+  </nav>
+  <section id="tab-course">
+    <div class="lesson-card">
+      <div class="lesson-head">
+        <span class="lesson-unit" id="lesson-unit"></span>
+        <span class="lesson-goal" id="lesson-goal"></span>
+        <span class="lesson-progress" id="lesson-progress"></span>
+      </div>
+      <h2 id="step-title"></h2>
+      <div id="step-body" class="step-body"></div>
+      <p id="step-prompt" class="step-prompt"></p>
+      <div class="step-actions">
+        <button id="step-do" class="primary" type="button"></button>
+        <button id="step-next" class="primary" type="button" hidden>下一步</button>
+      </div>
+      <p id="step-feedback" class="step-feedback"></p>
+      <p id="course-done" class="course-done" hidden>五课全部完成。去「自由创作」里自己玩吧。</p>
+    </div>
+  </section>
+  <section id="tab-free" hidden>
   <h2>① 学习向（按学科）</h2>
   <div class="grid" id="templates">${templateHtml}</div>
 
@@ -172,10 +216,163 @@ const html = `<!DOCTYPE html>
 
   <h2>④ 作品库（${cards.length} 个）</h2>
   <div class="grid" id="gallery">${cardHtml}</div>
+  </section>
 </main>
 <footer>方块像素风格由程序生成 · 无外部素材 · 全部离线可玩</footer>
 <script>
 ${ISO_SOURCE}
+
+// ---- 课程引擎（逐步门控；门控规则与 src/m1/course.ts 一致）----
+const COURSE = ${JSON.stringify(course)};
+const COURSE_KEY = 'nodon.course.v1';
+const tabs = {
+  course: document.getElementById('tab-course'),
+  free: document.getElementById('tab-free'),
+  courseBtn: document.getElementById('tab-course-btn'),
+  freeBtn: document.getElementById('tab-free-btn'),
+};
+let courseState = loadCourseState();
+let auditAnswered = false;
+function loadCourseState() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(COURSE_KEY) || 'null');
+    if (raw && typeof raw.unitIndex === 'number' && typeof raw.stepIndex === 'number' && Array.isArray(raw.done)) return raw;
+  } catch (error) { /* 忽略 */ }
+  return { unitIndex: 0, stepIndex: 0, done: [] };
+}
+function saveCourseState() {
+  try { window.localStorage.setItem(COURSE_KEY, JSON.stringify(courseState)); } catch (error) { /* 忽略 */ }
+}
+function courseTotal() { return COURSE.units.reduce((sum, unit) => sum + unit.steps.length, 0); }
+function currentStep() {
+  const unit = COURSE.units[courseState.unitIndex];
+  if (!unit) return null;
+  const step = unit.steps[courseState.stepIndex];
+  if (!step) return null;
+  return { unit: unit, step: step };
+}
+function showTab(name) {
+  tabs.course.hidden = name !== 'course';
+  tabs.free.hidden = name !== 'free';
+  tabs.courseBtn.className = name === 'course' ? 'tab active' : 'tab';
+  tabs.freeBtn.className = name === 'free' ? 'tab active' : 'tab';
+}
+tabs.courseBtn.addEventListener('click', () => showTab('course'));
+tabs.freeBtn.addEventListener('click', () => showTab('free'));
+
+const stepTitle = document.getElementById('step-title');
+const stepBody = document.getElementById('step-body');
+const stepPrompt = document.getElementById('step-prompt');
+const stepDo = document.getElementById('step-do');
+const stepNext = document.getElementById('step-next');
+const stepFeedback = document.getElementById('step-feedback');
+const lessonUnit = document.getElementById('lesson-unit');
+const lessonGoal = document.getElementById('lesson-goal');
+const lessonProgress = document.getElementById('lesson-progress');
+const courseDone = document.getElementById('course-done');
+
+function renderStep() {
+  const current = currentStep();
+  if (current === null) {
+    courseDone.hidden = false;
+    stepNext.hidden = true; stepDo.hidden = true;
+    return;
+  }
+  const { unit, step } = current;
+  lessonUnit.textContent = unit.title;
+  lessonGoal.textContent = '本课目标：' + unit.goal;
+  lessonProgress.textContent = (courseState.done.length + 1) + ' / ' + courseTotal();
+  stepTitle.textContent = step.title || (step.type === 'do' ? '动手试试' : '');
+  stepBody.textContent = step.body || '';
+  stepPrompt.textContent = step.prompt || '';
+  stepPrompt.hidden = !step.prompt;
+  stepFeedback.className = 'step-feedback';
+  stepFeedback.textContent = '';
+  if (step.type === 'do') {
+    stepDo.hidden = false;
+    stepDo.textContent = step.button || '做这一步';
+    stepDo.dataset.action = step.action || '';
+    if (step.text) stepDo.dataset.text = step.text;
+    stepDo.dataset.expectFailure = step.expectFailure ? '1' : '0';
+    // 生成类步骤要去"自由创作"里执行（那里有输入框与标签）
+    stepNext.hidden = false;
+    stepNext.disabled = true;
+  } else {
+    stepDo.hidden = true;
+    stepNext.hidden = false;
+    stepNext.disabled = false;
+    stepNext.textContent = '知道了';
+  }
+  courseDone.hidden = true;
+}
+function courseAdvance(event, context) {
+  const current = currentStep();
+  if (current === null) return;
+  const step = current.step;
+  const satisfied = (() => {
+    if (step.type !== 'do') return event === 'click';
+    if (step.action === 'generate') return event === 'generate' && (step.expectFailure ? context !== true : context === true);
+    if (step.action === 'remix') return event === 'remix' && context === true;
+    if (step.action === 'audit') return event === 'audit' && auditAnswered === true;
+    if (step.action === 'play') return event === 'play';
+    return false;
+  })();
+  if (!satisfied) return;
+  const done = courseState.done.includes(step.id) ? courseState.done : courseState.done.concat([step.id]);
+  stepFeedback.textContent = step.feedback;
+  stepFeedback.className = 'step-feedback on';
+  let nextStepIndex = courseState.stepIndex + 1;
+  let nextUnitIndex = courseState.unitIndex;
+  if (nextStepIndex >= current.unit.steps.length) { nextUnitIndex += 1; nextStepIndex = 0; }
+  if (nextUnitIndex >= COURSE.units.length) {
+    courseState = { unitIndex: courseState.unitIndex, stepIndex: courseState.stepIndex, done: done };
+    saveCourseState();
+    setTimeout(() => { courseDone.hidden = false; stepNext.hidden = true; stepDo.hidden = true; }, 400);
+    return;
+  }
+  courseState = { unitIndex: nextUnitIndex, stepIndex: nextStepIndex, done: done };
+  saveCourseState();
+  // 让孩子看见反馈再进下一步
+  setTimeout(renderStep, 650);
+}
+stepNext.addEventListener('click', () => courseAdvance('click'));
+stepDo.addEventListener('click', () => {
+  const action = stepDo.dataset.action;
+  const current = currentStep();
+  if (!current) return;
+  if (action === 'generate') {
+    // 去自由创作页把这句话填进输入框，并提示孩子按生成
+    showTab('free');
+    ask.value = stepDo.dataset.text || '';
+    ask.focus();
+    stepFeedback.textContent = '已填入「' + ask.value + '」。按下面的「生成游戏」，回到这里会自动继续。';
+    stepFeedback.className = 'step-feedback on';
+    awaitGenerate = true;
+    return;
+  }
+  if (action === 'remix') {
+    showTab('free');
+    stepFeedback.textContent = '在「AI 的理解」里改一枚标签，然后按「按这些要求重新生成」。做完回来点下一步。';
+    stepFeedback.className = 'step-feedback on';
+    awaitRemix = true;
+    return;
+  }
+  if (action === 'audit') {
+    showTab('free');
+    stepFeedback.textContent = '去「审核挑战」点出 AI 编的那一条，然后回来点「下一步」。';
+    stepFeedback.className = 'step-feedback on';
+    return;
+  }
+  if (action === 'play') {
+    showTab('free');
+    courseAdvance('play');
+    return;
+  }
+});
+let awaitGenerate = false;
+let awaitRemix = false;
+showTab('course');
+renderStep();
 
 // ---- 主页绘制 ----
 const hero = document.getElementById('hero');
@@ -301,6 +498,7 @@ function renderAudit(quiz) {
       }
       const right = quiz.options.find(item => item.fabricated);
       auditResult.textContent = (correct ? '抓到了！' : '不是这条。') + (right ? ' 正确的那条是「' + right.text + '」：' + right.explain : '');
+      auditAnswered = true;
       const stats = auditRecord(correct);
       auditScore.textContent = '你一共抓到 ' + stats.caught + ' / ' + stats.tried + ' 次。' + quiz.concept;
     });
