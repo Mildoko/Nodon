@@ -63,6 +63,8 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   const parkour = read('parkour.js');
   const defense = read('defense.js');
   const sokoban = read('sokoban.js');
+  const breakout = read('breakout.js');
+  const maze = read('maze.js');
   const domainTypes = { path: `${distRoot}/src/domain/types.js`, text: readFileSync(`${distRoot}/src/domain/types.js`, 'utf8') };
   const domainJson = { path: `${distRoot}/src/domain/json.js`, text: readFileSync(`${distRoot}/src/domain/json.js`, 'utf8') };
 
@@ -79,8 +81,10 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     stripModuleSyntax(parkour.text, parkour.path),
     stripModuleSyntax(defense.text, defense.path),
     stripModuleSyntax(sokoban.text, sokoban.path),
+    stripModuleSyntax(breakout.text, breakout.path),
+    stripModuleSyntax(maze.text, maze.path),
   ];
-  for (const symbol of ['createRun', 'stepRun', 'createSurviveRun', 'stepSurvive', 'createParkourRun', 'stepParkour', 'createDefenseRun', 'stepDefense', 'createSokobanRun', 'stepSokoban', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
+  for (const symbol of ['createRun', 'stepRun', 'createSurviveRun', 'stepSurvive', 'createParkourRun', 'stepParkour', 'createDefenseRun', 'stepDefense', 'createSokobanRun', 'stepSokoban', 'createBreakoutRun', 'stepBreakout', 'createMazeRun', 'stepMaze', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
     'FrozenMap', 'FrozenSet', 'deepFreeze', 'RuntimeFault', 'relativeSegmentContact']) {
     if (!new RegExp(`(function|class|const)\\s+${symbol}\\b`).test(parts.join('\n'))) {
       throw new Error(`E_BUNDLE_SYMBOL ${symbol}`);
@@ -89,7 +93,7 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   return {
     script: parts.join('\n'),
     // 注意：必须列出**全部**被内联的文件——T4-11 靠它扫描重名，漏列就会漏检
-    sourceFiles: [domainTypes, domainJson, immutable, geometry, runtime, survive, parkour, defense, sokoban]
+    sourceFiles: [domainTypes, domainJson, immutable, geometry, runtime, survive, parkour, defense, sokoban, breakout, maze]
       .map(file => ({ path: file.path, sha256: `sha256:${sha256(file.text)}` })),
   };
 }

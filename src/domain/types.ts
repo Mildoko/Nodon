@@ -12,7 +12,12 @@ export interface SokobanBox { id: string; col: number; row: number }
 export interface SokobanGoal { id: string; col: number; row: number }
 export interface SokobanGrid { cols: number; rows: number; cell: number }
 export interface SokobanScene extends Scene { grid: SokobanGrid; walls: string[]; boxes: SokobanBox[]; goals: SokobanGoal[] }
-export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1' | 'sokoban@1';
+/** 打砖块：砖块是矩形（与平台同一套 AABB），挡板也当作一个可移动的矩形 */
+export interface Brick { id: string; x: number; y: number; w: number; h: number }
+export interface BreakoutScene extends Scene { bricks: Brick[] }
+/** 迷宫：网格 + 墙体 + 出口（可选钥匙） */
+export interface MazeScene extends Scene { grid: SokobanGrid; walls: string[]; exitCell: { col: number; row: number }; keys: { id: string; col: number; row: number }[] }
+export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1' | 'sokoban@1' | 'breakout@1' | 'maze@1';
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
@@ -65,12 +70,31 @@ export interface SokobanRules {
     moveLimit: number;  // 0 = 不限步数
   };
 }
+/** 打砖块（breakout@1）：球速、挡板尺寸、命数 */
+export interface BreakoutRules {
+  breakout: {
+    ballSpeed: number;      // px/s
+    ballRadius: number;     // px
+    paddleWidth: number;    // px
+    paddleSpeed: number;    // px/s
+    lives: number;
+    launchTicks: number;    // 开局等多少 tick 后自动发球（0=立刻）
+  };
+}
+/** 迷宫（maze@1）：网格移动节奏 + 可选步数上限；有钥匙时必须先拿钥匙 */
+export interface MazeRules {
+  maze: {
+    moveTicks: number;
+    moveLimit: number;      // 0 = 不限
+    requireKeys: boolean;
+  };
+}
 export interface ShooterRules {
   survive: { seconds: number };
   guards: { speed: number; detectRadius: number };
   bullets: BulletRules;
 }
-export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules;
+export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules | BreakoutRules | MazeRules;
 export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
@@ -97,12 +121,20 @@ export interface SokobanDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'sokoban@1'; catalogVersion: 'workshop-core@1';
   project: Omit<ProjectBase, 'scene'> & { scene: SokobanScene; rules: SokobanRules };
 }
+export interface BreakoutDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'breakout@1'; catalogVersion: 'workshop-core@1';
+  project: Omit<ProjectBase, 'scene'> & { scene: BreakoutScene; rules: BreakoutRules };
+}
+export interface MazeDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'maze@1'; catalogVersion: 'workshop-core@1';
+  project: Omit<ProjectBase, 'scene'> & { scene: MazeScene; rules: MazeRules };
+}
 export interface ShooterDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'survive-shooter@1'; catalogVersion: 'workshop-core@1';
   project: ProjectBase & { rules: ShooterRules };
 }
 /** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
-export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument | SokobanDocument;
+export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument | SokobanDocument | BreakoutDocument | MazeDocument;
 export const isCollectChase = (document: Document): document is CollectChaseDocument =>
   document.runtimeVersion === 'collect-chase@1';
 export const isSurvive = (document: Document): document is SurviveDocument =>
@@ -114,6 +146,10 @@ export const isDefense = (document: Document): document is DefenseDocument =>
   document.runtimeVersion === 'defense@1';
 export const isParkour = (document: Document): document is ParkourDocument =>
   document.runtimeVersion === 'parkour@1';
+export const isBreakout = (document: Document): document is BreakoutDocument =>
+  document.runtimeVersion === 'breakout@1';
+export const isMaze = (document: Document): document is MazeDocument =>
+  document.runtimeVersion === 'maze@1';
 export const isSokoban = (document: Document): document is SokobanDocument =>
   document.runtimeVersion === 'sokoban@1';
 export const isSurviveFamily = (document: Document): boolean =>

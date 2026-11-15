@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules,
+  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -438,6 +438,127 @@ export function materializeParkour(
 }
 
 
+/** 打砖块（breakout@1）：砖阵是作品内容，玩家实体就是挡板的水平中心。 */
+export function materializeBreakout(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as BreakoutRules;
+  const bricks = (recipe.defaults.bricks ?? []).map(brick => ({ ...brick }));
+  if (bricks.length === 0) throw new MaterializeError('E_NO_BRICK', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.breakout.ballSpeed']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const rules: BreakoutRules = {
+    breakout: {
+      ...baseRules.breakout,
+      ...(brief.speed === undefined ? {} : { ballSpeed: Math.max(160, Math.min(720, Math.round(brief.speed * 4 / 20) * 20)) }),
+    },
+  };
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'breakout@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '移动挡板接住球，把砖全部打碎。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: 'p', kind: 'player' as const, x: catalogue.world.width / 2, y: catalogue.world.height - 40 }],
+        bricks: [...bricks].sort((left, right) => (left.y - right.y) || (left.x - right.x)),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: bricks.length, totalScore: bricks.length, changedCounts: false, changedValues: false, steps: [`bricks=${bricks.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
+/** 迷宫（maze@1）：路网 + 出口（+ 可选钥匙）。 */
+export function materializeMaze(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as MazeRules;
+  const level = recipe.defaults.maze;
+  if (level === undefined) throw new MaterializeError('E_NO_LEVEL', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.maze.moveTicks']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const rules: MazeRules = {
+    maze: {
+      ...baseRules.maze,
+      ...(brief.speed === undefined ? {} : { moveTicks: Math.max(4, Math.min(40, Math.round(600 / Math.max(30, brief.speed)))) }),
+    },
+  };
+  const player = level.entities[0];
+  if (player === undefined) throw new MaterializeError('E_NO_PLAYER', recipe.recipeId);
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'maze@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? (baseRules.maze.requireKeys ? '拿到所有钥匙，再走到出口。' : '走到出口。'),
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: player.id, kind: 'player' as const, x: player.x, y: player.y }],
+        grid: { ...level.grid },
+        walls: [...level.walls].sort(),
+        exitCell: { ...level.exitCell },
+        keys: level.keys.map(key => ({ ...key })),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: level.keys.length, totalScore: level.keys.length, changedCounts: false, changedValues: false, steps: [`walls=${level.walls.length}`, `keys=${level.keys.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 /** 推箱子（sokoban@1）：关卡（墙/箱子/目标点）是作品内容，玩家站在关卡指定的起始格。 */
 export function materializeSokoban(
   catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
@@ -579,6 +700,12 @@ export function materialize(
   }
   if (recipe.runtimeVersion === 'sokoban@1') {
     return materializeSokoban(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'breakout@1') {
+    return materializeBreakout(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'maze@1') {
+    return materializeMaze(catalogue, brief, decision, recipe, writeSet, options);
   }
   if (recipe.runtimeVersion !== 'collect-chase@1') {
     return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);

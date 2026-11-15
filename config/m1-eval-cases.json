@@ -176,6 +176,34 @@
       "expect": {
         "mode": "sokoban"
       }
+    },
+    {
+      "id": "E23",
+      "text": "做一个打砖块游戏",
+      "expect": {
+        "mode": "breakout"
+      }
+    },
+    {
+      "id": "E24",
+      "text": "挡板接球把砖都打掉，砖很多",
+      "expect": {
+        "mode": "breakout"
+      }
+    },
+    {
+      "id": "E25",
+      "text": "做一个迷宫游戏",
+      "expect": {
+        "mode": "maze"
+      }
+    },
+    {
+      "id": "E26",
+      "text": "走迷宫找出口，还得先拿钥匙",
+      "expect": {
+        "mode": "maze"
+      }
     }
   ]
 }

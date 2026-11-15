@@ -42,7 +42,8 @@ export function placeEntities(catalogue: Catalogue, layoutId: string, counts: Re
 export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, options: DefaultDocumentOptions = {}): Document {
   const { counts, rules, layoutStrategyId } = recipe.defaults;
   const useOwnEntities = recipe.runtimeVersion === 'parkour@1' || recipe.runtimeVersion === 'defense@1'
-    || recipe.runtimeVersion === 'sokoban@1';
+    || recipe.runtimeVersion === 'sokoban@1' || recipe.runtimeVersion === 'breakout@1'
+    || recipe.runtimeVersion === 'maze@1';
   const entities = useOwnEntities
     ? (recipe.defaults.entities.map(entity => ({ ...entity })) as Entity[])
     : placeEntities(catalogue, layoutStrategyId, counts);
@@ -58,6 +59,13 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
       walls: [...recipe.defaults.sokoban.walls].sort(),
       boxes: recipe.defaults.sokoban.boxes.map(box => ({ ...box })),
       goals: recipe.defaults.sokoban.goals.map(goal => ({ ...goal })),
+    }),
+    ...(recipe.defaults.bricks === undefined ? {} : { bricks: recipe.defaults.bricks.map(brick => ({ ...brick })) }),
+    ...(recipe.defaults.maze === undefined ? {} : {
+      grid: { ...recipe.defaults.maze.grid },
+      walls: [...recipe.defaults.maze.walls].sort(),
+      exitCell: { ...recipe.defaults.maze.exitCell },
+      keys: recipe.defaults.maze.keys.map(key => ({ ...key })),
     }),
   };
   const draft = {

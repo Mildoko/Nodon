@@ -72,6 +72,15 @@ export function runDemo(text: string, options: {
   } else if (document.runtimeVersion === 'parkour@1') {
     const platforms = (document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     summary.push();
+  } else if (document.runtimeVersion === 'breakout@1') {
+    const scene = document.project.scene as { bricks: unknown[] };
+    const rules = document.project.rules.breakout;
+    summary.push(`成品：${scene.bricks.length} 块砖 · 球速 ${rules.ballSpeed}px/s · ${rules.lives} 条命，把砖打完`);
+  } else if (document.runtimeVersion === 'maze@1') {
+    const scene = document.project.scene as { keys: unknown[] };
+    const rules = document.project.rules.maze;
+    summary.push(`成品：走出迷宫到出口` + (scene.keys.length > 0 ? `（先拿 ${scene.keys.length} 把钥匙）` : '') +
+      `，${rules.moveLimit === 0 ? '步数不限' : `最多 ${rules.moveLimit} 步`}`);
   } else if (document.runtimeVersion === 'sokoban@1') {
     const scene = document.project.scene as { boxes: unknown[]; goals: unknown[] };
     const limit = document.project.rules.sokoban.moveLimit;

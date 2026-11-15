@@ -91,6 +91,42 @@
       "mode": "sokoban",
       "blurb": "三个箱子，60 步内全部推到位",
       "phrase": "做一个推箱子游戏，三个箱子，有点难"
+    },
+    {
+      "id": "T-BREAKOUT",
+      "name": "打砖块",
+      "icon": "brick",
+      "color": "#EF4444",
+      "mode": "breakout",
+      "blurb": "挡板接球，把砖全打碎",
+      "phrase": "做一个打砖块游戏"
+    },
+    {
+      "id": "T-BREAKOUT-HARD",
+      "name": "密阵打砖",
+      "icon": "brick",
+      "color": "#B91C1C",
+      "mode": "breakout",
+      "blurb": "砖特别多，只有一条命",
+      "phrase": "打砖块，砖块很多，要难一点的"
+    },
+    {
+      "id": "T-MAZE",
+      "name": "走迷宫",
+      "icon": "maze",
+      "color": "#22C55E",
+      "mode": "maze",
+      "blurb": "找到绿门走出去",
+      "phrase": "做一个迷宫游戏"
+    },
+    {
+      "id": "T-MAZE-KEYS",
+      "name": "钥匙迷宫",
+      "icon": "maze",
+      "color": "#15803D",
+      "mode": "maze",
+      "blurb": "先拿齐钥匙，再走到出口",
+      "phrase": "迷宫，要拿钥匙才能出去"
     }
   ]
 }

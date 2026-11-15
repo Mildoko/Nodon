@@ -17,7 +17,7 @@ export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
-  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'unknown';
+  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'breakout' | 'maze' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   /** 守卫战：作者明确要求的波数 */
@@ -155,7 +155,6 @@ function cueState(clauses: readonly Clause[], pattern: RegExp): CueState {
 }
 
 const MECHANISM_RULES: readonly { readonly id: string; readonly pattern: RegExp }[] = [
-  { id: 'walls', pattern: /(迷宫|墙壁|墙体|碰撞墙)/ },
   { id: 'physics', pattern: /(跳跃|重力|抛物线)/ },
   { id: 'network', pattern: /(联网|多人|对战|pvp)/i },
   { id: 'publish', pattern: /(社区|公开发布|发布到|分享到)/ },
@@ -177,6 +176,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
 
   // ---- 玩法族意图（守卫战 / 跑酷 / 开枪 / 生存）----
   const sokobanIntent = /(推箱子|推箱|仓库番|箱子.{0,4}推到|把.{0,4}箱子?推)/.test(text);
+  const breakoutIntent = /(打砖块|砖块|弹球|挡板|接球|反弹球|砖头)/.test(text);
+  const mazeIntent = /(迷宫|走出|找出口|走迷宫|绕来绕去|走不出去)/.test(text);
   const defenseIntent = /(塔防|守卫战|防守|炮塔|保卫|守住|活过.{0,3}波|敌人波次)/.test(text);
   const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
   const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
@@ -187,10 +188,12 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
   // 规则解析器的默认玩法族是 collect（它认不出时不该让下游以为没听懂）；
   // 真正的"无法归类"只由模型显式返回 unknown 时出现
-  const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : defenseIntent ? 'defense' : parkourIntent ? 'parkour'
+  const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout' : mazeIntent ? 'maze'
+    : defenseIntent ? 'defense' : parkourIntent ? 'parkour'
     : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'collect';
   // 跑酷 / 守卫战 里没有「守卫」实体
-  const guardlessMode = mode === 'parkour' || mode === 'defense' || mode === 'sokoban';
+  const guardlessMode = mode === 'parkour' || mode === 'defense' || mode === 'sokoban'
+    || mode === 'breakout' || mode === 'maze';
 
 
 

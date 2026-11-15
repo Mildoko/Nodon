@@ -211,7 +211,8 @@ test('L3-03 相机缩放：世界按 2× 显示，玩法数值不变', () => {
   const { document } = materialize(catalogue, brief, decision);
   const bundle = buildBrowserBundle();
   const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
-  assert.match(html, /const ZOOM = SOKOBAN \? 1 : PARKOUR \? 2 : DEFENSE \? 1 : 1\.5;/, '相机缩放必须按玩法定（推箱子 1×，跑酷 2×，守卫战 1×）');
+  assert.match(html, /const ZOOM = \(SOKOBAN \|\| MAZE \|\| BREAKOUT\) \? 1 : PARKOUR \? 2 : DEFENSE \? 1 : 1\.5;/,
+    '相机缩放必须按玩法定（网格/砖块 1×，跑酷 2×，守卫战 1×）');
   assert.match(html, /CAMERA_DEADZONE/, '必须有相机死区，否则角色被钉在屏幕中央看着像没动');
   assert.match(html, /function camera\(\)/, '相机必须跟随玩家并夹在边界内');
   assert.equal(/setTransform\(scaleX/.test(html), true, '必须用变换把世界放大');

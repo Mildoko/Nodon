@@ -8,7 +8,7 @@
  */
 import { Ajv } from 'ajv';
 
-export type ModelMode = 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'unknown';
+export type ModelMode = 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'breakout' | 'maze' | 'unknown';
 
 export interface ModelBrief {
   readonly mode: ModelMode;
@@ -34,7 +34,7 @@ const object = (properties: Record<string, unknown>): object =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
 export const modelBriefSchema = object({
-  mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'unknown'] },
+  mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'unknown'] },
   // 可选字段：用 oneOf(有/无) 表达，避免 Ajv strict 下 required 全都要
 });
 
@@ -44,7 +44,7 @@ const sequentialSchema = {
   required: ['mode'],
   additionalProperties: false,
   properties: {
-    mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'unknown'] },
+    mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'unknown'] },
     goal: { type: 'integer' },
     normalValue: { type: 'integer' },
     highValue: { type: 'integer' },
@@ -64,7 +64,8 @@ const sequentialSchema = {
       items: { enum: ['adventure', 'relaxed', 'dodge', 'high_rewards', 'rhythm', 'open_route'] } },
     presentation: object({ themeId: { enum: ['theme_snack', 'theme_r0_contrast'] } }),
     // 必须是受控枚举：自由文本会让程序无法归类、也无法对应到既有 reasonCode
-    unsupported: { enum: ['walls', 'physics', 'network', 'publish', 'asset_upload', 'script', 'patrol'] },
+    // walls 已不再是"不支持"：sokoban@1 / maze@1 都直接支持墙体
+    unsupported: { enum: ['physics', 'network', 'publish', 'asset_upload', 'script', 'patrol'] },
     clarify: { type: 'string', minLength: 1, maxLength: 120 },
   },
 } as const;
@@ -120,6 +121,8 @@ const APPLICABLE: Readonly<Record<ModelMode, readonly string[]>> = {
   parkour: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
   defense: ['mode', 'waves', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
   sokoban: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  breakout: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  maze: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
   unknown: ['mode', 'unsupported', 'clarify'],
 };
 const RANGES: Readonly<Record<string, readonly [number, number]>> = {
@@ -137,8 +140,9 @@ export interface NormalizedBrief {
 
 /** unsupported 主张必须有原文证据：模型（尤其小模型）会把这一栏当垃圾桶。 */
 const UNSUPPORTED_EVIDENCE: Readonly<Record<string, RegExp>> = {
-  walls: /(迷宫|墙)/,
-  physics: /(跳跃|重力)/,
+  // 跳跃/重力已经是 parkour@1 的正式机制（跑酷里就有），不能再算"不支持"；
+  // 只有用户要的是"自由物理"（抛物线/物理引擎）才算。
+  physics: /(抛物线|物理引擎|刚体)/,
   network: /(联网|多人|对战)/,
   publish: /(社区|发布)/,
   asset_upload: /(上传|我的画|素材)/,
@@ -217,12 +221,12 @@ export function promptContract(): string {
     '把作者的中文需求解析成下面这个结构（未知字段一律不许出现）：',
     JSON.stringify(sequentialSchema, null, 0),
     '规则：',
-    '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），sokoban=推箱子（把箱子推到目标格，只能推不能拉），unknown=无法归类',
+    '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），sokoban=推箱子（把箱子推到目标格，只能推不能拉），breakout=打砖块（挡板接球打碎砖块），maze=迷宫（走到出口，可能要拿钥匙），unknown=无法归类',
     '- 只要出现"子弹/开枪/射击/弹幕"就是 shooter（哪怕作者同时说要躲）',
     '- "坚持N秒/活N秒/撑N秒" → seconds=N（survive/shooter 用）；"限时N秒" → timerLimit=N（collect 用）',
     '- 作者说"别太难/轻松" → softTags 加 relaxed；说"要高点回报/高分奖励" → high_rewards；说"冒险" → adventure',
     '- 只有作者明确说出的数值才填；没说的不要猜，交给程序补默认',
-    '- 只有「平台根本不支持」的能力才用 unsupported，取值只能是：walls(墙/迷宫) / physics(物理) / network(联网) / publish(发布社区) / asset_upload(上传素材) / script(写代码) / patrol(巡逻)。不确定就**不要**写 unsupported',
+    '- 只有「平台根本不支持」的能力才用 unsupported，取值只能是：physics(物理) / network(联网) / publish(发布社区) / asset_upload(上传素材) / script(写代码) / patrol(巡逻)。注意：墙、迷宫、推箱子、打砖块都是**支持**的，不要写进 unsupported。不确定就**不要**写 unsupported',
     '- 作者说「不要X」是硬约束（「不要守卫」→ counts.guard=0；「不限时」→ timerEnabled=false），绝不能用 unsupported 表达',
     '- 未指定的数量/分值/布局/刷新节奏由平台按默认补全，**不要**为此澄清',
     '- 只有两种情况才 clarify：会改变玩法族的歧义，或作者的要求互相冲突',

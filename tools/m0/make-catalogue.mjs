@@ -57,6 +57,73 @@ const layouts = [
 const PARKOUR = 'parkour@1';
 const DEFENSE = 'defense@1';
 const SOKOBAN = 'sokoban@1';
+const BREAKOUT = 'breakout@1';
+const MAZE = 'maze@1';
+
+/**
+ * 打砖块砖阵：16 列 × N 行的网格，砖宽 60-2 间隙、砖高 24。
+ * 纯生成、不手点坐标：行数/列数与配色都由参数决定，改一行就能出新的砖阵。
+ */
+function makeBrickRows(rows, cols, top) {
+  const bricks = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      // 交错留空：奇数行两端各空一格，让砖阵不是一块死板
+      if (row % 2 === 1 && (col === 0 || col === cols - 1)) continue;
+      bricks.push({ id: `b${row + 1}-${col + 1}`, x: col * 60 + 1, y: top + row * 26, w: 58, h: 24 });
+    }
+  }
+  return bricks;
+}
+
+/** 迷宫关卡：'.' 地板 / '#' 墙 / 'P' 玩家 / 'E' 出口 / 'K' 钥匙 */
+const MAZE_LEVELS = {
+  // 全部 61 格地板连通（避免"墙围起来的孤岛"看着像路其实走不到）
+  'MZ-BASIC': [
+    '################',
+    '#P...#.........#',
+    '#.##.#.#######.#',
+    '#.#..#.....#...#',
+    '#.#.####.#.#.###',
+    '#.#......#.#...#',
+    '#.######.#.###.#',
+    '#........#....E#',
+    '################',
+  ],
+  // 同一张网，走廊里塞两把钥匙：必须先绕去拿齐再回出口
+  'MZ-KEYS': [
+    '################',
+    '#P...#....K....#',
+    '#.##.#.#######.#',
+    '#.#..#.....#...#',
+    '#.#.####.#.#.###',
+    '#.#..K...#.#...#',
+    '#.######.#.###.#',
+    '#........#....E#',
+    '################',
+  ],
+};
+function parseMazeLevel(rows) {
+  const walls = [], keys = [];
+  let player = null, exitCell = null;
+  for (const [row, line] of rows.entries()) {
+    if (line.length !== 16) throw new Error(`迷宫第 ${row} 行长度必须是 16，实际 ${line.length}`);
+    for (let col = 0; col < line.length; col += 1) {
+      const char = line[col];
+      if (char === '#') walls.push(`${col},${row}`);
+      else if (char === 'K') keys.push({ id: `k${keys.length + 1}`, col, row });
+      else if (char === 'E') exitCell = { col, row };
+      else if (char === 'P') player = { col, row };
+    }
+  }
+  if (player === null) throw new Error('迷宫缺少玩家 P');
+  if (exitCell === null) throw new Error('迷宫缺少出口 E');
+  return {
+    walls: walls.sort(), keys, exitCell,
+    entities: [{ id: 'p', kind: 'player', x: player.col * 60 + 30, y: player.row * 60 + 30 }],
+    grid: { cols: 16, rows: 9, cell: 60 },
+  };
+}
 
 /**
  * 推箱子关卡：16×9 网格（每格 60px ⇒ 正好 960×540）。
@@ -298,6 +365,46 @@ const recipes = [
       layoutStrategyId: 'LP-OPEN',
     },
   },
+  {
+    recipeId: 'RCP-BREAKOUT', name: '打砖块', stableOrder: 15, runtimeVersion: BREAKOUT,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { breakout: { ballSpeed: 300, ballRadius: 8, paddleWidth: 140, paddleSpeed: 420, lives: 3, launchTicks: 60 } },
+      bricks: makeBrickRows(4, 16, 90),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-BREAKOUT-HARD', name: '打砖块·密阵', stableOrder: 16, runtimeVersion: BREAKOUT,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { breakout: { ballSpeed: 420, ballRadius: 8, paddleWidth: 100, paddleSpeed: 520, lives: 1, launchTicks: 30 } },
+      bricks: makeBrickRows(5, 16, 80),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-MAZE', name: '迷宫', stableOrder: 17, runtimeVersion: MAZE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { maze: { moveTicks: 8, moveLimit: 0, requireKeys: false } },
+      maze: parseMazeLevel(MAZE_LEVELS['MZ-BASIC']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-MAZE-KEYS', name: '迷宫·钥匙', stableOrder: 18, runtimeVersion: MAZE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { maze: { moveTicks: 8, moveLimit: 220, requireKeys: true } },
+      maze: parseMazeLevel(MAZE_LEVELS['MZ-KEYS']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
 ];
 
 const modifiers = [
@@ -351,7 +458,8 @@ const cases = [
   T('要守卫但不要计时', { action: 'proceed', recipeId: 'RCP-RISK', modifiers: [] }, { caseId: 'RM-CASE-13', spec: false, note: '未指定数量取更少守卫压力' }),
   T('想要刺激，但不能失败', { action: 'clarify' }, { caseId: 'RM-CASE-14', spec: true, note: '硬约束互斥，合并一次澄清' }),
   T('更好玩一点', { action: 'clarify' }, { caseId: 'RM-CASE-15', spec: false, note: '只有程度、无机制，不得猜' }),
-  T('像迷宫一样', { action: 'unsupported', reasonCode: 'walls' }, { caseId: 'RM-CASE-16', spec: true }),
+  // RM-CASE-16 票据变更：迷宫在 M0-T16 成为受支持玩法族（maze@1），不再是 unsupported
+  T('像迷宫一样', { action: 'proceed', recipeId: 'RCP-MAZE', modifiers: [] }, { caseId: 'RM-CASE-16', spec: true, note: 'M0_T16：迷宫成为受支持玩法族' }),
   T('只躲避坚持30秒就赢', { action: 'proceed', recipeId: 'RCP-SURVIVE', modifiers: [] }, { caseId: 'RM-CASE-17', spec: false, note: 'M0 增加第二个玩法族后，生存胜利成为受支持模式（不再是 unsupported）' }),
   T('给角色加跳跃和重力', { action: 'unsupported', reasonCode: 'physics' }, { caseId: 'RM-CASE-18', spec: true }),
   T('做多人联网竞技', { action: 'unsupported', reasonCode: 'network' }, { caseId: 'RM-CASE-19', spec: true }),
@@ -444,6 +552,27 @@ for (const recipe of recipes) {
       if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 平台坐标非整数 ' + platform.id);
       if (platform.w <= 0 || platform.h <= 0) problems.push(recipe.recipeId + ' 平台尺寸非正 ' + platform.id);
     }
+  } else if (recipe.runtimeVersion === 'breakout@1') {
+    const bricks = recipe.defaults.bricks ?? [];
+    if (bricks.length === 0) problems.push(recipe.recipeId + ' 至少需要一块砖');
+    const rules = recipe.defaults.rules.breakout;
+    if (!rules) problems.push(recipe.recipeId + ' breakout 规则缺失');
+    for (const brick of bricks) {
+      if (![brick.x, brick.y, brick.w, brick.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 砖块坐标非整数 ' + brick.id);
+      if (brick.x + brick.w > WORLD.width || brick.y + brick.h > WORLD.height) problems.push(recipe.recipeId + ' 砖块越界 ' + brick.id);
+    }
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' breakout 只允许玩家实体');
+  } else if (recipe.runtimeVersion === 'maze@1') {
+    const level = recipe.defaults.maze;
+    if (!level) problems.push(recipe.recipeId + ' 迷宫关卡缺失');
+    else {
+      const walls = new Set(level.walls);
+      if (walls.has(`${level.exitCell.col},${level.exitCell.row}`)) problems.push(recipe.recipeId + ' 出口不能是墙');
+      for (const item of level.keys) if (walls.has(`${item.col},${item.row}`)) problems.push(recipe.recipeId + ' 钥匙落在墙上');
+      const rules = recipe.defaults.rules.maze;
+      if (rules.requireKeys && level.keys.length === 0) problems.push(recipe.recipeId + ' requireKeys 但没有钥匙');
+    }
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' maze 只允许玩家实体');
   } else if (recipe.runtimeVersion === 'sokoban@1') {
     const level = recipe.defaults.sokoban;
     if (!level) problems.push(recipe.recipeId + ' sokoban 关卡缺失');
@@ -511,6 +640,12 @@ for (const recipe of recipes) {
   if (recipe.runtimeVersion === 'sokoban@1') {
     entities = recipe.defaults.sokoban.entities.map(entity => ({ ...entity }));
   }
+  if (recipe.runtimeVersion === 'breakout@1') {
+    entities = [{ id: 'p', kind: 'player', x: 480, y: 500 }];
+  }
+  if (recipe.runtimeVersion === 'maze@1') {
+    entities = recipe.defaults.maze.entities.map(entity => ({ ...entity }));
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
     const startPlatform = plats[0];
@@ -529,6 +664,8 @@ for (const recipe of recipes) {
     ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms }),
     ...(recipe.defaults.towers === undefined ? {} : { towers: recipe.defaults.towers }),
     ...(recipe.defaults.sokoban === undefined ? {} : { sokoban: recipe.defaults.sokoban }),
+    ...(recipe.defaults.bricks === undefined ? {} : { bricks: recipe.defaults.bricks }),
+    ...(recipe.defaults.maze === undefined ? {} : { maze: recipe.defaults.maze }),
   };
 }
 

@@ -21,7 +21,7 @@ const table = {
   '守卫会开枪，我要活20秒': '{"mode":"shooter","seconds":20}',
   '跳平台跑到终点': '{"mode":"parkour"}',
   '放几个炮塔守住，敌人来五波': '{"mode":"defense","waves":5}',
-  '做一个带墙壁迷宫的': '{"mode":"collect","unsupported":"walls"}',
+  '要物理引擎和抛物线': '{"mode":"collect","unsupported":"physics"}',
   '来个好玩的': '{"mode":"unknown","clarify":"你想要收集、躲避还是跳跃类的游戏？"}',
 };
 
@@ -54,13 +54,17 @@ test('T12-02 与玩法无关的字段由程序丢弃（小模型会把所有字�
   assert.equal(defense.brief.goal, undefined);
 
   // 拒答优先：unsupported 与 clarify 同时出现时只留 unsupported（且必须有原文证据）
-  const both = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls","clarify":"要墙吗"}'), '要墙的迷宫');
-  assert.equal(both.brief.unsupported, 'walls');
+  const both = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"physics","clarify":"要物理引擎吗"}'), '要物理引擎和抛物线');
+  assert.equal(both.brief.unsupported, 'physics');
   assert.equal(both.brief.clarify, undefined);
   // 幻觉出来的 unsupported 必须被丢掉（原文里没有对应关键词）
-  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls"}'), '收集橘子拿到10分');
+  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"physics"}'), '收集橘子拿到10分');
   assert.equal(hallucinated.brief.unsupported, undefined);
   assert.deepEqual([...hallucinated.dropped], ['unsupported']);
+  // 墙体/迷宫已经是受支持玩法（sokoban/maze），模型若还报 walls 必须被丢弃
+  // walls 已从模型枚举里移除，模型不可能再输出它（下面的断言就是这条契约）
+  assert.throws(() => parseModelBrief('{"mode":"maze","unsupported":"walls"}'), ModelBriefError, 'walls 不应再是可用的 unsupported 值');
+
 
   // 越界数值直接丢掉（不 clamp、不猜）
   const outOfRange = normalizeModelBrief(parseModelBrief('{"mode":"survive","seconds":3}'));
@@ -103,11 +107,11 @@ test('T12-04 五种玩法都能从模型意图走到可玩作品', () => {
 });
 
 test('T12-05 模型说"不支持"就照做，程序不替它换玩法', () => {
-  const model = parseModelBrief(table['做一个带墙壁迷宫的']!);
-  const brief = toBrief(model, '做一个带墙壁迷宫的');
+  const model = parseModelBrief(table['要物理引擎和抛物线']!);
+  const brief = toBrief(model, '要物理引擎和抛物线');
   const decision = select(catalogue, brief);
   assert.equal(decision.action, 'unsupported');
-  assert.equal(decision.reasonCode, 'walls');
+  assert.equal(decision.reasonCode, 'physics');
 });
 
 test('T12-06 模型要求澄清就澄清，不静默生成', async () => {
@@ -154,17 +158,19 @@ test('T12-10 程序侧解析器（无模型）不携带 waves，互不干扰', (
 
 test('T12-11 文本是权威：unsupported 由原文证据决定，模型只能确认', () => {
   // 原文有"墙"，模型漏了 → 程序补上
-  const inferred = normalizeModelBrief(parseModelBrief('{"mode":"collect"}'), '做一个带墙壁的迷宫');
-  assert.equal(inferred.brief.unsupported, 'walls');
+  const inferred = normalizeModelBrief(parseModelBrief('{"mode":"collect"}'), '要物理引擎和抛物线');
+  assert.equal(inferred.brief.unsupported, 'physics');
   assert.deepEqual([...inferred.restated], ['unsupported']);
 
-  // 原文没有墙，模型说有 → 丢弃
-  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls"}'), '收集橘子拿到10分');
+  // 原文没有对应能力，模型说有 → 丢弃
+  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"physics"}'), '收集橘子拿到10分');
   assert.equal(hallucinated.brief.unsupported, undefined);
 
-  // 被否定的不算（"不要迷宫"）
-  assert.equal(inferUnsupported('不要迷宫，做个收集游戏'), undefined);
-  assert.equal(inferUnsupported('做个迷宫游戏'), 'walls');
+  // 墙/迷宫已经不是"不支持"，原文提到也不该推断成 unsupported
+  assert.equal(inferUnsupported('做个迷宫游戏'), undefined);
+  assert.equal(inferUnsupported('做一个带墙壁的迷宫'), undefined);
+  // 联网仍然不支持
+  assert.equal(inferUnsupported('我想做多人联网对战'), 'network');
 
   // 联网/发布/上传/代码都能从原文推断
   assert.equal(inferUnsupported('我想做多人联网对战'), 'network');

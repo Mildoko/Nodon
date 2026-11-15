@@ -65,6 +65,55 @@ export function validateDocument(input: unknown): DocumentValidation {
       if (platform.w <= 0 || platform.h <= 0) add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform size must be positive');
     }
     if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'breakout@1') {
+    const scene = doc.project.scene as { bricks: { id: string; x: number; y: number; w: number; h: number }[] };
+    if (scene.bricks.length === 0) add('E_NO_BRICK', '/project/scene/bricks', '打砖块至少需要一块砖');
+    const ids = new Set<string>();
+    for (const [index, brick] of scene.bricks.entries()) {
+      if (ids.has(brick.id)) add('E_DUPLICATE_ID', `/project/scene/bricks/${index}/id`, 'Brick ID must be unique');
+      ids.add(brick.id);
+      if (brick.x + brick.w > doc.project.scene.width || brick.y + brick.h > doc.project.scene.height) {
+        add('E_BRICK_OUT_OF_WORLD', `/project/scene/bricks/${index}`, '砖块必须落在世界内');
+      }
+      for (const other of scene.bricks.slice(0, index)) {
+        if (brick.x < other.x + other.w && other.x < brick.x + brick.w && brick.y < other.y + other.h && other.y < brick.y + brick.h) {
+          add('E_BRICK_OVERLAP', `/project/scene/bricks/${index}`, `砖块与 ${other.id} 重叠`);
+        }
+      }
+    }
+    if (counts.guard + counts.normal + counts.high > 0) add('E_BREAKOUT_ENTITIES', '/project/scene/entities', 'breakout 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'maze@1') {
+    const scene = doc.project.scene as {
+      grid: { cols: number; rows: number; cell: number }; walls: string[]; exitCell: { col: number; row: number };
+      keys: { id: string; col: number; row: number }[];
+    };
+    const wallSet = new Set(scene.walls);
+    for (const [index, wall] of scene.walls.entries()) {
+      const [col, row] = wall.split(',').map(Number);
+      if (!(col! >= 0 && col! < scene.grid.cols && row! >= 0 && row! < scene.grid.rows)) {
+        add('E_WALL_OUT_OF_GRID', `/project/scene/walls/${index}`, `墙体 ${wall} 超出网格`);
+      }
+    }
+    const exitKey = `${scene.exitCell.col},${scene.exitCell.row}`;
+    if (wallSet.has(exitKey)) add('E_EXIT_ON_WALL', '/project/scene/exitCell', '出口不能是墙');
+    const keyIds = new Set<string>();
+    for (const [index, key] of scene.keys.entries()) {
+      if (keyIds.has(key.id)) add('E_DUPLICATE_ID', `/project/scene/keys/${index}/id`, 'Key ID must be unique');
+      keyIds.add(key.id);
+      if (wallSet.has(`${key.col},${key.row}`)) add('E_KEY_ON_WALL', `/project/scene/keys/${index}`, '钥匙不能放在墙上');
+    }
+    const rules = doc.project.rules as { maze: { requireKeys: boolean } };
+    if (rules.maze.requireKeys && scene.keys.length === 0) add('E_NO_KEY', '/project/scene/keys', 'requireKeys 为真时至少要有一把钥匙');
+    for (const [index, entity] of entities.entries()) {
+      if (entity.kind === 'player') {
+        const half = scene.grid.cell / 2;
+        const col = (entity.x - half) / scene.grid.cell, row = (entity.y - half) / scene.grid.cell;
+        if ((entity.x - half) % scene.grid.cell !== 0 || (entity.y - half) % scene.grid.cell !== 0) {
+          add('E_PLAYER_OFF_GRID', `/project/scene/entities/${index}`, '迷宫里玩家必须站在格子中心');
+        } else if (wallSet.has(`${col},${row}`)) add('E_PLAYER_ON_WALL', `/project/scene/entities/${index}`, '玩家不能站在墙上');
+      }
+    }
+    if (counts.guard + counts.normal + counts.high > 0) add('E_MAZE_ENTITIES', '/project/scene/entities', 'maze 只允许玩家实体');
   } else if (doc.runtimeVersion === 'sokoban@1') {
     const scene = doc.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; boxes: { id: string; col: number; row: number }[]; goals: { id: string; col: number; row: number }[] };
     const { grid, walls } = scene;
@@ -135,6 +184,42 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
   if (valid.document.runtimeVersion === 'parkour@1') {
     const platforms = (valid.document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     if (platforms.length === 0) errors.push({ code: 'E_NO_PLATFORM', path: '/project/scene/platforms', message: '跑酷至少需要一个平台' });
+    return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
+  }
+  if (valid.document.runtimeVersion === 'breakout@1') {
+    const scene = valid.document.project.scene as { bricks: unknown[] };
+    if (scene.bricks.length === 0) errors.push({ code: 'E_NO_BRICK', path: '/project/scene/bricks', message: '打砖块至少需要一块砖' });
+    return { playable: errors.length === 0, totalScore: scene.bricks.length, rewardCount: scene.bricks.length, errors };
+  }
+  if (valid.document.runtimeVersion === 'maze@1') {
+    const scene = valid.document.project.scene as {
+      grid: { cols: number; rows: number; cell: number }; walls: string[]; exitCell: { col: number; row: number };
+    };
+    const player = entities.find(entity => entity.kind === 'player');
+    if (player === undefined) {
+      errors.push({ code: 'E_NO_PLAYER', path: '/project/scene/entities', message: '迷宫需要玩家' });
+      return { playable: false, totalScore: 0, rewardCount: 0, errors };
+    }
+    const half = scene.grid.cell / 2;
+    const blocked = new Set(scene.walls);
+    const reachable = new Set<string>();
+    const start = `${(player.x - half) / scene.grid.cell},${(player.y - half) / scene.grid.cell}`;
+    const queue: string[] = [start];
+    reachable.add(start);
+    for (let head = 0; head < queue.length; head += 1) {
+      const cell = queue[head]!;
+      const [col, row] = cell.split(',').map(Number) as [number, number];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nc = col + dx, nr = row + dy, next = `${nc},${nr}`;
+        if (nc < 0 || nc >= scene.grid.cols || nr < 0 || nr >= scene.grid.rows) continue;
+        if (blocked.has(next) || reachable.has(next)) continue;
+        reachable.add(next); queue.push(next);
+      }
+    }
+    // 出口必须走得到（否则这一关永远通不了）
+    if (!reachable.has(`${scene.exitCell.col},${scene.exitCell.row}`)) {
+      errors.push({ code: 'E_EXIT_UNREACHABLE', path: '/project/scene/exitCell', message: '出口从起点走不到' });
+    }
     return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
   }
   if (valid.document.runtimeVersion === 'sokoban@1') {

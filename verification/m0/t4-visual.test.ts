@@ -4,7 +4,7 @@
  * 设计约束（都在这里被断言）：
  * - 不引入任何外部素材文件；角色由绘图指令组成，音效由振荡器合成。
  * - 不影响模拟：事件序列与 Node 侧仍然逐字节一致（视觉层出错不能改变玩法）。
- * - 体积预算：单文件仍要能发微信（< 120 KB）。
+ * - 体积预算：单文件仍要能发微信（当前 < 210 KB，8 个引擎全内联）。
  * - 主题可切换：两个主题的调色板都内联，按 Document 的 presentation.themeId 选择。
  */
 import assert from 'node:assert/strict';
@@ -114,7 +114,10 @@ test('L0-05 体积仍在"能发微信"的预算内，且字节可复现', () => 
     const second = htmlFor(text).html;
     assert.equal(first, second, `${text}: 两次生成必须一致`);
     const bytes = Buffer.byteLength(first, 'utf8');
-    assert.ok(bytes < 170_000, `${text}: ${bytes} 字节超过 170KB 预算（5 个玩法引擎内联后上调）`);
+    // 预算随玩法族数量线性上涨：每个引擎约 8-12KB，8 个族 ⇒ 210KB。
+    // 真正的裁剪办法是"只内联本文档需要的那个引擎"（会改 bundleHash，留给下一轮），
+    // 在那之前这条线只是防止体积失控，不是产品指标。
+    assert.ok(bytes < 210_000, `${text}: ${bytes} 字节超过 210KB 预算（8 个玩法引擎内联后上调）`);
     assert.ok(bytes > 40_000, `${text}: 产物过小，可能丢了视觉层`);
   }
 });

@@ -92,7 +92,7 @@ test('T3-05 被否定的奖励类别必须清零，且 high>normal 仍然成立'
   assert.equal(validatePlayability(document).playable, true);
 });
 
-test('T3-06 全部 31 条 proceed 用例都必须材料化成功且可玩', () => {
+test('T3-06 全部 proceed 用例都必须材料化成功且可玩', () => {
   const failures: string[] = [];
   let count = 0;
   for (const item of catalogue.cases) {
@@ -108,15 +108,17 @@ test('T3-06 全部 31 条 proceed 用例都必须材料化成功且可玩', () =
       if (document.project.semanticHash !== record.semanticHash) failures.push(`${item.caseId}: hash drift`);
       if (document.runtimeVersion === 'collect-chase@1') {
         if (document.project.rules.goal.targetScore > record.goal.totalScore) failures.push(`${item.caseId}: goal > total`);
-      } else if (document.runtimeVersion !== 'parkour@1' && document.runtimeVersion !== 'defense@1' && (document.project.rules as { survive: { seconds: number } }).survive.seconds < 10) {
+      } else if (!['parkour@1', 'defense@1', 'sokoban@1', 'breakout@1', 'maze@1'].includes(document.runtimeVersion)
+        && (document.project.rules as { survive: { seconds: number } }).survive.seconds < 10) {
         failures.push(`${item.caseId}: survive seconds`);
       }
     } catch (error) {
       failures.push(`${item.caseId}: ${(error as Error).message}`);
     }
   }
-  // 53 条里有 1 条（RM-CASE-17）随 survive 上线从 unsupported 变成 proceed → 32
-  assert.equal(count, 32, `proceed 用例数应为 32，实际 ${count}`);
+  // 53 条里的 proceed 数会随"新玩法族上线"增加：
+  // RM-CASE-17 随 survive 上线（+1）→ 32；RM-CASE-16（"像迷宫一样"）随 maze@1 上线（+1）→ 33
+  assert.equal(count, 33, `proceed 用例数应为 33，实际 ${count}`);
   assert.deepEqual(failures, []);
 });
 

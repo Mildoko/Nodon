@@ -72,6 +72,10 @@ export type EventValues = {
   hero_damaged: { enemyId: string; hp: number; remaining: number };
   grid_step: { fromCol: number; fromRow: number; toCol: number; toRow: number; moves: number };
   box_pushed: { boxId: string; fromCol: number; fromRow: number; toCol: number; toRow: number; onGoal: boolean; moves: number; pushes: number; boxesOnGoal: number };
+  brick_hit: { brickId: string; brickX: number; brickY: number; axis: 'x' | 'y'; bricksLeft: number; ballX: number; ballY: number };
+  paddle_bounce: { offset: number; angle: number; vx: number; vy: number; paddleX: number };
+  ball_lost: { livesLeft: number; tick: number };
+  key_collected: { keyId: string; col: number; row: number; keysLeft: number };
   move_blocked: { dirX: number; dirY: number; targetCol: number; targetRow: number; blockedBy: 'wall' | 'box'; boxId?: string; moves: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;

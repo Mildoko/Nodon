@@ -124,6 +124,8 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     if (brief.mode === 'parkour') return recipe.runtimeVersion === 'parkour@1';
     if (brief.mode === 'shooter') return recipe.runtimeVersion === 'survive-shooter@1';
     if (brief.mode === 'sokoban') return recipe.runtimeVersion === 'sokoban@1';
+    if (brief.mode === 'breakout') return recipe.runtimeVersion === 'breakout@1';
+    if (brief.mode === 'maze') return recipe.runtimeVersion === 'maze@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
     return recipe.runtimeVersion === 'collect-chase@1';
   };
@@ -157,6 +159,16 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
       surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'sokoban@1' || recipe.stableOrder === hardest);
     }
   }
+  // 打砖块/迷宫难度：说"密/难/硬/钥匙/多个"时选更难的那份
+  const harderByMode = (mode: string, runtimeVersion: string, pattern: RegExp): void => {
+    if (brief.mode !== mode || !pattern.test(brief.text)) return;
+    const sameFamily = surviving.filter(recipe => recipe.runtimeVersion === runtimeVersion);
+    if (sameFamily.length < 2) return;
+    const hardest = Math.max(...sameFamily.map(recipe => recipe.stableOrder));
+    surviving = surviving.filter(recipe => recipe.runtimeVersion !== runtimeVersion || recipe.stableOrder === hardest);
+  };
+  harderByMode('breakout', 'breakout@1', /(密|难|硬|多|满屏|挑战)/);
+  harderByMode('maze', 'maze@1', /(钥匙|难|复杂|大|机关|挑战)/);
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) {

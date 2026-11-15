@@ -554,7 +554,9 @@
                 "survive-shooter@1",
                 "parkour@1",
                 "defense@1",
-                "sokoban@1"
+                "sokoban@1",
+                "breakout@1",
+                "maze@1"
               ]
             },
             "presentation": {
@@ -701,6 +703,92 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 400
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "breakout"
+                  ],
+                  "properties": {
+                    "breakout": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "ballSpeed",
+                        "ballRadius",
+                        "paddleWidth",
+                        "paddleSpeed",
+                        "lives",
+                        "launchTicks"
+                      ],
+                      "properties": {
+                        "ballSpeed": {
+                          "type": "integer",
+                          "minimum": 160,
+                          "maximum": 720
+                        },
+                        "ballRadius": {
+                          "type": "integer",
+                          "minimum": 4,
+                          "maximum": 16
+                        },
+                        "paddleWidth": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 240
+                        },
+                        "paddleSpeed": {
+                          "type": "integer",
+                          "minimum": 180,
+                          "maximum": 720
+                        },
+                        "lives": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "launchTicks": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 180
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "maze"
+                  ],
+                  "properties": {
+                    "maze": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "moveTicks",
+                        "moveLimit",
+                        "requireKeys"
+                      ],
+                      "properties": {
+                        "moveTicks": {
+                          "type": "integer",
+                          "minimum": 4,
+                          "maximum": 40
+                        },
+                        "moveLimit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "requireKeys": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -940,6 +1028,167 @@
                   }
                 }
               }
+            },
+            "bricks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 80,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 940
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 520
+                  },
+                  "w": {
+                    "type": "integer",
+                    "minimum": 20,
+                    "maximum": 240
+                  },
+                  "h": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 60
+                  }
+                }
+              }
+            },
+            "maze": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "grid",
+                "walls",
+                "keys",
+                "exitCell",
+                "entities"
+              ],
+              "properties": {
+                "grid": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "cols",
+                    "rows",
+                    "cell"
+                  ],
+                  "properties": {
+                    "cols": {
+                      "const": 16
+                    },
+                    "rows": {
+                      "const": 9
+                    },
+                    "cell": {
+                      "const": 60
+                    }
+                  }
+                },
+                "walls": {
+                  "type": "array",
+                  "minItems": 8,
+                  "maxItems": 120,
+                  "items": {
+                    "type": "string"
+                  },
+                  "uniqueItems": true
+                },
+                "keys": {
+                  "type": "array",
+                  "minItems": 0,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "col",
+                      "row"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "col": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      "row": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                      }
+                    }
+                  }
+                },
+                "exitCell": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "col",
+                    "row"
+                  ],
+                  "properties": {
+                    "col": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 15
+                    },
+                    "row": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    }
+                  }
+                },
+                "entities": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "kind",
+                      "x",
+                      "y"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "player"
+                      },
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -950,7 +1199,9 @@
             "survive-shooter@1",
             "parkour@1",
             "defense@1",
-            "sokoban@1"
+            "sokoban@1",
+            "breakout@1",
+            "maze@1"
           ]
         }
       }

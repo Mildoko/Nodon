@@ -73,6 +73,39 @@ const sokobanSceneSchema = object({
   boxes: { type: 'array', minItems: 1, maxItems: 6, items: sokobanBoxSchema },
   goals: { type: 'array', minItems: 1, maxItems: 6, items: sokobanBoxSchema },
 });
+const breakoutRulesSchema = object({
+  breakout: object({
+    ballSpeed: integer(160, 720, 20),
+    ballRadius: integer(4, 16),
+    paddleWidth: integer(60, 240, 10),
+    paddleSpeed: integer(180, 720, 20),
+    lives: integer(1, 5),
+    launchTicks: integer(0, 180, 10),
+  }),
+});
+// 砖块的宽高不要求 10 的倍数：砖阵按列宽 60 留 1px 间隙自然就是 58/24
+const brickSchema = object({
+  id: idSchema,
+  x: integer(0, 940), y: integer(0, 520),
+  w: integer(20, 240), h: integer(10, 60),
+});
+const breakoutSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  bricks: { type: 'array', minItems: 1, maxItems: 80, items: brickSchema },
+});
+const mazeRulesSchema = object({
+  maze: object({ moveTicks: integer(4, 40), moveLimit: integer(0, 400), requireKeys: { type: 'boolean' } }),
+});
+const gridCell = object({ col: cellCoord(15), row: cellCoord(8) });
+const mazeSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  grid: object({ cols: { const: 16 }, rows: { const: 9 }, cell: { const: 60 } }),
+  walls: { type: 'array', minItems: 8, maxItems: 120, items: { type: 'string', pattern: '^([0-9]|1[0-5]),[0-8](?![\s\S])' }, uniqueItems: true },
+  exitCell: gridCell,
+  keys: { type: 'array', minItems: 0, maxItems: 3, items: object({ id: idSchema, col: cellCoord(15), row: cellCoord(8) }) },
+});
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -84,6 +117,14 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'breakout@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: breakoutSceneSchema, rules: breakoutRulesSchema }),
+  }),
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'maze@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: mazeSceneSchema, rules: mazeRulesSchema }),
+  }),
   object({
     formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'sokoban@1' }, catalogVersion: { const: 'workshop-core@1' },
     project: object({ ...projectBase, scene: sokobanSceneSchema, rules: sokobanRulesSchema }),

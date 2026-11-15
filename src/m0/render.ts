@@ -91,19 +91,27 @@ const SHOOTER = DOC.runtimeVersion === 'survive-shooter@1';
 const PARKOUR = DOC.runtimeVersion === 'parkour@1';
 const DEFENSE = DOC.runtimeVersion === 'defense@1';
 const SOKOBAN = DOC.runtimeVersion === 'sokoban@1';
+const BREAKOUT = DOC.runtimeVersion === 'breakout@1';
+const MAZE = DOC.runtimeVersion === 'maze@1';
+const BRICKS = BREAKOUT ? (DOC.project.scene.bricks || []) : [];
+const PADDLE_WIDTH = BREAKOUT ? DOC.project.rules.breakout.paddleWidth : 0;
+const BALL_RADIUS = BREAKOUT ? DOC.project.rules.breakout.ballRadius : 0;
 const TOWERS = DEFENSE ? (DOC.project.scene.towers || []) : [];
 const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
 // 推箱子：网格关卡（墙/箱子/目标点）全部来自作品文档，运行时只改箱子与玩家位置
-const LEVEL = SOKOBAN ? DOC.project.scene : null;
+const LEVEL = (SOKOBAN || MAZE) ? DOC.project.scene : null;
 const GRID = LEVEL ? LEVEL.grid : null;
 const WALLS = LEVEL ? LEVEL.walls : [];
-const GOALS = LEVEL ? LEVEL.goals : [];
-const stepTick = SOKOBAN ? stepSokoban : DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
+const GOALS = LEVEL && LEVEL.goals ? LEVEL.goals : [];
+const EXIT_CELL = MAZE ? DOC.project.scene.exitCell : null;
+const MAZE_KEYS = MAZE ? (DOC.project.scene.keys || []) : [];
+const stepTick = SOKOBAN ? stepSokoban : MAZE ? stepMaze : BREAKOUT ? stepBreakout
+  : DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
 // 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
 // 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
-const ZOOM = SOKOBAN ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
+const ZOOM = (SOKOBAN || MAZE || BREAKOUT) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
 // 相机死区：角色在死区内时相机不动，这样小幅移动也能被看见
-const CAMERA_DEADZONE = PARKOUR || SOKOBAN ? 0 : 90;
+const CAMERA_DEADZONE = PARKOUR || SOKOBAN || MAZE || BREAKOUT ? 0 : 90;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
 
@@ -153,7 +161,9 @@ function refreshHeld() {
 }
 // 终局原因 → 中文（hit 曾经 fallthrough 成"超时"，这是本次修的 bug）
 function reasonText(reason) {
-  if (reason === 'cleared') return '箱子全到位';
+  if (reason === 'cleared') return BREAKOUT ? '砖全打完了' : '箱子全到位';
+  if (reason === 'goal' && MAZE) return '走出迷宫';
+  if (reason === 'defeated' && BREAKOUT) return '球掉光了';
   if (reason === 'defeated') return '步数用完';
   if (reason === 'survived') return '活下来了';
   if (reason === 'win') return '达成目标';
@@ -435,6 +445,164 @@ function heldHint() {
   return ' · 按住 ' + list.join('+');
 }
 function setHud(text) { hud.textContent = text + heldHint(); }
+/** 迷宫静态层：地板 + 墙 + 出口门 + 钥匙（钥匙收走后由动态层遮住）。 */
+function drawMazeStatic(ctx) {
+  const cell = GRID.cell;
+  const floorA = COLORS_ART.floor || '#EFE3C8';
+  const floorB = COLORS_ART.floorAlt || '#E3D5B4';
+  const wallTop = COLORS_ART.bodyDark || '#8A5A36';
+  const wallFace = COLORS_ART.edge || '#5B3A20';
+  for (let row = 0; row < GRID.rows; row += 1) {
+    for (let col = 0; col < GRID.cols; col += 1) {
+      ctx.fillStyle = (col + row) % 2 === 0 ? floorA : floorB;
+      ctx.fillRect(col * cell, row * cell, cell, cell);
+    }
+  }
+  // 出口：门框 + 绿色地面 + 箭头
+  const ex = EXIT_CELL.col * cell, ey = EXIT_CELL.row * cell;
+  ctx.fillStyle = '#22C55E';
+  ctx.fillRect(ex + 6, ey + 6, cell - 12, cell - 12);
+  ctx.fillStyle = '#14532D';
+  ctx.fillRect(ex + 10, ey + 10, cell - 20, 6);
+  ctx.fillRect(ex + 10, ey + cell - 16, cell - 20, 6);
+  ctx.fillRect(ex + 10, ey + 10, 6, cell - 20);
+  ctx.fillRect(ex + cell - 16, ey + 10, 6, cell - 20);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(ex + cell / 2 - 3, ey + cell / 2 - 14, 6, 12);
+  ctx.fillRect(ex + cell / 2 - 9, ey + cell / 2 - 2, 18, 6);
+  ctx.fillRect(ex + cell / 2 - 3, ey + cell / 2 + 4, 6, 10);
+  // 墙
+  for (const wall of WALLS) {
+    const parts = wall.split(',');
+    const x = Number(parts[0]) * cell, y = Number(parts[1]) * cell;
+    ctx.fillStyle = wallFace;
+    ctx.fillRect(x, y, cell, cell);
+    ctx.fillStyle = wallTop;
+    ctx.fillRect(x, y, cell, cell - 12);
+    for (let gx = 0; gx < cell; gx += 6) {
+      for (let gy = 0; gy < cell - 12; gy += 6) {
+        const n = pixelHash(x + gx, y + gy, 23);
+        if (n < 0.55) continue;
+        ctx.fillStyle = pixelShade(wallTop, 0.86 + n * 0.3);
+        ctx.fillRect(x + gx, y + gy, 6, 6);
+      }
+    }
+    ctx.fillStyle = 'rgba(20,14,10,0.35)';
+    ctx.fillRect(x, y + cell - 12, cell, 12);
+  }
+  // 钥匙：金块 + 缺口（太小的细节在方块语言里就用像素表示）
+  for (const key of MAZE_KEYS) {
+    const x = key.col * cell, y = key.row * cell;
+    ctx.fillStyle = '#FBBF24';
+    ctx.fillRect(x + cell / 2 - 10, y + cell / 2 - 8, 20, 16);
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(x + cell / 2 - 6, y + cell / 2 - 4, 6, 8);
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fillRect(x + cell / 2 + 4, y + cell / 2 - 4, 6, 4);
+  }
+}
+let mazeStaticLayer = null;
+function mazeStatic() {
+  if (mazeStaticLayer !== null) return mazeStaticLayer;
+  try {
+    if (typeof document.createElement !== 'function') return null;
+    const layer = document.createElement('canvas');
+    layer.width = WORLD_W;
+    layer.height = WORLD_H;
+    if (!layer || typeof layer.getContext !== 'function') return null;
+    const context = layer.getContext('2d');
+    if (context === null || context === undefined) return null;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    drawMazeStatic(context);
+    mazeStaticLayer = layer;
+    return layer;
+  } catch (error) {
+    return null;
+  }
+}
+function drawMazeScene(ctx) {
+  const layer = mazeStatic();
+  if (layer !== null) ctx.drawImage(layer, 0, 0);
+  else drawMazeStatic(ctx);
+  // 收走的钥匙用一块地板盖掉（静态层已烘，动态层负责"拿走"这件事看得见）
+  const floorA = COLORS_ART.floor || '#EFE3C8';
+  const floorB = COLORS_ART.floorAlt || '#E3D5B4';
+  for (const key of MAZE_KEYS) {
+    if (!state.collectedIds.has(key.id)) continue;
+    ctx.fillStyle = (key.col + key.row) % 2 === 0 ? floorA : floorB;
+    ctx.fillRect(key.col * GRID.cell, key.row * GRID.cell, GRID.cell, GRID.cell);
+  }
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  if (!point) return;
+  if (Math.abs(point.x - lastPlayerX) > 0.5 || Math.abs(point.y - lastPlayerY) > 0.5) {
+    if (point.x < lastPlayerX - 0.5) facing = { x: -1, y: 0 };
+    if (point.x > lastPlayerX + 0.5) facing = { x: 1, y: 0 };
+    pushTrail();
+  }
+  lastPlayerX = point.x; lastPlayerY = point.y;
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = '#1B1209';
+  ctx.fillRect(point.x - 20, point.y + 18, 40, 6);
+  ctx.globalAlpha = 1;
+  drawArt(ctx, 'player', point.x, point.y - 4, 13, player.id, facing.x < 0);
+}
+
+/** 打砖块：砖是方块砖（按行配色），挡板是一块木板 + 站在上面的卡皮巴拉，球是小方块。 */
+function drawBreakoutScene(ctx) {
+  const colors = ['#EF4444', '#F59E0B', '#22C55E', '#3B82F6', '#8B5CF6', '#EC4899'];
+  for (const brick of BRICKS) {
+    if (state.collectedIds.has(brick.id)) continue;
+    const rowIndex = Math.max(0, Math.round((brick.y - 60) / 26));
+    const base = colors[rowIndex % colors.length];
+    ctx.fillStyle = base;
+    ctx.fillRect(brick.x, brick.y, brick.w, brick.h);
+    for (let gx = 0; gx < brick.w; gx += 6) {
+      const n = pixelHash(brick.x + gx, brick.y, 71);
+      ctx.fillStyle = pixelShade(base, 0.86 + n * 0.28);
+      ctx.fillRect(brick.x + gx, brick.y, 6, Math.min(6, brick.h));
+    }
+    ctx.fillStyle = pixelShade(base, 1.25);
+    ctx.fillRect(brick.x, brick.y, brick.w, 3);
+    ctx.fillStyle = 'rgba(20,14,10,0.35)';
+    ctx.fillRect(brick.x, brick.y + brick.h - 3, brick.w, 3);
+  }
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  const paddleX = point ? point.x : WORLD_W / 2;
+  const paddleY = WORLD_H - 42;
+  // 挡板：木板 + 顶面高光
+  ctx.fillStyle = COLORS_ART.bodyDark || '#8A5A36';
+  ctx.fillRect(paddleX - PADDLE_WIDTH / 2, paddleY, PADDLE_WIDTH, 14);
+  ctx.fillStyle = COLORS_ART.straw || '#E8B44A';
+  ctx.fillRect(paddleX - PADDLE_WIDTH / 2, paddleY, PADDLE_WIDTH, 4);
+  // 站在挡板上的卡皮巴拉（全身零件画）
+  if (point) {
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#1B1209';
+    ctx.fillRect(paddleX - 22, paddleY - 2, 44, 5);
+    ctx.globalAlpha = 1;
+    drawArt(ctx, 'player', paddleX, paddleY - 26, 11, player.id, false);
+  }
+  // 球：小方块（方块语言里球也是方块，但用亮色圆角感的双色块区分）
+  const ball = state.projectiles.find(function (item) { return item.id === 'ball'; });
+  if (ball) {
+    const size = Math.max(8, BALL_RADIUS * 2);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(ball.x - size / 2, ball.y - size / 2, size, size);
+    ctx.fillStyle = '#0EA5E9';
+    ctx.fillRect(ball.x - size / 2, ball.y - size / 2, size / 2, size / 2);
+    ctx.fillStyle = 'rgba(14,165,233,0.35)';
+    ctx.fillRect(ball.x - size / 2 - 3, ball.y - size / 2 - 3, size + 6, size + 6);
+  }
+  // 生命：右下角一排小方块
+  const lives = Math.max(0, state.hp);
+  for (let index = 0; index < lives; index += 1) {
+    ctx.fillStyle = '#EF4444';
+    ctx.fillRect(WORLD_W - 26 - index * 20, WORLD_H - 26, 14, 14);
+  }
+}
+
 /**
  * 推箱子场景：静态层（地板 + 墙 + 目标点）与动态层（箱子 + 主角）分开画。
  *
@@ -589,6 +757,28 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  if (MAZE) {
+    drawMazeScene(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const limit = DOC.project.rules.maze.moveLimit;
+    setHud('钥匙 ' + state.collectedIds.size + ' / ' + MAZE_KEYS.length + ' · 步数 ' + state.moves + (limit > 0 ? ' / ' + limit : '') +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，用方向键一格一格走，走到绿门就赢。' : '进行中…';
+    return;
+  }
+  if (BREAKOUT) {
+    drawBreakoutScene(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const left = BRICKS.length - state.collectedIds.size;
+    setHud('剩砖 ' + left + ' / ' + BRICKS.length + ' · 命 ' + Math.max(0, state.hp) +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，用方向键左右移动挡板接住球。' : '进行中…';
+    return;
+  }
   if (SOKOBAN) {
     drawSokobanScene(ctx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -771,6 +961,24 @@ function draw() {
     else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
     return;
   }
+  if (BREAKOUT) {
+    const cleared = terminal.reason === 'cleared';
+    const left = BRICKS.length - state.collectedIds.size;
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: (cleared ? '把 ' + BRICKS.length + ' 块砖全打碎了' : '还剩 ' + left + ' 块砖') +
+        ' · 碎砖 ' + state.collectedIds.size + ' · 剩余命 ' + Math.max(0, state.hp) + ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (MAZE) {
+    const reached = terminal.reason === 'goal';
+    return {
+      title: reached ? '通关！' : '失败',
+      line: (reached ? '走到出口了' : '没走到出口') +
+        ' · 走了 ' + state.moves + ' 步 · 钥匙 ' + state.collectedIds.size + ' / ' + MAZE_KEYS.length + ' · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 步数用完了' : ''),
+    };
+  }
   if (SOKOBAN) {
     const cleared = terminal.reason === 'cleared';
     const onGoal = state.boxes.filter(function (box) { return GOALS.some(function (goal) { return goal.col === box.col && goal.row === box.row; }); }).length;
@@ -817,6 +1025,24 @@ function resultSummary() {
       line: (cleared ? '守住 ' + rules.waves + ' 波敌人' : '在第 ' + state.wave + ' 波倒下了') +
         ' · 击杀 ' + state.killedEnemies + ' 个 · 剩余血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
         ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (BREAKOUT) {
+    const cleared = terminal.reason === 'cleared';
+    const left = BRICKS.length - state.collectedIds.size;
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: (cleared ? '把 ' + BRICKS.length + ' 块砖全打碎了' : '还剩 ' + left + ' 块砖') +
+        ' · 碎砖 ' + state.collectedIds.size + ' · 剩余命 ' + Math.max(0, state.hp) + ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (MAZE) {
+    const reached = terminal.reason === 'goal';
+    return {
+      title: reached ? '通关！' : '失败',
+      line: (reached ? '走到出口了' : '没走到出口') +
+        ' · 走了 ' + state.moves + ' 步 · 钥匙 ' + state.collectedIds.size + ' / ' + MAZE_KEYS.length + ' · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 步数用完了' : ''),
     };
   }
   if (SOKOBAN) {

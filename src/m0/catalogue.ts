@@ -26,6 +26,16 @@ export interface RecipeDefaults {
   readonly towers?: readonly { readonly id: string; readonly x: number; readonly y: number }[];
   /** parkour 才有的平台列表 */
   readonly platforms?: readonly { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+  /** breakout 才有的砖块列表 */
+  readonly bricks?: readonly { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+  /** maze 才有的关卡（网格 + 墙 + 出口 + 钥匙 + 玩家起点） */
+  readonly maze?: {
+    readonly grid: { readonly cols: number; readonly rows: number; readonly cell: number };
+    readonly walls: readonly string[];
+    readonly keys: readonly { readonly id: string; readonly col: number; readonly row: number }[];
+    readonly exitCell: { readonly col: number; readonly row: number };
+    readonly entities: readonly { readonly id: string; readonly kind: 'player'; readonly x: number; readonly y: number }[];
+  };
   /** sokoban 才有的关卡（网格 + 墙 + 箱子 + 目标点 + 玩家起点） */
   readonly sokoban?: {
     readonly grid: { readonly cols: number; readonly rows: number; readonly cell: number };
@@ -116,7 +126,7 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (input === null || typeof input !== 'object') fail('catalogue must be an object');
   const c = input as Catalogue;
   if (c.catalogueVersion !== 'collect-chase-recipes@1-m0') fail(`unexpected catalogueVersion ${String(c.catalogueVersion)}`);
-  if (c.recipes.length !== 15) fail(`recipes must be 15（5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 2 推箱子），got ${c.recipes.length}`);
+  if (c.recipes.length !== 19) fail(`recipes must be 19（5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 2 推箱子 + 2 打砖块 + 2 迷宫），got ${c.recipes.length}`);
   const collectIds = c.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').map(recipe => recipe.recipeId);
   if (collectIds.length !== 5) fail(`collect-chase 配方必须是 5 个，got ${collectIds.length}`);
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length !== 2) fail('survive 配方必须是 2 个');
@@ -124,6 +134,8 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'parkour@1').length !== 2) fail('parkour 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'defense@1').length !== 2) fail('defense 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').length !== 2) fail('sokoban 配方必须是 2 个');
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'breakout@1').length !== 2) fail('breakout 配方必须是 2 个');
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'maze@1').length !== 2) fail('maze 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length !== 2) fail('survive-shooter 配方必须是 2 个');
   if (c.modifiers.length !== 7) fail(`modifiers must be 7, got ${c.modifiers.length}`);
   if (c.layouts.length !== 4) fail(`layouts must be 4, got ${c.layouts.length}`);
@@ -143,6 +155,18 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
       if ((recipe.defaults.platforms ?? []).length === 0) fail(`${recipe.recipeId} parkour 至少需要一个平台`);
       if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
         fail(`${recipe.recipeId} parkour 只允许玩家实体`);
+      }
+    } else if (recipe.runtimeVersion === 'breakout@1') {
+      if (!('breakout' in recipe.defaults.rules)) fail(`${recipe.recipeId} breakout 规则缺少 breakout 字段`);
+      if ((recipe.defaults.bricks ?? []).length === 0) fail(`${recipe.recipeId} breakout 至少需要一块砖`);
+      if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
+        fail(`${recipe.recipeId} breakout 只允许玩家实体`);
+      }
+    } else if (recipe.runtimeVersion === 'maze@1') {
+      if (!('maze' in recipe.defaults.rules)) fail(`${recipe.recipeId} maze 规则缺少 maze 字段`);
+      if (recipe.defaults.maze === undefined) fail(`${recipe.recipeId} 迷宫关卡缺失`);
+      if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
+        fail(`${recipe.recipeId} maze 只允许玩家实体`);
       }
     } else if (recipe.runtimeVersion === 'sokoban@1') {
       if (!('sokoban' in recipe.defaults.rules)) fail(`${recipe.recipeId} sokoban 规则缺少 sokoban 字段`);
