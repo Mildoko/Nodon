@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules, type SequenceRules, type TypingRules,
+  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules, type SequenceRules, type TypingRules, type JumpcountRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -438,6 +438,58 @@ export function materializeParkour(
 }
 
 
+/** 数轴跳跃（jumpcount@1）：数字线与题面是作品内容。 */
+export function materializeJumpcount(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as JumpcountRules;
+  const scene = recipe.defaults.jumpcount;
+  if (scene === undefined) throw new MaterializeError('E_NO_LEVEL', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.jumpcount.maxJumps']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'jumpcount@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? `${scene.prompt}。左右键跳，站对后按上键确认。`,
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: 'p', kind: 'player' as const, x: catalogue.world.width / 2, y: 400 }],
+        line: { ...scene.line }, start: scene.start, target: scene.target, prompt: scene.prompt,
+      },
+      rules: { jumpcount: { ...baseRules.jumpcount } },
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: 0, totalScore: 0, changedCounts: false, changedValues: false, steps: [`step=${scene.line.step}`, `target=${scene.target}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 /** 顺序链（sequence@1）：编号目标是作品内容。 */
 export function materializeSequence(
   catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
@@ -508,7 +560,23 @@ export function materializeTyping(
       if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
     }
   }
-  const targetCount = Math.min(baseRules.typing.targetCount, set.items.length);
+  // 孩子自己录了题组就用孩子的：display=answer 或 汉字=拼音
+  const items = (brief.words === undefined || brief.words.length === 0)
+    ? set.items.map(item => ({ ...item }))
+    : brief.words.map((word: string, index: number) => {
+      const separator = word.indexOf('=');
+      const display = separator > 0 ? word.slice(0, separator) : word;
+      const answer = separator > 0 ? word.slice(separator + 1) : word;
+      // 答案必须是 ASCII：汉字要写成"猫=mao"（打拼音），否则孩子根本打不出来
+      if (!/^[A-Za-z0-9 ]+$/.test(answer)) {
+        throw new MaterializeError('E_WORD_NOT_ASCII', `「${word}」的答案不是字母/数字/空格；汉字请写成 汉字=拼音`);
+      }
+      if (answer.length === 0 || display.length === 0) {
+        throw new MaterializeError('E_WORD_EMPTY', `「${word}」题面或答案为空`);
+      }
+      return { id: `u${index + 1}`, display, answer };
+    });
+  const targetCount = Math.min(baseRules.typing.targetCount, items.length);
   const document = assertDocument({
     formatVersion: catalogue.formatVersion,
     runtimeVersion: 'typing@1',
@@ -524,7 +592,7 @@ export function materializeTyping(
       scene: {
         worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
         entities: [{ id: 'p', kind: 'player' as const, x: catalogue.world.width / 2, y: catalogue.world.height - 70 }],
-        items: set.items.map(item => ({ ...item })),
+        items,
       },
       rules: { typing: { ...baseRules.typing, targetCount } },
       presentation: brief.presentation ?? catalogue.defaultPresentation,
@@ -540,7 +608,7 @@ export function materializeTyping(
       modifiers: decision.modifiers ?? [],
       writeSet,
       forbiddenKinds: [],
-      goal: { requested: null, resolved: targetCount, totalScore: targetCount, changedCounts: false, changedValues: false, steps: [`items=${set.items.length}`, `target=${targetCount}`] },
+      goal: { requested: null, resolved: targetCount, totalScore: targetCount, changedCounts: false, changedValues: false, steps: [`items=${items.length}`, `target=${targetCount}`] },
       layout: [],
       semanticHash: document.project.semanticHash,
     },
@@ -818,6 +886,9 @@ export function materialize(
   }
   if (recipe.runtimeVersion === 'sequence@1') {
     return materializeSequence(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'jumpcount@1') {
+    return materializeJumpcount(catalogue, brief, decision, recipe, writeSet, options);
   }
   if (recipe.runtimeVersion === 'typing@1') {
     return materializeTyping(catalogue, brief, decision, recipe, writeSet, options);

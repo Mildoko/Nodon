@@ -161,7 +161,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }
   // 无守卫的玩法族里要"2 个守卫"是自相矛盾（推箱子/迷宫/跑酷/守卫战/打砖块都没有守卫实体）。
   // 不拦住的话会一路走到 materialize 抛 E_MODIFIER_WRITE_PATH——那对孩子就是一句天书。
-  const GUARDLESS_MODES = new Set(['parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing']);
+  const GUARDLESS_MODES = new Set(['parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing', 'jumpcount']);
   if (GUARDLESS_MODES.has(brief.mode) && (brief.counts.guard ?? 0) > 0) {
     return { action: 'clarify', reasonCode: 'contradiction' };
   }
@@ -195,6 +195,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     if (brief.mode === 'maze') return recipe.runtimeVersion === 'maze@1';
     if (brief.mode === 'sequence') return recipe.runtimeVersion === 'sequence@1';
     if (brief.mode === 'typing') return recipe.runtimeVersion === 'typing@1';
+    if (brief.mode === 'jumpcount') return recipe.runtimeVersion === 'jumpcount@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
     return recipe.runtimeVersion === 'collect-chase@1';
   };
@@ -245,6 +246,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
       const recipe = surviving.find(item => item.recipeId === wanted);
       if (recipe !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'typing@1' || item.recipeId === wanted);
     }
+  }
+  // 数轴：说了步长就要对得上的那关
+  if (brief.mode === 'jumpcount' && brief.step !== undefined) {
+    const match = surviving.filter(recipe => (recipe.defaults.jumpcount?.line.step ?? -1) === brief.step);
+    if (match.length > 0) surviving = match;
   }
   // 顺序链的"不许错"是难度：撞墙就失败比"清空重来"更狠
   if (brief.mode === 'sequence' && /(不许错|不能错|一次机会)/.test(brief.text)) {

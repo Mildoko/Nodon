@@ -24,8 +24,10 @@ export interface SequenceScene extends Scene { grid: SokobanGrid; walls: string[
 /** 打字：一条条题目，孩子把 answer 的字符打出来（汉字只要打拼音） */
 export interface TypingItem { id: string; display: string; answer: string; hint?: string }
 export interface TypingScene extends Scene { items: TypingItem[] }
+/** 数轴跳跃：一条数字线，每次按固定步长跳，停在答案上确认 */
+export interface JumpcountScene extends Scene { line: { max: number; step: number }; start: number; target: number; prompt: string }
 export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1'
-  | 'sokoban@1' | 'breakout@1' | 'maze@1' | 'sequence@1' | 'typing@1';
+  | 'sokoban@1' | 'breakout@1' | 'maze@1' | 'sequence@1' | 'typing@1' | 'jumpcount@1';
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
@@ -116,12 +118,21 @@ export interface TypingRules {
     caseSensitive: boolean;    // 大小写是否要一致
   };
 }
+/** 数轴跳跃（jumpcount@1）：跳几次、几次之内必须停对 */
+export interface JumpcountRules {
+  jumpcount: {
+    maxJumps: number;        // 最多跳几次（超过即失败）
+    jumpTicks: number;       // 每次跳之间隔多少 tick
+    timeLimitTicks: number;  // 0 = 不限时
+  };
+}
 export interface ShooterRules {
   survive: { seconds: number };
   guards: { speed: number; detectRadius: number };
   bullets: BulletRules;
 }
-export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules | BreakoutRules | MazeRules | SequenceRules | TypingRules;
+export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules
+  | BreakoutRules | MazeRules | SequenceRules | TypingRules | JumpcountRules;
 export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
@@ -164,13 +175,17 @@ export interface TypingDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'typing@1'; catalogVersion: 'workshop-core@1';
   project: Omit<ProjectBase, 'scene'> & { scene: TypingScene; rules: TypingRules };
 }
+export interface JumpcountDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'jumpcount@1'; catalogVersion: 'workshop-core@1';
+  project: Omit<ProjectBase, 'scene'> & { scene: JumpcountScene; rules: JumpcountRules };
+}
 export interface ShooterDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'survive-shooter@1'; catalogVersion: 'workshop-core@1';
   project: ProjectBase & { rules: ShooterRules };
 }
 /** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
 export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument
-  | SokobanDocument | BreakoutDocument | MazeDocument | SequenceDocument | TypingDocument;
+  | SokobanDocument | BreakoutDocument | MazeDocument | SequenceDocument | TypingDocument | JumpcountDocument;
 export const isCollectChase = (document: Document): document is CollectChaseDocument =>
   document.runtimeVersion === 'collect-chase@1';
 export const isSurvive = (document: Document): document is SurviveDocument =>
@@ -186,6 +201,8 @@ export const isBreakout = (document: Document): document is BreakoutDocument =>
   document.runtimeVersion === 'breakout@1';
 export const isMaze = (document: Document): document is MazeDocument =>
   document.runtimeVersion === 'maze@1';
+export const isJumpcount = (document: Document): document is JumpcountDocument =>
+  document.runtimeVersion === 'jumpcount@1';
 export const isSequence = (document: Document): document is SequenceDocument =>
   document.runtimeVersion === 'sequence@1';
 export const isTyping = (document: Document): document is TypingDocument =>

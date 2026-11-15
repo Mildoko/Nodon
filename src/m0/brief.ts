@@ -18,7 +18,7 @@ export interface Brief {
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
   readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'breakout' | 'maze'
-    | 'sequence' | 'typing' | 'unknown';
+    | 'sequence' | 'typing' | 'jumpcount' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   /** 守卫战：作者明确要求的波数 */
@@ -46,6 +46,14 @@ export interface Brief {
   readonly brickRows?: number;  // 打砖块：几行砖
   /** 收集类的目标模式：atLeast（达到即可）| exactly（正好达到，多拿就爆） */
   readonly goalMode?: 'atLeast' | 'exactly';
+  /** 数轴跳跃：每次跳几格（1..9） */
+  readonly step?: number;
+  /**
+   * 打字题组（孩子自己录的）。每项写法：
+   *   `cat`        → 题面与答案都是 cat（英文字母/单词）
+   *   `猫=mao`     → 题面"猫"，要打 mao（汉字打拼音）
+   */
+  readonly words?: readonly string[];
   /** 难度：来自原文（难/简单…），可直接编辑。
    *  之前难度只藏在"select 里对原文跑正则"，孩子看不到也改不了；显式化之后它是一枚可编辑标签。 */
   readonly difficulty?: 'easy' | 'normal' | 'hard';
@@ -195,8 +203,8 @@ function toNumber(raw: string): number | null {
  * 只在对应玩法族出现时才认：说"三个箱子"但做的是收集游戏，那"三个"不关箱子的事。
  * 这些参数直接决定"同族里选哪一关"（select 的硬过滤），所以必须能被原文和界面同时表达。
  */
-export function inferLevelParams(text: string): { boxes?: number; keys?: number; brickRows?: number } {
-  const out: { boxes?: number; keys?: number; brickRows?: number } = {};
+export function inferLevelParams(text: string): { boxes?: number; keys?: number; brickRows?: number; step?: number } {
+  const out: { boxes?: number; keys?: number; brickRows?: number; step?: number } = {};
   // "对称的推箱子"要的是那关镜像关卡，不是难度——用 theme 关键词直接点关
   if (/(推箱子|推箱|箱子)/.test(text) && /(对称|镜像|翻过来)/.test(text) && !/[0-9零一二两三四五六]个?箱子/.test(text)) {
     out.boxes = 2;
@@ -211,12 +219,41 @@ export function inferLevelParams(text: string): { boxes?: number; keys?: number;
     const value = match === null ? null : toNumber(match[1]!);
     if (value !== null && value >= 0 && value <= 3) out.keys = value;
   }
+  if (/(数轴|跳格|每次跳)/.test(text)) {
+    const match = text.match(/([0-9]+|[一二两三四五六七八九])格/);
+    const value = match === null ? null : toNumber(match[1]!);
+    if (value !== null && value >= 1 && value <= 9) out.step = value;
+  }
   if (/(打砖块|砖块|砖)/.test(text)) {
     const match = text.match(/([0-9]+|[零一二两三四五六])行砖/);
     const value = match === null ? null : toNumber(match[1]!);
     if (value !== null && value >= 1 && value <= 6) out.brickRows = value;
   }
   return out;
+}
+
+/**
+ * 从原文里抽出孩子给的题组。
+ *
+ * 触发词：用这些词 / 单词表 / 题组 / 这些字 / 内容如下，后面用顿号、逗号、空格或换行分隔。
+ * 也支持 `汉字=拼音` 的形式——汉字不要求输入法，打的永远是 ASCII。
+ */
+export function inferWords(text: string): readonly string[] | undefined {
+  const marker = /(?:用|练|打|做成)?(?:这些词|这些字|单词表|题组|词表|内容如下)[：:\s]*([\s\S]+)$/.exec(text)
+    ?? /(?:单词|词语)[:：]\s*([\s\S]+)$/.exec(text);
+  if (marker === null) return undefined;
+  const raw = marker[1] ?? '';
+  const tokens = raw
+    .split(/[、,，;；\s\/]+/)
+    .map(token => token.trim())
+    .filter(token => token.length > 0);
+  // 过滤掉句子里残留的普通词（"要好玩"这种），只留能作为题目的短片段
+  const cleaned = tokens.filter(token => {
+    if (token.length > 24) return false;
+    if (/^(要|不要|然后|最后|一点|好玩|简单|难)/.test(token)) return false;
+    return /^[A-Za-z0-9 ]+(=[A-Za-z0-9 ]+)?$/.test(token) || /^[^=]+=[A-Za-z0-9 ]+$/.test(token);
+  });
+  return cleaned.length === 0 ? undefined : cleaned;
 }
 
 export function parseBrief(input: string, rawText: string = input): Brief {
@@ -231,6 +268,7 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const breakoutIntent = /(打砖块|砖块|弹球|挡板|接球|反弹球|砖头)/.test(text);
   const mazeIntent = /(迷宫|走出|找出口|走迷宫|绕来绕去|走不出去)/.test(text);
   const typingIntent = /(打字|键盘|敲字|拼音|字母|单词|拼写)/.test(text);
+  const jumpcountIntent = /(数轴|跳格|每次跳|跳几下|数一数跳)/.test(text);
   const sequenceIntent = /(按顺序|顺序|先.{0,6}再.{0,6}(最后|然后)|步骤|流程|食物链)/.test(text);
   const defenseIntent = /(塔防|守卫战|防守|炮塔|保卫|守住|活过.{0,3}波|敌人波次)/.test(text);
   const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
@@ -246,17 +284,19 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   // 所以统一归到 difficulty='hard'，不再让每个玩法族各写一条看不见的正则
   const hardIntent = /(难|挑战|复杂|密集|满屏|急促|三重|断桥|悬空|空档|虫潮|钥匙|机关)/.test(text);
   const level = inferLevelParams(text);
+  // 题组只在打字/识字场景里认：别的玩法里"这些词"没有意义
+  const words = /(打字|拼音|字母|单词|识字|题组)/.test(text) ? inferWords(text) : undefined;
   // "凑十/恰好/正好/不能多"这类说法要的是"正好达到"
   const goalMode: Brief['goalMode'] = /(凑十|凑够|恰好|正好|不能多|多一个就)/.test(text) ? 'exactly' : undefined;
   const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
   const difficulty: Brief['difficulty'] = hardIntent ? 'hard' : easyIntent ? 'easy' : undefined;
-  const mode: Brief['mode'] = typingIntent ? 'typing' : sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout'
+  const mode: Brief['mode'] = jumpcountIntent ? 'jumpcount' : typingIntent ? 'typing' : sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout'
     : mazeIntent ? 'maze' : sequenceIntent ? 'sequence'
     : defenseIntent ? 'defense' : parkourIntent ? 'parkour'
     : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'collect';
   // 跑酷 / 守卫战 里没有「守卫」实体
   const guardlessMode = mode === 'parkour' || mode === 'defense' || mode === 'sokoban'
-    || mode === 'breakout' || mode === 'maze' || mode === 'sequence' || mode === 'typing';
+    || mode === 'breakout' || mode === 'maze' || mode === 'sequence' || mode === 'typing' || mode === 'jumpcount';
 
 
 
@@ -277,7 +317,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
       else descriptive.push('patrol');
     }
     for (const rule of MECHANISM_RULES) {
-      if (rule.id === 'physics' && parkourIntent) continue; // 跑酷玩法正式支持跳跃与重力
+      // 跑酷与数轴跳跃都是正式支持"跳跃"的玩法族，不能因为说了"跳"就判成不支持物理
+      if (rule.id === 'physics' && (parkourIntent || jumpcountIntent)) continue;
       const index = clause.text.search(rule.pattern);
       if (index < 0) continue;
       if (negatedBefore(clause.text, index)) { if (!forbidden.includes(rule.id)) forbidden.push(rule.id); }
@@ -600,6 +641,8 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(level.boxes === undefined ? {} : { boxes: level.boxes }),
     ...(level.keys === undefined ? {} : { keys: level.keys }),
     ...(level.brickRows === undefined ? {} : { brickRows: level.brickRows }),
+    ...(level.step === undefined ? {} : { step: level.step }),
+    ...(words === undefined ? {} : { words }),
     lowInformation, degreeOnly, requiredActiveKinds,
     mechanisms: { required, forbidden, optional, descriptive },
     forbiddenKinds,

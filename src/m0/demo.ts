@@ -73,6 +73,10 @@ export function runDemo(text: string, options: {
   } else if (document.runtimeVersion === 'parkour@1') {
     const platforms = (document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     summary.push();
+  } else if (document.runtimeVersion === 'jumpcount@1') {
+    const scene = document.project.scene as { start: number; target: number; prompt: string };
+    const rules = document.project.rules.jumpcount;
+    summary.push(`成品：数轴跳跃 · ${scene.prompt}（最多 ${rules.maxJumps} 次跳跃）`);
   } else if (document.runtimeVersion === 'sequence@1') {
     const scene = document.project.scene as { items: unknown[] };
     const rules = document.project.rules.sequence;

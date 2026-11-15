@@ -103,8 +103,14 @@ const server = createServer(async (request, response) => {
       // 关卡参数的值优先取原文，其次取当前配方——所以要先选一次拿到当前配方。
       const baseDecision = select(catalogue, base);
       const levelNow = levelSnapshotOf(catalogue, baseDecision.recipeId);
-      const { brief, ignored: ignoredEdits } = applyChipEditsSafe(base, edits, levelNow);
-      if (ignoredEdits.length > 0) console.log(`[remix] 忽略不可改的键: ${ignoredEdits.join(',')}`);
+      const normalized = { ...edits };
+      // 题组可能以多行文本提交：切成数组（每行一个，或逗号/顿号分隔）
+      if (typeof normalized.words === 'string') {
+        normalized.words = String(normalized.words)
+          .split(/[\s、,，;；]+/).map(token => token.trim()).filter(Boolean);
+      }
+      const { brief, ignored: ignoredEdits } = applyChipEditsSafe(base, normalized, levelNow);
+      if (ignoredEdits.length > 0) console.log('[remix] 忽略不可改的键', ignoredEdits.join(','));
       const decision = select(catalogue, brief);
       const intent = buildIntentView(catalogue, brief, decision, [], []);
       if (decision.action !== 'proceed') {

@@ -89,7 +89,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -120,7 +122,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -151,7 +155,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -182,7 +188,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -213,7 +221,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -244,7 +254,9 @@
       "RCP-SEQUENCE-STRICT": 0,
       "RCP-TYPING-LETTER": 0,
       "RCP-TYPING-PINYIN": 0,
-      "RCP-TYPING-WORD": 0
+      "RCP-TYPING-WORD": 0,
+      "RCP-JUMPCOUNT-ADD": 0,
+      "RCP-JUMPCOUNT-DIV": 0
     }
   },
   "tieBreak": [
@@ -4924,6 +4936,118 @@
               "answer": "morning"
             }
           ]
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-JUMPCOUNT-ADD",
+      "name": "数轴加法",
+      "stableOrder": 29,
+      "runtimeVersion": "jumpcount@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "jumpcount@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "jumpcount": {
+            "maxJumps": 8,
+            "jumpTicks": 10,
+            "timeLimitTicks": 0
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 400
+          }
+        ],
+        "jumpcount": {
+          "line": {
+            "max": 12,
+            "step": 3
+          },
+          "start": 0,
+          "target": 12,
+          "prompt": "每次跳 3 格，跳到 12"
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-JUMPCOUNT-DIV",
+      "name": "数轴除法",
+      "stableOrder": 30,
+      "runtimeVersion": "jumpcount@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "jumpcount@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "jumpcount": {
+            "maxJumps": 6,
+            "jumpTicks": 10,
+            "timeLimitTicks": 1800
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 400
+          }
+        ],
+        "jumpcount": {
+          "line": {
+            "max": 20,
+            "step": 4
+          },
+          "start": 0,
+          "target": 16,
+          "prompt": "每次跳 4 格，16 要跳几次？停对再按上键"
         }
       }
     }

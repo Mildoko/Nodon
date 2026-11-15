@@ -32,7 +32,7 @@ export interface BundleInput {
  * 裁剪后单文件降到 100KB 以内，同时文件里不再躺着 7 个用不到的引擎。
  * 依赖关系必须显式写下来，不能靠推断——漏一个引擎在浏览器里就是 ReferenceError。
  */
-const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing'] as const;
+const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing', 'jumpcount'] as const;
 type ModuleName = typeof MODULE_ORDER[number];
 /** 所有玩法都要的最小集（Document 形状、冻结容器、几何工具） */
 // snapshot 必须永远在里面：播放器每次存档/重置都要 snapshotRun，
@@ -49,6 +49,7 @@ const ENGINE_MODULES: Readonly<Record<RuntimeVersion, readonly ModuleName[]>> = 
   'maze@1': ['sokoban', 'maze'],
   'sequence@1': ['sokoban', 'sequence'],
   'typing@1': ['typing'],
+  'jumpcount@1': ['jumpcount'],
   'breakout@1': ['breakout'],
 };
 /** 每个模块必须真的提供了这些符号，否则打包立刻失败（防止"裁掉了却被引用"） */
@@ -68,6 +69,7 @@ const REQUIRED_SYMBOLS: Readonly<Record<ModuleName, readonly string[]>> = {
   maze: ['createMazeRun', 'stepMaze'],
   sequence: ['createSequenceRun', 'stepSequence'],
   typing: ['createTypingRun', 'stepTyping', 'typingKeyOf'],
+  jumpcount: ['createJumpcountRun', 'stepJumpcount'],
 };
 /** 某个玩法族需要的模块列表（按固定顺序，保证字节可复现） */
 export function bundleModules(runtimeVersion?: RuntimeVersion): readonly ModuleName[] {
@@ -131,6 +133,7 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     maze: read('maze.js'),
     sequence: read('sequence.js'),
     typing: read('typing.js'),
+    jumpcount: read('jumpcount.js'),
   };
   const parts: string[] = [
     `// Nodon M0 单文件播放器：运行时为同一份编译产物（本次内联 ${modules.join(' + ')}）`,

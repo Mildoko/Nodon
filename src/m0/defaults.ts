@@ -43,7 +43,7 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
   const { counts, rules, layoutStrategyId } = recipe.defaults;
   const useOwnEntities = recipe.runtimeVersion === 'parkour@1' || recipe.runtimeVersion === 'defense@1'
     || recipe.runtimeVersion === 'sokoban@1' || recipe.runtimeVersion === 'breakout@1'
-    || recipe.runtimeVersion === 'maze@1' || recipe.runtimeVersion === 'sequence@1' || recipe.runtimeVersion === 'typing@1';
+    || recipe.runtimeVersion === 'maze@1' || recipe.runtimeVersion === 'sequence@1' || recipe.runtimeVersion === 'typing@1' || recipe.runtimeVersion === 'jumpcount@1';
   const entities = useOwnEntities
     ? (recipe.defaults.entities.map(entity => ({ ...entity })) as Entity[])
     : placeEntities(catalogue, layoutStrategyId, counts);
@@ -65,6 +65,12 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
       grid: { ...recipe.defaults.sequence.grid },
       walls: [...recipe.defaults.sequence.walls].sort(),
       items: recipe.defaults.sequence.items.map(item => ({ ...item })),
+    }),
+    ...(recipe.defaults.jumpcount === undefined ? {} : {
+      line: { ...recipe.defaults.jumpcount.line },
+      start: recipe.defaults.jumpcount.start,
+      target: recipe.defaults.jumpcount.target,
+      prompt: recipe.defaults.jumpcount.prompt,
     }),
     ...(recipe.defaults.typing === undefined ? {} : {
       items: recipe.defaults.typing.items.map(item => ({ ...item })),

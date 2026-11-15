@@ -558,7 +558,8 @@
                 "breakout@1",
                 "maze@1",
                 "sequence@1",
-                "typing@1"
+                "typing@1",
+                "jumpcount@1"
               ]
             },
             "presentation": {
@@ -872,6 +873,41 @@
                         },
                         "caseSensitive": {
                           "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "jumpcount"
+                  ],
+                  "properties": {
+                    "jumpcount": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "maxJumps",
+                        "jumpTicks",
+                        "timeLimitTicks"
+                      ],
+                      "properties": {
+                        "maxJumps": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "jumpTicks": {
+                          "type": "integer",
+                          "minimum": 4,
+                          "maximum": 40
+                        },
+                        "timeLimitTicks": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7200
                         }
                       }
                     }
@@ -1423,6 +1459,53 @@
                   }
                 }
               }
+            },
+            "jumpcount": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line",
+                "start",
+                "target",
+                "prompt"
+              ],
+              "properties": {
+                "line": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "max": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 20
+                    },
+                    "step": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9
+                    }
+                  }
+                },
+                "start": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "target": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              }
             }
           }
         },
@@ -1437,7 +1520,8 @@
             "breakout@1",
             "maze@1",
             "sequence@1",
-            "typing@1"
+            "typing@1",
+            "jumpcount@1"
           ]
         }
       }

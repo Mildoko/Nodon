@@ -203,6 +203,8 @@ const DEFENSE = DOC.runtimeVersion === 'defense@1';
 const SOKOBAN = DOC.runtimeVersion === 'sokoban@1';
 const BREAKOUT = DOC.runtimeVersion === 'breakout@1';
 const SEQUENCE = DOC.runtimeVersion === 'sequence@1';
+const JUMPCOUNT = DOC.runtimeVersion === 'jumpcount@1';
+const JUMP_LINE = JUMPCOUNT ? DOC.project.scene : null;
 const TYPING = DOC.runtimeVersion === 'typing@1';
 const SEQ_ITEMS = SEQUENCE ? (DOC.project.scene.items || []) : [];
 const TYPED_ITEMS = TYPING ? (DOC.project.scene.items || []) : [];
@@ -224,9 +226,9 @@ const stepTick = ${STEP_FUNCTION[document.runtimeVersion]};
 const TYPING_INPUT = ${document.runtimeVersion === 'typing@1' ? 'true' : 'false'};
 // 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
 // 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
-const ZOOM = (SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
+const ZOOM = (SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING || JUMPCOUNT) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
 // 相机死区：角色在死区内时相机不动，这样小幅移动也能被看见
-const CAMERA_DEADZONE = PARKOUR || SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING ? 0 : 90;
+const CAMERA_DEADZONE = PARKOUR || SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING || JUMPCOUNT ? 0 : 90;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
 
@@ -277,10 +279,11 @@ function refreshHeld() {
 }
 // 终局原因 → 中文（hit 曾经 fallthrough 成"超时"，这是本次修的 bug）
 function reasonText(reason) {
-  if (reason === 'cleared') return BREAKOUT ? '砖全打完了' : TYPING ? '打完了' : SEQUENCE ? '顺序全对' : '箱子全到位';
+  if (reason === 'cleared') return BREAKOUT ? '砖全打完了' : TYPING ? '打完了' : SEQUENCE ? '顺序全对' : JUMPCOUNT ? '停在正确的位置' : '箱子全到位';
   if (reason === 'goal' && MAZE) return '走出迷宫';
   if (reason === 'defeated' && BREAKOUT) return '球掉光了';
   if (reason === 'defeated' && SEQUENCE) return '踩错了顺序';
+  if (reason === 'defeated' && JUMPCOUNT) return '位置不对';
   if (reason === 'defeated') return '步数用完';
   if (reason === 'survived') return '活下来了';
   if (reason === 'win') return '达成目标';
@@ -801,6 +804,71 @@ function drawBreakoutScene(ctx) {
   }
 }
 
+/**
+ * 数轴跳跃：一条 0..max 的数字线，一格一个数；每次跳 step 个格点。
+ * 目标格画成旗子，当前位置是玩家块。全部 fillRect/fillText，无位图。
+ */
+function jumpSpacing() {
+  return Math.min(64, (WORLD_W - 120) / JUMP_LINE.line.max);
+}
+function jumpXOf(value) {
+  const spacing = jumpSpacing();
+  return (WORLD_W - spacing * JUMP_LINE.line.max) / 2 + value * spacing;
+}
+function drawJumpcountScene(ctx) {
+  const spacing = jumpSpacing();
+  ctx.fillStyle = '#EFF6FF';
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // 题面
+  ctx.fillStyle = '#1F2937';
+  ctx.font = 'bold 30px system-ui, "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(JUMP_LINE.prompt), WORLD_W / 2, 100);
+  ctx.font = '18px system-ui, sans-serif';
+  ctx.fillStyle = '#4B5563';
+  ctx.fillText('每次跳 ' + JUMP_LINE.line.step + ' 格 · 左右键跳，站对后按上键确认', WORLD_W / 2, 140);
+  // 线
+  const lineY = 400;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillRect(jumpXOf(0) - 10, lineY, jumpXOf(JUMP_LINE.line.max) - jumpXOf(0) + 20, 4);
+  for (let value = 0; value <= JUMP_LINE.line.max; value += 1) {
+    const x = jumpXOf(value);
+    const isTarget = value === JUMP_LINE.target;
+    const isStep = value % JUMP_LINE.line.step === 0;
+    // 刻度
+    ctx.fillStyle = isTarget ? '#16A34A' : isStep ? '#475569' : '#CBD5E1';
+    ctx.fillRect(x - 1, lineY - 10, 2, isTarget ? 34 : isStep ? 22 : 14);
+    // 数字
+    ctx.fillStyle = isTarget ? '#15803D' : '#334155';
+    ctx.font = (isStep ? 'bold ' : '') + '16px ui-monospace, monospace';
+    ctx.fillText(String(value), x, lineY + 34);
+    // 目标旗
+    if (isTarget) {
+      ctx.fillStyle = '#22C55E';
+      ctx.fillRect(x - 8, lineY - 46, 16, 16);
+      ctx.fillStyle = '#14532D';
+      ctx.fillRect(x - 4, lineY - 42, 8, 8);
+    }
+  }
+  // 当前值
+  const value = state.score;
+  const x = jumpXOf(value);
+  ctx.fillStyle = 'rgba(37,99,235,0.18)';
+  ctx.fillRect(x - spacing / 2 + 4, lineY - 70, spacing - 8, 60);
+  // 玩家（卡皮巴拉）站在当前数上
+  drawArt(ctx, 'player', x, lineY - 48, 14, 'p', false);
+  ctx.fillStyle = '#1D4ED8';
+  ctx.font = 'bold 22px ui-monospace, monospace';
+  ctx.fillText(String(value), x, lineY - 8);
+  // 跳跃次数
+  ctx.fillStyle = '#334155';
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.fillText('已跳 ' + state.moves + ' 次 / 最多 ' + DOC.project.rules.jumpcount.maxJumps + ' 次', WORLD_W / 2, 500);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
 /** 顺序链静态层：地板 + 墙（目标格由动态层画，因为要随进度变亮/变暗）。 */
 function drawSequenceStatic(ctx) {
   const cell = GRID.cell;
@@ -1095,6 +1163,15 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  if (JUMPCOUNT) {
+    drawJumpcountScene(ctx);
+    setHud('当前 ' + state.score + ' · 目标 ' + JUMP_LINE.target + ' · 已跳 ' + state.moves + ' / ' + DOC.project.rules.jumpcount.maxJumps +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，左右键跳格，站对后按上键确认。' : '进行中…';
+    return;
+  }
   if (TYPING) {
     drawTypingScene(ctx);
     const done = state.collectedIds.size;
@@ -1329,6 +1406,14 @@ function draw() {
     else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
     return;
   }
+  if (JUMPCOUNT) {
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '停在 ' + state.score + '（目标 ' + JUMP_LINE.target + '）· 跳了 ' + state.moves + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 位置不对或次数用完了' : terminal.reason === 'timeout' ? ' · 时间到了' : ''),
+    };
+  }
   if (TYPING) {
     const rules = DOC.project.rules.typing;
     const cleared = terminal.reason === 'cleared';
@@ -1415,6 +1500,14 @@ function resultSummary() {
       line: (cleared ? '守住 ' + rules.waves + ' 波敌人' : '在第 ' + state.wave + ' 波倒下了') +
         ' · 击杀 ' + state.killedEnemies + ' 个 · 剩余血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
         ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (JUMPCOUNT) {
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '停在 ' + state.score + '（目标 ' + JUMP_LINE.target + '）· 跳了 ' + state.moves + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 位置不对或次数用完了' : terminal.reason === 'timeout' ? ' · 时间到了' : ''),
     };
   }
   if (TYPING) {
@@ -1781,6 +1874,7 @@ const STEP_FUNCTION: Readonly<Record<Document['runtimeVersion'], string>> = {
   'maze@1': 'stepMaze',
   'sequence@1': 'stepSequence',
   'typing@1': 'stepTyping',
+  'jumpcount@1': 'stepJumpcount',
 };
 export interface RenderOptions {
   readonly document: Document;

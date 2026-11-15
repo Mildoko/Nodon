@@ -7,6 +7,7 @@ export { createBreakoutRun, stepBreakout, BREAKOUT_MAX_TICKS, breakoutMechanics,
 export { createMazeRun, stepMaze, MAZE_MAX_TICKS, mazeMechanics, mazeLevel } from './maze.js';
 export { createSequenceRun, stepSequence, SEQUENCE_MAX_TICKS, sequenceMechanics, sequenceLevel } from './sequence.js';
 export { createTypingRun, stepTyping, TYPING_MAX_TICKS, typingMechanics, typingItems, typingKeyOf } from './typing.js';
+export { createJumpcountRun, stepJumpcount, JUMPCOUNT_MAX_TICKS, jumpcountMechanics, jumpcountLine, jumpcountX } from './jumpcount.js';
 export { relativeSegmentContact, RuntimeFault } from './geometry.js';
 export { snapshotRun, positionsRecord } from './snapshot.js';
 export { CODE_PREFIX, CodeError, encodeSaveCode, decodeSaveCode, assertSaveCode, compareScores, describeScore, crc32, gameIdOf } from './save.js';
@@ -23,6 +24,7 @@ import { createBreakoutRun, stepBreakout } from './breakout.js';
 import { createMazeRun, stepMaze } from './maze.js';
 import { createSequenceRun, stepSequence } from './sequence.js';
 import { createTypingRun, stepTyping } from './typing.js';
+import { createJumpcountRun, stepJumpcount } from './jumpcount.js';
 import type { Direction, RunContext, RunOptions, RunResult, RunState } from './types.js';
 
 /** 按文档的 runtimeVersion 选实现——新增玩法族时只在这里加一行。 */
@@ -36,6 +38,7 @@ export function createRunAny(input: unknown, context: RunContext, options?: RunO
   if (version === 'maze@1') return createMazeRun(input, context, options);
   if (version === 'sequence@1') return createSequenceRun(input, context, options);
   if (version === 'typing@1') return createTypingRun(input, context, options);
+  if (version === 'jumpcount@1') return createJumpcountRun(input, context, options);
   if (version === 'collect-chase@1') return createRun(input, context, options);
   throw new Error(`E_RUNTIME_UNKNOWN ${String(version)}`);
 }
@@ -51,6 +54,7 @@ export function stepRunAny(state: RunState, input: RuntimeInput): RunResult {
   if (version === 'sequence@1') return stepSequence(state, input as Direction);
   // typing 要的是字符；传方向进来时按"无效键"处理（不扣分）
   if (version === 'typing@1') return stepTyping(state, input);
+  if (version === 'jumpcount@1') return stepJumpcount(state, input as Direction);
   return version === 'survive@1' || version === 'survive-shooter@1'
     ? stepSurvive(state, input as Direction) : stepRun(state, input as Direction);
 }

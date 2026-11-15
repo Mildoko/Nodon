@@ -48,6 +48,7 @@ const ENGINE_MARKERS: Readonly<Record<RuntimeVersion, string>> = {
   'maze@1': 'function stepMaze(',
   'sequence@1': 'function stepSequence(',
   'typing@1': 'function stepTyping(',
+  'jumpcount@1': 'function stepJumpcount(',
 };
 
 function documentFor(text: string): Document {
@@ -71,13 +72,14 @@ test('T17-01 每个玩法族的包恰好包含它需要的模块（多一个都�
     // 顺序链同样复用推箱子的格子换算
     'sequence@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'sokoban.js', 'sequence.js'],
     'typing@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'typing.js'],
+    'jumpcount@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'jumpcount.js'],
   };
   for (const [runtimeVersion, files] of Object.entries(expected) as [RuntimeVersion, readonly string[]][]) {
     const bundle = buildBrowserBundle({ runtimeVersion });
     const included = bundle.sourceFiles.map(file => file.path.split(/[/\\]/).pop()!);
     assert.deepEqual(included, files, `${runtimeVersion} 的模块清单不对`);
   }
-  assert.equal(bundleModules().length, 15, '不指定玩法族时必须内联全部模块（预览/画板用）');
+  assert.equal(bundleModules().length, 16, '不指定玩法族时必须内联全部模块（预览/画板用）');
   assert.throws(() => bundleModules('mmorpg@1' as RuntimeVersion), /E_BUNDLE_UNKNOWN_RUNTIME/);
 });
 
@@ -140,7 +142,7 @@ test('T17-04 同一份文档两次生成的包必须字节一致（裁剪不能�
 test('T17-05 冲突扫描：全部运行时模块（不论是否被裁）都不得有重名顶层声明', () => {
   // 打包后所有模块共用一个作用域，重名变量在运行时会直接 SyntaxError。
   // 这条必须扫**全部**模块，而不是只扫当前包里的——否则裁掉的模块哪天被加回依赖表就会炸。
-  const files = ['immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing'];
+  const files = ['immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing', 'jumpcount'];
   const declared = new Map<string, string>();
   for (const name of files) {
     const text = readFileSync(`dist-m0/src/runtime/${name}.js`, 'utf8');

@@ -60,6 +60,7 @@ const SOKOBAN = 'sokoban@1';
 const BREAKOUT = 'breakout@1';
 const SEQUENCE = 'sequence@1';
 const TYPING = 'typing@1';
+const JUMPCOUNT = 'jumpcount@1';
 
 /** 顺序链关卡：'.' 地板 / '#' 墙 / 'P' 玩家 / '1'..'9' 第几个目标 */
 function parseSequenceLevel(rows, labels) {
@@ -638,6 +639,26 @@ const recipes = [
       layoutStrategyId: 'LP-OPEN',
     },
   },
+  {
+    recipeId: 'RCP-JUMPCOUNT-ADD', name: '数轴加法', stableOrder: 29, runtimeVersion: JUMPCOUNT,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { jumpcount: { maxJumps: 8, jumpTicks: 10, timeLimitTicks: 0 } },
+      jumpcount: { line: { max: 12, step: 3 }, start: 0, target: 12, prompt: '每次跳 3 格，跳到 12' },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-JUMPCOUNT-DIV', name: '数轴除法', stableOrder: 30, runtimeVersion: JUMPCOUNT,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { jumpcount: { maxJumps: 6, jumpTicks: 10, timeLimitTicks: 1800 } },
+      jumpcount: { line: { max: 20, step: 4 }, start: 0, target: 16, prompt: '每次跳 4 格，16 要跳几次？停对再按上键' },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
 ];
 
 const modifiers = [
@@ -785,6 +806,17 @@ for (const recipe of recipes) {
       if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 平台坐标非整数 ' + platform.id);
       if (platform.w <= 0 || platform.h <= 0) problems.push(recipe.recipeId + ' 平台尺寸非正 ' + platform.id);
     }
+  } else if (recipe.runtimeVersion === 'jumpcount@1') {
+    const scene = recipe.defaults.jumpcount;
+    if (!scene) problems.push(recipe.recipeId + ' 数轴关卡缺失');
+    else {
+      if (scene.target === scene.start) problems.push(recipe.recipeId + ' 目标与起点相同');
+      if ((scene.target - scene.start) % scene.line.step !== 0) problems.push(recipe.recipeId + ' 目标走不到（步长不整除）');
+      if (scene.line.step > scene.line.max) problems.push(recipe.recipeId + ' 步长大于线长');
+      const jumps = Math.abs(scene.target - scene.start) / scene.line.step;
+      if (jumps > recipe.defaults.rules.jumpcount.maxJumps) problems.push(recipe.recipeId + ' 需要的跳跃次数超过上限');
+    }
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' jumpcount 只允许玩家实体');
   } else if (recipe.runtimeVersion === 'sequence@1') {
     const level = recipe.defaults.sequence;
     if (!level) problems.push(recipe.recipeId + ' 顺序链关卡缺失');
@@ -897,6 +929,9 @@ for (const recipe of recipes) {
   if (recipe.runtimeVersion === 'typing@1') {
     entities = [{ id: 'p', kind: 'player', x: 480, y: 470 }];
   }
+  if (recipe.runtimeVersion === 'jumpcount@1') {
+    entities = [{ id: 'p', kind: 'player', x: 480, y: 400 }];
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
     const startPlatform = plats[0];
@@ -919,6 +954,7 @@ for (const recipe of recipes) {
     ...(recipe.defaults.maze === undefined ? {} : { maze: recipe.defaults.maze }),
     ...(recipe.defaults.sequence === undefined ? {} : { sequence: recipe.defaults.sequence }),
     ...(recipe.defaults.typing === undefined ? {} : { typing: recipe.defaults.typing }),
+    ...(recipe.defaults.jumpcount === undefined ? {} : { jumpcount: recipe.defaults.jumpcount }),
   };
 }
 

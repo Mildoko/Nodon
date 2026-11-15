@@ -14,14 +14,14 @@ import type { Catalogue } from '../m0/catalogue.js';
 import type { Decision } from '../m0/select.js';
 import type { DropDetail } from './brief-protocol.js';
 
-export type ChipKind = 'count' | 'number' | 'toggle' | 'text';
+export type ChipKind = 'count' | 'number' | 'toggle' | 'text' | 'list';
 export interface IntentChip {
   /** 稳定的编辑键：`counts.guard` / `timerLimit` / `timerEnabled` / `mode` … */
   readonly key: string;
   /** 给孩子看的名字 */
   readonly label: string;
   readonly kind: ChipKind;
-  readonly value: number | boolean | string;
+  readonly value: number | boolean | string | readonly string[];
   /** 可选值（UI 渲染成下拉框，例如难度） */
   readonly options?: readonly { readonly value: string; readonly label: string }[];
   /** 数值型的合法范围（UI 用它限制输入，服务端仍会再校验一遍） */
@@ -102,6 +102,10 @@ export function intentChips(brief: Brief, level: LevelSnapshot = {}): IntentChip
   if (brief.mode === 'breakout' && rows !== undefined) {
     chips.push({ key: 'brickRows', label: '砖行', kind: 'count', value: rows, minimum: 1, maximum: 6, step: 1, removable: true });
   }
+  // 题组：孩子自己录的内容（列表型，界面上是一块多行文本框）
+  if (brief.mode === 'typing' && brief.words !== undefined && brief.words.length > 0) {
+    chips.push({ key: 'words', label: '题组', kind: 'list', value: [...brief.words], removable: true });
+  }
   // 目标模式：凑十那种"必须正好"的关，孩子能切回"达到即可"
   const goalMode = brief.goalMode ?? goalModeOf;
   if (brief.mode === 'collect' && goalMode !== undefined) {
@@ -139,7 +143,8 @@ function softTagLabel(tag: string): string {
  * 注意：**不做任何数值裁剪来"让它能过"**——超范围的值原样带进去，
  * 让 `select` / `materialize` 按合同给出 clarify 或错误。界面上"能点"不等于"一定成立"。
  */
-export function applyChipEdits(brief: Brief, edits: Readonly<Record<string, number | boolean | string | null>>): Brief {
+export type ChipEdit = number | boolean | string | readonly string[] | null;
+export function applyChipEdits(brief: Brief, edits: Readonly<Record<string, ChipEdit>>): Brief {
   const next: Record<string, unknown> = { ...brief, counts: { ...brief.counts } };
   const counts = next['counts'] as Record<string, number>;
   const tags = new Set<string>(brief.softTags);
@@ -175,10 +180,10 @@ export function applyChipEdits(brief: Brief, edits: Readonly<Record<string, numb
  * 这里直接忽略，并把忽略的键返回给调用方说明。
  */
 export function applyChipEditsSafe(
-  brief: Brief, edits: Readonly<Record<string, number | boolean | string | null>>, level: LevelSnapshot = {},
+  brief: Brief, edits: Readonly<Record<string, ChipEdit>>, level: LevelSnapshot = {},
 ): { readonly brief: Brief; readonly ignored: readonly string[] } {
   const allowed = new Set(intentChips(brief, level).map(chip => chip.key));
-  const accepted: Record<string, number | boolean | string | null> = {};
+  const accepted: Record<string, ChipEdit> = {};
   const ignored: string[] = [];
   for (const [key, value] of Object.entries(edits)) {
     // 加了难度标签之后 difficulty 一定在 chips 里；未出现说明这族没有可调难度

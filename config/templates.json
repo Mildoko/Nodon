@@ -257,6 +257,36 @@
       "subject": "英语·单词",
       "blurb": "看中文打英文单词，限时五分钟",
       "phrase": "打字游戏，练英语单词"
+    },
+    {
+      "id": "T-LEARN-JUMP-ADD",
+      "name": "数轴加法",
+      "icon": "keyboard",
+      "color": "#2563EB",
+      "mode": "jumpcount",
+      "subject": "数学·数轴",
+      "blurb": "每次跳 3 格，跳到 12 停住",
+      "phrase": "数轴跳跃，每次跳3格"
+    },
+    {
+      "id": "T-LEARN-JUMP-DIV",
+      "name": "数轴除法",
+      "icon": "keyboard",
+      "color": "#7C3AED",
+      "mode": "jumpcount",
+      "subject": "数学·除法",
+      "blurb": "16 要跳几次？停对再确认",
+      "phrase": "数轴跳跃，每次跳4格，跳到16"
+    },
+    {
+      "id": "T-LEARN-MYWORDS",
+      "name": "我的单词表",
+      "icon": "keyboard",
+      "color": "#0F766E",
+      "mode": "typing",
+      "subject": "英语·自选题",
+      "blurb": "用你自己的单词（或 汉字=拼音）出题",
+      "phrase": "打字游戏，用这些词：cat dog apple book sun"
     }
   ]
 }

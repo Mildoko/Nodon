@@ -102,6 +102,8 @@ const html = `<!DOCTYPE html>
   .chip b{ font-weight:700; }
   .chip input{ width:56px; font:inherit; font-size:13px; border:2px solid #3B2A1A; padding:1px 4px; }
   .chip select{ font:inherit; font-size:13px; border:2px solid #3B2A1A; padding:1px 2px; background:#FFF; }
+  .chip textarea{ font:inherit; font-size:13px; border:2px solid #3B2A1A; padding:3px 4px; width:220px; resize:vertical; }
+  .chip:has(textarea){ align-items:flex-start; }
   .chip button{ border:0; background:transparent; font-size:14px; cursor:pointer; color:#B91C1C; padding:0 2px; }
   .intent ul{ margin:8px 0 0; padding-left:18px; font-size:13px; color:#3B2A1A; }
   .intent .ignored{ color:#7C2D12; }
@@ -246,6 +248,15 @@ function renderIntent(intent) {
       if (chip.maximum !== undefined) input.max = String(chip.maximum);
       input.addEventListener('change', () => { input.dataset.dirty = '1'; });
       node.appendChild(input);
+    } else if (chip.kind === 'list' || Array.isArray(chip.value)) {
+      // 题组：多行文本，一行一个（汉字=拼音 也可以）
+      const area = document.createElement('textarea');
+      area.dataset.key = chip.key;
+      area.rows = Math.min(6, Math.max(2, (chip.value || []).length));
+      area.value = (chip.value || []).join('
+');
+      area.addEventListener('input', () => { area.dataset.dirty = '1'; });
+      node.appendChild(area);
     } else if (Array.isArray(chip.options) && chip.options.length > 0) {
       const select = document.createElement('select');
       select.dataset.key = chip.key;
@@ -303,6 +314,10 @@ function collectEdits() {
     if (input && input.dataset.dirty === '1') edits[key] = Number(input.value);
     const select = node.querySelector('select');
     if (select && select.dataset.dirty === '1') edits[key] = select.value;
+    const area = node.querySelector('textarea');
+    if (area && area.dataset.dirty === '1') {
+      edits[key] = area.value.split(/[\s、,，;；]+/).map(line => line.trim()).filter(Boolean);
+    }
   }
   return edits;
 }

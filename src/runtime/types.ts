@@ -80,6 +80,9 @@ export type EventValues = {
   key_backspace: { length: number };
   key_ignored: { reason: 'not_a_char' | 'no_more_items'; tick: number };
   item_done: { itemId: string; display: string; answer: string; done: number; total: number };
+  jump_made: { from: number; to: number; step: number; jumps: number; maxJumps: number };
+  jump_confirmed: { value: number; target: number; correct: boolean; jumps: number };
+  jump_blocked: { value: number; desired: number; reason: 'off_line'; max: number };
   order_step: { itemId: string; label: string; index: number; total: number; progress: number };
   order_wrong: { itemId: string; label: string; expectedIndex: number; actualIndex: number; strictness: 'reset' | 'fail'; progressBefore: number };
   key_collected: { keyId: string; col: number; row: number; keysLeft: number };

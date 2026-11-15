@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertDocument } from '../../src/domain/index.js';
+import { applyChipEditsSafe, intentChips, levelSnapshotOf } from '../../src/m1/intent-view.js';
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
@@ -170,4 +171,55 @@ test('T25-06 打字族不写死键盘布局：答案里的空格也能打（英�
   let state = createRunAny(doc, ctx('t25-06')).state;
   state = typeKeys(state, 'good morning').state;
   assert.equal(state.terminal?.reason, 'cleared', '带空格的答案也要能打');
+});
+
+test('T25-07 孩子自己录题组：`cat` 与 `汉字=拼音` 两种写法都要能用', () => {
+  const custom = build('打字游戏，用这些词：cat dog apple');
+  const items = typingItems(custom.document);
+  assert.deepEqual(items.map(item => item.display), ['cat', 'dog', 'apple']);
+  assert.deepEqual(items.map(item => item.answer), ['cat', 'dog', 'apple']);
+  // 题组条数决定 targetCount（不会出现"要打 6 条但只有 3 条"）
+  assert.equal((custom.document.project.rules as { typing: { targetCount: number } }).typing.targetCount, 3);
+
+  const pinyin = build('打字游戏，练拼音，这些字：猫=mao 狗=gou 鱼=yu');
+  const pairs = typingItems(pinyin.document);
+  assert.deepEqual(pairs.map(item => item.display), ['猫', '狗', '鱼']);
+  assert.deepEqual(pairs.map(item => item.answer), ['mao', 'gou', 'yu']);
+  // 打得通
+  let state = createRunAny(pinyin.document, ctx('t25-07')).state;
+  for (const item of pairs) {
+    state = typeKeys(state, item.answer).state;
+    if (state.status !== 'running') break;
+  }
+  assert.equal(state.terminal?.reason, 'cleared');
+});
+
+test('T25-08 题组是列表型标签：能整组换掉，且不认识的写法会被拒', () => {
+  const { brief } = (() => {
+    const parsed = parseBrief('打字游戏，用这些词：cat dog');
+    return { brief: parsed };
+  })();
+  const snapshot = levelSnapshotOf(catalogue, 'RCP-TYPING-LETTER');
+  const chips = intentChips(brief, snapshot);
+  const wordsChip = chips.find(chip => chip.key === 'words');
+  assert.ok(wordsChip !== undefined, '有题组时必须给出"题组"标签');
+  assert.equal(wordsChip!.kind, 'list');
+  assert.deepEqual([...wordsChip!.value as string[]], ['cat', 'dog']);
+
+  // 换一组：标签能整组替换，且物化后题目跟着变
+  const edited = applyChipEditsSafe(brief, { words: ['sun', 'moon'] }, snapshot);
+  assert.deepEqual([...edited.ignored], []);
+  const decision = select(catalogue, edited.brief);
+  assert.equal(decision.action, 'proceed');
+  const { document } = materialize(catalogue, edited.brief, decision);
+  assert.deepEqual(typingItems(document).map(item => item.answer), ['sun', 'moon']);
+
+  // 答案里有汉字（没写 =pinyin）必须被领域校验拒绝，而不是生成一个打不出来的关
+  const bad = applyChipEditsSafe(brief, { words: ['猫'] }, snapshot);
+  const badDecision = select(catalogue, bad.brief);
+  assert.throws(
+    () => materialize(catalogue, bad.brief, badDecision),
+    (error: unknown) => (error as { code?: string }).code === 'E_WORD_NOT_ASCII',
+    '没写 =拼音 的汉字题必须被明确拒绝（而不是生成一个打不出来的关）',
+  );
 });

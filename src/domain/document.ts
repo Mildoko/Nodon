@@ -81,6 +81,17 @@ export function validateDocument(input: unknown): DocumentValidation {
       if (platform.w <= 0 || platform.h <= 0) add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform size must be positive');
     }
     if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'jumpcount@1') {
+    const scene = doc.project.scene as { line: { max: number; step: number }; start: number; target: number };
+    const { line, start, target } = scene;
+    if (![start, target].every(value => Number.isInteger(value) && value >= 0 && value <= line.max)) {
+      add('E_JUMPCOUNT_RANGE', '/project/scene', '起点与目标必须在数字线上（0..max）');
+    }
+    if (target === start) add('E_JUMPCOUNT_TRIVIAL', '/project/scene/target', '目标与起点相同：一次都不用跳，这关没意义');
+    // 目标必须真的能用 step 从 start 走到（否则这关永远停不对）
+    const reachable = (target - start) % line.step === 0 && Math.abs(target - start) % line.step === 0;
+    if (!reachable) add('E_JUMPCOUNT_UNREACHABLE', '/project/scene/target', `从 ${start} 每次跳 ${line.step} 格走不到 ${target}`);
+    if (counts.guard + counts.normal + counts.high > 0) add('E_JUMPCOUNT_ENTITIES', '/project/scene/entities', 'jumpcount 只允许玩家实体');
   } else if (doc.runtimeVersion === 'sequence@1') {
     const scene = doc.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; items: { id: string; col: number; row: number; label: string }[] };
     const wallSet = new Set(scene.walls);
@@ -362,6 +373,12 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
   if (valid.document.runtimeVersion === 'survive@1' || valid.document.runtimeVersion === 'survive-shooter@1') {
     // 生存模式的可玩性 = 有威胁（守卫数量已由结构校验保证）
     return { playable: true, totalScore: 0, rewardCount: 0, errors };
+  }
+  if (valid.document.runtimeVersion === 'jumpcount@1') {
+    // 数轴跳跃的可玩性已由结构校验证明（可达 + 不平凡）；这里只确认起点在线上
+    const scene = valid.document.project.scene as { line: { max: number }; start: number; target: number };
+    if (scene.target === scene.start) errors.push({ code: 'E_JUMPCOUNT_TRIVIAL', path: '/project/scene/target', message: '目标与起点相同' });
+    return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
   }
   const { rules } = valid.document.project;
   for (const entity of entities) {

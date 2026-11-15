@@ -142,6 +142,17 @@ const typingSceneSchema = object({
     hint: { type: 'string', maxLength: 24 },
   }, ['id', 'display', 'answer']) },
 });
+const jumpcountRulesSchema = object({
+  jumpcount: object({ maxJumps: integer(1, 20), jumpTicks: integer(4, 40), timeLimitTicks: integer(0, 7200) }),
+});
+const jumpcountSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  line: object({ max: integer(4, 20), step: integer(1, 9) }),
+  start: integer(0, 20),
+  target: integer(0, 20),
+  prompt: { type: 'string', minLength: 1, maxLength: 40 },
+});
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -153,6 +164,10 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'jumpcount@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: jumpcountSceneSchema, rules: jumpcountRulesSchema }),
+  }),
   object({
     formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'sequence@1' }, catalogVersion: { const: 'workshop-core@1' },
     project: object({ ...projectBase, scene: sequenceSceneSchema, rules: sequenceRulesSchema }),
