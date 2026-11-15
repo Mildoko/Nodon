@@ -32,12 +32,12 @@ export interface BundleInput {
  * 裁剪后单文件降到 100KB 以内，同时文件里不再躺着 7 个用不到的引擎。
  * 依赖关系必须显式写下来，不能靠推断——漏一个引擎在浏览器里就是 ReferenceError。
  */
-const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'] as const;
+const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'] as const;
 type ModuleName = typeof MODULE_ORDER[number];
 /** 所有玩法都要的最小集（Document 形状、冻结容器、几何工具） */
 // snapshot 必须永远在里面：播放器每次存档/重置都要 snapshotRun，
 // 而它原来住在 runtime.js（collect-chase 的引擎）里，裁剪后就跟着没了（T17-06 抓到）。
-const ALWAYS_INCLUDED: readonly ModuleName[] = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot'];
+const ALWAYS_INCLUDED: readonly ModuleName[] = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save'];
 const ENGINE_MODULES: Readonly<Record<RuntimeVersion, readonly ModuleName[]>> = {
   'collect-chase@1': ['runtime'],
   'survive@1': ['survive'],
@@ -56,6 +56,7 @@ const REQUIRED_SYMBOLS: Readonly<Record<ModuleName, readonly string[]>> = {
   immutable: ['FrozenMap', 'FrozenSet', 'deepFreeze', 'asciiCompare'],
   geometry: ['RuntimeFault', 'relativeSegmentContact', 'finite'],
   snapshot: ['snapshotRun', 'positionsRecord'],
+  save: ['encodeSaveCode', 'decodeSaveCode', 'compareScores', 'crc32', 'gameIdOf'],
   runtime: ['createRun', 'stepRun'],
   survive: ['createSurviveRun', 'stepSurvive'],
   parkour: ['createParkourRun', 'stepParkour'],
@@ -116,6 +117,7 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     immutable: read('immutable.js'),
     geometry: read('geometry.js'),
     snapshot: read('snapshot.js'),
+    save: read('save.js'),
     runtime: read('runtime.js'),
     survive: read('survive.js'),
     parkour: read('parkour.js'),

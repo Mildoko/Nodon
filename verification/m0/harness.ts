@@ -20,6 +20,8 @@ export interface PlayerApi {
   blur(): void;
   hide(): void;
   reset(): void;
+  /** 本局的 localStorage 快照（键 → 值），用来断言"存了什么" */
+  storage(): Record<string, string>;
   constants(): { STEP: number; kinds: string[] };
   integrity(): string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,7 +55,7 @@ export function nodeRun(document: Document, context: RunContext, segments: reado
   return { events, state: snapshotRun(state) };
 }
 
-export function loadPlayer(html: string, options: { readonly context?: object } = {}): PlayerApi {
+export function loadPlayer(html: string, options: { readonly context?: object; readonly storage?: Map<string, string> } = {}): PlayerApi {
   const start = html.indexOf('<script>');
   const end = html.lastIndexOf('</script>');
   assert.ok(start >= 0 && end > start, 'script 段缺失');
@@ -93,12 +95,26 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
     'result-badge': { hidden: true, textContent: '', addEventListener: () => {} },
     'result-title': { hidden: true, textContent: '', addEventListener: () => {} },
     'result-line': { hidden: true, textContent: '', addEventListener: () => {} },
+    'best-line': { hidden: false, textContent: '', addEventListener: () => {} },
+    'code-box': { hidden: true, textContent: '', addEventListener: () => {} },
+    'peer-code': { hidden: false, textContent: '', value: '', addEventListener: () => {} },
+    'peer-result': { hidden: false, textContent: '', addEventListener: () => {} },
     again: button(),
     dismiss: button(),
+    'share-code': button(),
+    'peer-go': button(),
+    resume: button(),
   };
   let frameCallback: ((now: number) => void) | null = null;
+  const storage = options.storage ?? new Map<string, string>();
+  const localStorageStub = {
+    getItem: (key: string) => (storage.has(key) ? storage.get(key)! : null),
+    setItem: (key: string, value: string) => { storage.set(key, String(value)); },
+    removeItem: (key: string) => { storage.delete(key); },
+  };
   const sandbox: Record<string, unknown> = {
-    window: { addEventListener: () => {} },
+    window: { addEventListener: () => {}, localStorage: localStorageStub, location: { hash: '' } },
+    localStorage: localStorageStub,
     document: {
       getElementById: (id: string) => nodes[id] ?? null,
       addEventListener: (type: string, handler: (event: unknown) => void) => {
@@ -137,6 +153,7 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
       (sandbox.document as { hidden: boolean }).hidden = false;
     },
     reset: () => (nodes.reset as { click(): void }).click(),
+    storage: () => plain(Object.fromEntries([...storage.entries()])),
     constants: () => plain((raw.constants as unknown as () => { STEP: number; kinds: string[] })()),
     integrity: () => (nodes.status as { textContent: string }).textContent,
     sound: () => (raw.sound as unknown as () => boolean)(),

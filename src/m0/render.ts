@@ -73,12 +73,118 @@ const resultTitle = document.getElementById('result-title');
 const resultLine = document.getElementById('result-line');
 const againButton = document.getElementById('again');
 const dismissButton = document.getElementById('dismiss');
+const shareButton = document.getElementById('share-code');
+const codeBox = document.getElementById('code-box');
+const peerInput = document.getElementById('peer-code');
+const peerButton = document.getElementById('peer-go');
+const peerResult = document.getElementById('peer-result');
+const bestLine = document.getElementById('best-line');
+const resumeButton = document.getElementById('resume');
 const DOC = ${JSON.stringify(document)};
 const DOC_CANONICAL = ${JSON.stringify(canonical.doc)};
 const INITIAL = ${JSON.stringify(initial)};
 const INITIAL_CANONICAL = ${JSON.stringify(canonical.initial)};
 // 内嵌文档与初始快照必须与平台构建时一致；这不是防篡改签名，只防误改/随手改
 const DOC_INTACT = canonicalJson(DOC) === DOC_CANONICAL && canonicalJson(INITIAL) === INITIAL_CANONICAL;
+// ---- 存档（localStorage，离线可用）----
+// 隐私模式 / 文件协议 / 存储配额都可能让 localStorage 直接抛错，所以一律 try 包住：
+// 存档失败绝不能影响能不能玩。
+const GAME_ID = (function () {
+  try { return gameIdOf(DOC.project.semanticHash); } catch (error) { return null; }
+})();
+const SAVE_KEY = GAME_ID === null ? null : 'nodon.record.v1:' + GAME_ID;
+const RESUME_KEY = GAME_ID === null ? null : 'nodon.resume.v1:' + GAME_ID;
+function readStore(key) {
+  if (key === null) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null || raw === undefined) return null;
+    return JSON.parse(raw);
+  } catch (error) { return null; }
+}
+function writeStore(key, value) {
+  if (key === null) return false;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) { return false; }
+}
+function clearStore(key) {
+  if (key === null) return;
+  try { window.localStorage.removeItem(key); } catch (error) { /* 忽略 */ }
+}
+// 最好成绩：通关优先、步数少优先、用时短优先——和挑战码里的比较规则是同一份实现
+function loadRecord() {
+  const raw = readStore(SAVE_KEY);
+  if (raw === null || typeof raw !== 'object') return { best: null, plays: 0 };
+  const best = raw.best;
+  const valid = best !== null && typeof best === 'object'
+    && typeof best.moves === 'number' && typeof best.ticks === 'number' && typeof best.cleared === 'boolean';
+  return { best: valid ? { moves: best.moves, ticks: best.ticks, cleared: best.cleared } : null, plays: typeof raw.plays === 'number' ? raw.plays : 0 };
+}
+let record = loadRecord();
+function currentScore() {
+  const terminal = state.terminal;
+  return { moves: state.moves, ticks: state.tick, cleared: terminal !== null && (terminal.goalReached || terminal.reason === 'cleared' || terminal.reason === 'win' || terminal.reason === 'survived') };
+}
+function saveRun(score) {
+  const previous = loadRecord();
+  const better = previous.best === null || compareScores(score, previous.best) === 'a';
+  record = { best: better ? score : previous.best, plays: previous.plays + 1 };
+  writeStore(SAVE_KEY, { v: 1, best: record.best, plays: record.plays });
+}
+/** 网格玩法（推箱子/迷宫）可以从中途继续；连续玩法不存中间状态（存了也没意义） */
+function saveResume() {
+  if (!SOKOBAN && !MAZE) return;
+  if (state.terminal !== null) { clearStore(RESUME_KEY); return; }
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  if (!point) return;
+  const cell = { col: Math.floor(point.x / 60), row: Math.floor(point.y / 60) };
+  writeStore(RESUME_KEY, {
+    v: 1,
+    cell: cell,
+    boxes: state.boxes.map(function (box) { return { id: box.id, col: box.col, row: box.row }; }),
+    moves: state.moves,
+    pushed: state.pushes,
+    collected: Array.from(state.collectedIds),
+  });
+}
+function loadResume() {
+  const raw = readStore(RESUME_KEY);
+  if (raw === null || typeof raw !== 'object' || raw.cell === null || typeof raw.cell !== 'object') return null;
+  if (typeof raw.cell.col !== 'number' || typeof raw.cell.row !== 'number') return null;
+  return raw;
+}
+function applyResume(raw) {
+  if (raw === null) return false;
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  if (!player) return false;
+  const positions = new Map(state.positions);
+  positions.set(player.id, { x: raw.cell.col * 60 + 30, y: raw.cell.row * 60 + 30 });
+  const boxes = Array.isArray(raw.boxes) && raw.boxes.length > 0
+    ? raw.boxes.map(function (box) { return { id: box.id, col: box.col, row: box.row }; })
+    : state.boxes;
+  const collected = new Set(Array.isArray(raw.collected) ? raw.collected : []);
+  state = Object.assign({}, state, {
+    positions: positions, boxes: boxes,
+    moves: typeof raw.moves === 'number' ? raw.moves : 0,
+    pushes: typeof raw.pushed === 'number' ? raw.pushed : 0,
+    collectedIds: collected, score: collected.size,
+    lastStepTick: state.tick === 0 ? -(DOC.project.rules[MAZE ? 'maze' : 'sokoban'].moveTicks) : state.lastStepTick,
+  });
+  return true;
+}
+function challengeCode() {
+  if (GAME_ID === null) return null;
+  return encodeSaveCode({ v: 1, kind: 'challenge', game: GAME_ID, score: currentScore() });
+}
+function refreshBestLine() {
+  if (bestLine === null) return;
+  bestLine.textContent = record.best === null
+    ? '还没有成绩，玩一局试试'
+    : '最好成绩：' + describeScore(record.best) + ' · 已玩 ' + record.plays + ' 次';
+}
 const PALETTES = ${JSON.stringify(palettes)};
 const ACTIVE = PALETTES.find(item => item.themeId === DOC.project.presentation.themeId) || PALETTES[0];
 const COLORS = ACTIVE.colors;
@@ -1094,6 +1200,9 @@ function syncResult() {
   if (resultShown) return;
   const summary = resultSummary();
   const isWin = WIN_REASONS.indexOf(terminal.reason) >= 0;
+  saveRun(currentScore());
+  clearStore(RESUME_KEY);
+  refreshBestLine();
   resultBadge.textContent = isWin ? '🎉' : '💥';
   resultTitle.textContent = summary.title;
   resultLine.textContent = summary.line;
@@ -1103,6 +1212,55 @@ function syncResult() {
 function dismissResult() { resultPanel.hidden = true; resultShown = true; }
 againButton.addEventListener('click', function () { resultPanel.hidden = true; resultShown = false; resetButton.click(); });
 dismissButton.addEventListener('click', dismissResult);
+if (shareButton !== null && codeBox !== null) {
+  shareButton.addEventListener('click', function () {
+    const code = challengeCode();
+    if (code === null) { codeBox.textContent = '这份作品没有可用的作品 id，无法生成挑战码。'; return; }
+    codeBox.textContent = code;
+    codeBox.hidden = false;
+    // 能复制就顺手复制；不能复制（无权限/无 API）也让码显示出来，孩子可以手抄
+    try {
+      if (navigator !== undefined && typeof navigator.clipboard === 'object' && navigator.clipboard !== null) {
+        navigator.clipboard.writeText(code).catch(function () {});
+      }
+    } catch (error) { /* 忽略 */ }
+  });
+}
+if (peerButton !== null && peerInput !== null && peerResult !== null) {
+  peerButton.addEventListener('click', function () {
+    const raw = String(peerInput.value || '').trim();
+    if (raw === '') { peerResult.textContent = '先把朋友的挑战码粘进来。'; return; }
+    let decoded;
+    try { decoded = decodeSaveCode(raw); }
+    catch (error) {
+      const reason = error && error.code === 'E_CODE_CHECKSUM' ? '码不完整（可能复制时丢了字符）'
+        : error && error.code === 'E_CODE_VERSION' ? '这个码不是当前版本的游戏生成的'
+        : error && error.code === 'E_CODE_SHAPE' ? '这看起来不像一个挑战码'
+        : '这个码读不出来';
+      peerResult.textContent = reason;
+      return;
+    }
+    if (GAME_ID === null || decoded.game !== GAME_ID) {
+      peerResult.textContent = '这个码是另一份游戏生成的，只对那份游戏有效。';
+      return;
+    }
+    const mine = record.best;
+    const theirs = decoded.score;
+    if (mine === null) { peerResult.textContent = '朋友的成绩：' + describeScore(theirs) + '。你还没通关，先试试。'; return; }
+    const verdict = compareScores(mine, theirs);
+    peerResult.textContent = '朋友 ' + describeScore(theirs) + ' · 你 ' + describeScore(mine) + ' · ' +
+      (verdict === 'a' ? '你更厉害！' : verdict === 'b' ? '朋友更快，再来一次？' : '打成平手。');
+  });
+}
+if (resumeButton !== null) {
+  resumeButton.addEventListener('click', function () {
+    if (applyResume(loadResume())) {
+      paused = false;
+      resumeButton.hidden = true;
+      draw();
+    }
+  });
+}
 
 /** 真实输入路径：按住用 held，只点一下用缓冲（0.4 秒内有效）。runScript 不走这里，保持纯净。 */
 function consumeBuffered() {
@@ -1133,6 +1291,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+refreshBestLine();
+if (resumeButton !== null) {
+  const pending = loadResume();
+  if (pending !== null && state.terminal === null) resumeButton.hidden = false;
+}
 if (!DOC_INTACT) {
   paused = true;
   startButton.disabled = true;
@@ -1157,7 +1320,11 @@ canvasElement.addEventListener('keydown', event => {
   }
 });
 canvasElement.addEventListener('keyup', event => { keys.delete(String(event.key || '').toLowerCase()); refreshHeld(); });
-function loseFocus() { keys.clear(); held = { x: 0, y: 0 }; paused = true; draw(); }
+function loseFocus() {
+  keys.clear(); held = { x: 0, y: 0 }; paused = true;
+  saveResume();
+  draw();
+}
 canvasElement.addEventListener('blur', loseFocus);
 window.addEventListener('blur', loseFocus);
 document.addEventListener('visibilitychange', () => { if (document.hidden) loseFocus(); });
@@ -1265,6 +1432,21 @@ draw();
 requestAnimationFrame(frame);
 `;
 
+/**
+ * 播放器脚本会 getElementById 的全部元素。
+ * 素材页（out/draw.html / out/preview.html）复用同一份播放器脚本，但它们不展示存档/分享控件，
+ * 所以必须把这些元素以隐藏占位的形式补齐——否则脚本第一行就抛错（L1-07 就是抓这个的）。
+ */
+export const PLAYER_ELEMENT_IDS = [
+  'play-canvas', 'hud', 'status', 'start', 'reset', 'sound',
+  'result', 'result-badge', 'result-title', 'result-line', 'again', 'dismiss',
+  'share-code', 'code-box', 'peer-code', 'peer-go', 'peer-result', 'best-line', 'resume',
+] as const;
+/** 素材页用的隐藏占位：让复用播放器脚本的页面也满足"引用即存在" */
+export function hiddenPlayerElements(): string {
+  return PLAYER_ELEMENT_IDS.map(id => `<span id="${id}" hidden></span>`).join('');
+}
+
 /** 玩法族 → 浏览器侧的步进函数名。裁剪后每个包里只有其中一个，所以不能写成三元链。 */
 const STEP_FUNCTION: Readonly<Record<Document['runtimeVersion'], string>> = {
   'collect-chase@1': 'stepRun',
@@ -1308,6 +1490,11 @@ export function renderHtml(options: RenderOptions): string {
     'button:hover{background:#F3F4F6}',
     '#hud{font-variant-numeric:tabular-nums;font-weight:600}',
     '#status{color:#4B5563}',
+    '.share{margin-top:14px;padding:12px;border:1px solid #E5E7EB;border-radius:10px;background:#fff}',
+    '.share .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
+    '.share input{flex:1 1 260px;font-size:13px;padding:8px 10px;border:1px solid #D1D5DB;border-radius:8px}',
+    '.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;word-break:break-all;'
+      + 'background:#F9FAFB;border:1px dashed #D1D5DB;border-radius:8px;padding:8px;user-select:all}',
     '.result{position:fixed;inset:0;background:rgba(31,41,55,.45);display:flex;align-items:center;justify-content:center;padding:16px}',
     '.result[hidden]{display:none}',
     '.result .card{background:#fff;border-radius:16px;padding:22px 26px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);text-align:center}',
@@ -1338,13 +1525,26 @@ export function renderHtml(options: RenderOptions): string {
     '    <p id="result-badge"></p>',
     '    <h2 id="result-title"></h2>',
     '    <p id="result-line"></p>',
+    '    <p id="code-box" class="code" hidden></p>',
     '    <div class="row">',
     '      <button id="again" type="button">再玩一次</button>',
     '      <button id="dismiss" type="button">看看画面</button>',
+    '      <button id="share-code" type="button">生成挑战码</button>',
     '    </div>',
     '  </div>',
     '</div>',
-    '<p>方向键或 WASD 移动；失去焦点会自动暂停。本文件是单文件、离线可玩，不含任何外部请求。</p>',
+    '<section class="share">',
+    '  <p id="best-line"></p>',
+    '  <div class="row">',
+    '    <button id="resume" type="button" hidden>继续上次</button>',
+    '  </div>',
+    '  <div class="row">',
+    '    <input id="peer-code" type="text" placeholder="粘贴朋友的挑战码" autocomplete="off" spellcheck="false">',
+    '    <button id="peer-go" type="button">比一比</button>',
+    '  </div>',
+    '  <p id="peer-result"></p>',
+    '</section>',
+    '<p>方向键或 WASD 移动；失去焦点会自动暂停。本文件是单文件、离线可玩，不含任何外部请求；成绩只存在这台设备上。</p>',
     '</main>',
     `<script>const canvasElement=document.getElementById('play-canvas');const hud=document.getElementById('hud');const status=document.getElementById('status');const startButton=document.getElementById('start');const resetButton=document.getElementById('reset');\n${script}</script>`,
     '</body></html>',

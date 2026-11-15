@@ -7,7 +7,7 @@ import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { select } from '../../dist-m0/src/m0/select.js';
 import { materialize } from '../../dist-m0/src/m0/materialize.js';
 import { buildBrowserBundle } from '../../dist-m0/src/m0/bundle.js';
-import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
+import { hiddenPlayerElements, loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
 import { loadAssetRegistry } from '../../dist-m0/src/m0/asset.js';
 import { HIDE_PLAYER_HOST, PLAYER_HOST, playerScriptOf } from './host.mjs';
 
@@ -55,6 +55,7 @@ input#name{width:100%;font-size:14px;padding:8px;border-radius:8px;border:1px so
 textarea{width:100%;height:150px;font-family:ui-monospace,monospace;font-size:11px;border-radius:8px;border:1px solid #D1D5DB;padding:8px;box-sizing:border-box}
 code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 </style></head><body><main>
+${hiddenPlayerElements()}
 <h1>给卡皮巴拉画个东西</h1>
 <p class="hint">
 在左边格子里画（鼠标或手指）。<strong>淡色的卡皮巴拉是描图底</strong>，告诉你角色到底多大、帽子该画在哪、线多粗才合适（关掉它也能画）。<br>

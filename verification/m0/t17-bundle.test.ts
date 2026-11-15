@@ -57,22 +57,22 @@ function documentFor(text: string): Document {
 
 test('T17-01 每个玩法族的包恰好包含它需要的模块（多一个都算回归）', () => {
   const expected: Readonly<Record<RuntimeVersion, readonly string[]>> = {
-    'collect-chase@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'runtime.js'],
-    'survive@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'survive.js'],
-    'survive-shooter@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'survive.js'],
-    'parkour@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'parkour.js'],
-    'defense@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'defense.js'],
-    'sokoban@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'sokoban.js'],
+    'collect-chase@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'runtime.js'],
+    'survive@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'survive.js'],
+    'survive-shooter@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'survive.js'],
+    'parkour@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'parkour.js'],
+    'defense@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'defense.js'],
+    'sokoban@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'sokoban.js'],
     // 迷宫复用推箱子的 cellCenter/cellOf：必须一起打进来
-    'maze@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'sokoban.js', 'maze.js'],
-    'breakout@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'breakout.js'],
+    'maze@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'sokoban.js', 'maze.js'],
+    'breakout@1': ['types.js', 'json.js', 'immutable.js', 'geometry.js', 'snapshot.js', 'save.js', 'breakout.js'],
   };
   for (const [runtimeVersion, files] of Object.entries(expected) as [RuntimeVersion, readonly string[]][]) {
     const bundle = buildBrowserBundle({ runtimeVersion });
     const included = bundle.sourceFiles.map(file => file.path.split(/[/\\]/).pop()!);
     assert.deepEqual(included, files, `${runtimeVersion} 的模块清单不对`);
   }
-  assert.equal(bundleModules().length, 12, '不指定玩法族时必须内联全部模块（预览/画板用）');
+  assert.equal(bundleModules().length, 13, '不指定玩法族时必须内联全部模块（预览/画板用）');
   assert.throws(() => bundleModules('mmorpg@1' as RuntimeVersion), /E_BUNDLE_UNKNOWN_RUNTIME/);
 });
 
@@ -108,7 +108,7 @@ test('T17-03 体积：每个玩法族都在能发微信的预算内，且裁剪�
     const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
     const bytes = Buffer.byteLength(html, 'utf8');
     sizes[sample.runtimeVersion] = bytes;
-    assert.ok(bytes < 130_000, `${sample.runtimeVersion}: ${bytes} 字节超过 130KB（裁剪后应当明显低于此）`);
+    assert.ok(bytes < 150_000, `${sample.runtimeVersion}: ${bytes} 字节超过 150KB（含存档/分享层）`);
     assert.ok(bytes > 60_000, `${sample.runtimeVersion}: ${bytes} 字节过小，可能丢了视觉层`);
   }
   // 全内联 vs 裁剪：至少省下 40%（8 个引擎里 7 个是多余的）
@@ -135,7 +135,7 @@ test('T17-04 同一份文档两次生成的包必须字节一致（裁剪不能�
 test('T17-05 冲突扫描：全部运行时模块（不论是否被裁）都不得有重名顶层声明', () => {
   // 打包后所有模块共用一个作用域，重名变量在运行时会直接 SyntaxError。
   // 这条必须扫**全部**模块，而不是只扫当前包里的——否则裁掉的模块哪天被加回依赖表就会炸。
-  const files = ['immutable', 'geometry', 'snapshot', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'];
+  const files = ['immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'];
   const declared = new Map<string, string>();
   for (const name of files) {
     const text = readFileSync(`dist-m0/src/runtime/${name}.js`, 'utf8');

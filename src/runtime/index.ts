@@ -7,6 +7,8 @@ export { createBreakoutRun, stepBreakout, BREAKOUT_MAX_TICKS, breakoutMechanics,
 export { createMazeRun, stepMaze, MAZE_MAX_TICKS, mazeMechanics, mazeLevel } from './maze.js';
 export { relativeSegmentContact, RuntimeFault } from './geometry.js';
 export { snapshotRun, positionsRecord } from './snapshot.js';
+export { CODE_PREFIX, CodeError, encodeSaveCode, decodeSaveCode, assertSaveCode, compareScores, describeScore, crc32, gameIdOf } from './save.js';
+export type { SaveCode, RunScore, ResumeState, CodeKind } from './save.js';
 export { createRun, stepRun, pauseRun, resumeRun, invalidateRun,
   FIXED_DT, PLAYER_SPEED, PRODUCTION_EVENT_BUDGET, PRODUCTION_MAX_TICKS, RUNTIME_VERSIONS } from './runtime.js';
 

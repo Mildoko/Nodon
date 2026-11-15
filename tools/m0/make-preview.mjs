@@ -7,7 +7,7 @@ import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { select } from '../../dist-m0/src/m0/select.js';
 import { materialize } from '../../dist-m0/src/m0/materialize.js';
 import { buildBrowserBundle } from '../../dist-m0/src/m0/bundle.js';
-import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
+import { hiddenPlayerElements, loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
 import { loadAssetRegistry } from '../../dist-m0/src/m0/asset.js';
 import { HIDE_PLAYER_HOST, PLAYER_HOST, playerScriptOf } from './host.mjs';
 
@@ -61,6 +61,7 @@ h2{font-size:14px;margin:18px 0 8px;color:#374151}
 .cell span{font-size:11px;color:#6B7280}
 code{background:#EFEDE7;padding:1px 4px;border-radius:4px}
 </style></head><body><main>
+${hiddenPlayerElements()}
 <h1>${pack.name} · 素材包预览</h1>
 ${PLAYER_HOST}
 <p class="meta">

@@ -237,7 +237,9 @@ test('L3-04 孩子素材默认用深一档颜色，并可加描边（否则和�
   assert.equal(html.includes('id="outline"'), true, '必须有描边开关');
   // 描边实现必须是"同笔加深一层"，不是位图
   assert.equal(html.includes("fill: 'edge'"), true, '描边必须用 edge 颜色零件');
-  assert.equal(/data:image|base64/.test(html), false, '描边不得引入位图');
+  // 注意：save.ts 里有 base64url（挑战码编码），那是文本编码不是位图，
+  // 所以这里只拒绝真正的位图 data URI
+  assert.equal(/data:image\/|;base64,/.test(html), false, '描边不得引入位图');
 });
 
 test('L2-07 方块像素可复现：两次独立运行画出完全相同的图元序列', () => {
