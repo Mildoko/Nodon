@@ -71,7 +71,7 @@ test('L2-04 素材实际参与绘制：一次游戏跑下来绘图指令数量�
   assert.equal(html.includes('const ART ='), true);
   assert.equal(html.includes(pack.packId), true);
   // 用计数版 canvas 上下文，证明真的执行了大量绘图指令（不是只画了背景）
-  const counters = { beginPath: 0, fill: 0, stroke: 0, ellipse: 0, lineTo: 0 };
+  const counters = { beginPath: 0, fill: 0, stroke: 0, ellipse: 0, lineTo: 0, fillRect: 0 };
   const counting = new Proxy({} as Record<string | symbol, unknown>, {
     get: (target, property) => {
       if (typeof property === 'string' && property in counters) {
@@ -83,9 +83,12 @@ test('L2-04 素材实际参与绘制：一次游戏跑下来绘图指令数量�
   });
   const player = loadPlayer(html, { context: counting });
   player.snapshot();
-  assert.ok(counters.beginPath >= 20, `beginPath 次数过少：${counters.beginPath}`);
-  assert.ok(counters.fill >= 20, `fill 次数过少：${counters.fill}`);
-  assert.ok(counters.ellipse >= 5, `椭圆零件没被画：${counters.ellipse}`);
+  // 实体已切成方块像素：用 fillRect 画，不再用椭圆零件
+  assert.equal(html.includes('function drawBlocky'), true);
+  assert.equal(html.includes('function pixelHash'), true);
+  assert.equal(/Math\.random/.test(html), false, '方块噪点必须用哈希，不能 random');
+  assert.ok(counters.fillRect >= 200, `fillRect 次数过少：${counters.fillRect}`);
+  assert.ok(counters.fill >= 10, `fill 次数过少：${counters.fill}`);
 });
 
 test('L2-05 换素材包不改代码：注册第二个包后仍能正常渲染并保持模拟一致', () => {
@@ -234,4 +237,37 @@ test('L3-04 孩子素材默认用深一档颜色，并可加描边（否则和�
   // 描边实现必须是"同笔加深一层"，不是位图
   assert.equal(html.includes("fill: 'edge'"), true, '描边必须用 edge 颜色零件');
   assert.equal(/data:image|base64/.test(html), false, '描边不得引入位图');
+});
+
+test('L2-07 方块像素可复现：两次独立运行画出完全相同的图元序列', () => {
+  const catalogue = loadCatalogue('config/recipe-catalogue.json');
+  const brief = parseBrief('想冒险拿高分，不要限时');
+  const decision = select(catalogue, brief);
+  assert.equal(decision.action, 'proceed');
+  const { document } = materialize(catalogue, brief, decision);
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  // 记录每一次 fillRect 的坐标与尺寸：方块噪点若用了随机数，两次序列必然不同
+  const record = () => {
+    const calls: string[] = [];
+    const context = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, property) => {
+        if (property === 'fillRect') return (...args: number[]) => { calls.push(args.join(',')); };
+        if (property === 'fillStyle' || property === 'globalAlpha') return target[property];
+        return property in target ? target[property] : () => undefined;
+      },
+      set: (target, property, value) => {
+        if (property === 'fillStyle' && typeof value === 'string') calls.push('#' + value);
+        target[property] = value;
+        return true;
+      },
+    });
+    const player = loadPlayer(html, { context });
+    player.snapshot();
+    return calls;
+  };
+  const first = record();
+  const second = record();
+  assert.ok(first.length > 300, `图元数量过少：${first.length}`);
+  assert.deepEqual(second, first, '同一份存档两次绘制的图元序列必须完全一致');
 });

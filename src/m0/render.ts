@@ -240,6 +240,101 @@ function variantById(variantId) {
 const DEFAULT_VARIANT = variantById(ART.defaultVariantId);
 let COLORS_ART = artColors(DOC.project.presentation.themeId);
 
+// ---- 方块像素渲染（与产品外壳同一套语言）----
+// 规则：每个实体是一个"方块"，只用 fillRect 画；表面噪点由 (x,y,salt) 整数哈希决定，
+// 不用任何伪随机发生器，所以同一份存档在任何机器上画出来像素级一致。
+function pixelHash(x, y, salt) {
+  let h = (x | 0) * 374761393 + (y | 0) * 668265263 + (salt | 0) * 2147483647;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967296;
+}
+function pixelShade(hex, factor) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+const BLOCKY_PALETTE = {
+  player: () => (DEFAULT_VARIANT && DEFAULT_VARIANT.paletteOverrides && DEFAULT_VARIANT.paletteOverrides.body) || COLORS_ART.body || '#C08A5A',
+  guard: () => COLORS_ART.guard || '#D94848',
+  normal: () => COLORS_ART.fruit || '#ECA424',
+  high: () => COLORS_ART.high || '#8B5CF6',
+  tower: () => COLORS_ART.straw || '#E8B44A',
+  enemy: () => COLORS_ART.enemy || '#F87171',
+};
+/** 一个方块精灵：底色 + 2px 像素噪点 + 顶部高光带 + 投影。 */
+function drawBlockyBody(ctx, x, y, size, color, salt) {
+  const half = size / 2;
+  const left = Math.round(x - half);
+  const top = Math.round(y - half);
+  const cell = Math.max(2, Math.round(size / 6));
+  ctx.fillStyle = color;
+  ctx.fillRect(left, top, size, size);
+  for (let gy = 0; gy < size; gy += cell) {
+    for (let gx = 0; gx < size; gx += cell) {
+      const n = pixelHash(left + gx, top + gy, salt);
+      if (n < 0.45) continue;
+      ctx.fillStyle = pixelShade(color, 0.84 + n * 0.28);
+      ctx.fillRect(left + gx, top + gy, cell, cell);
+    }
+  }
+  // 顶部高光（像方块顶面被光照到）
+  ctx.fillStyle = pixelShade(color, 1.22);
+  ctx.fillRect(left, top, size, Math.max(2, Math.round(size / 6)));
+  // 像素描边：不用 stroke，保持硬边
+  ctx.fillStyle = 'rgba(20,14,10,0.35)';
+  ctx.fillRect(left, top + size - 2, size, 2);
+  ctx.fillRect(left + size - 2, top, 2, size);
+}
+/** 方块实体：身体 + 类型特征（眼睛/炮口/闪光/血条）。 */
+function drawBlocky(ctx, kind, x, y, radius, entityId, flipped) {
+  const pick = BLOCKY_PALETTE[kind];
+  if (!pick) return false;
+  const color = pick();
+  const size = Math.round(radius * 2.1);
+  const salt = (entityId || kind).length * 7 + kind.length * 13;
+  // 落地投影
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = '#1B1209';
+  ctx.fillRect(Math.round(x - size / 2), Math.round(y + size / 2 - 1), size, Math.max(2, Math.round(size / 5)));
+  ctx.globalAlpha = 1;
+  drawBlockyBody(ctx, x, y, size, color, salt);
+  const px = Math.max(2, Math.round(size / 8));
+  const eyeY = Math.round(y - size * 0.12);
+  const eyeLeft = Math.round(x - size * 0.22) + (flipped ? px : 0);
+  const eyeRight = Math.round(x + size * 0.22) + (flipped ? px : 0);
+  if (kind === 'player') {
+    ctx.fillStyle = '#20180F';
+    ctx.fillRect(eyeLeft, eyeY, px, px * 2);
+    ctx.fillRect(eyeRight, eyeY, px, px * 2);
+    ctx.fillStyle = pixelShade(color, 0.6);
+    ctx.fillRect(Math.round(x - px), Math.round(y + size * 0.16), px * 2, px);
+  } else if (kind === 'guard') {
+    ctx.fillStyle = '#20180F';
+    ctx.fillRect(eyeLeft, eyeY, px, px * 2);
+    ctx.fillRect(eyeRight, eyeY, px, px * 2);
+    // 生气的眉毛
+    ctx.fillStyle = '#20180F';
+    ctx.fillRect(eyeLeft - px, eyeY - px * 1.5, px * 2, px);
+    ctx.fillRect(eyeRight, eyeY - px * 1.5, px * 2, px);
+  } else if (kind === 'tower') {
+    // 炮口
+    ctx.fillStyle = '#3B2A1A';
+    ctx.fillRect(Math.round(x - px * 1.5), Math.round(y - size * 0.62), px * 3, px * 3);
+  } else if (kind === 'enemy') {
+    ctx.fillStyle = '#20180F';
+    ctx.fillRect(eyeLeft, eyeY, px, px * 2);
+    ctx.fillRect(eyeRight, eyeY, px, px * 2);
+  } else {
+    // 奖励：闪光像素
+    ctx.fillStyle = '#FFF6D8';
+    ctx.fillRect(Math.round(x - px), Math.round(y - px * 2), px * 2, px * 2);
+  }
+  return true;
+}
+
 function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraParts) {
   const art = ART.entities[kind];
   if (!art) return false;
@@ -359,14 +454,29 @@ function draw() {
 
   // 平台（跑酷）：圆角矩形 + 顶部高光，让孩子一眼看出「能站的地方」
   for (const platform of PLATFORMS) {
-    const radius = 6;
-    ctx.fillStyle = COLORS_ART.bodyDark || '#8A5A36';
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') ctx.roundRect(platform.x, platform.y, platform.w, platform.h, radius);
-    else ctx.rect(platform.x, platform.y, platform.w, platform.h);
-    ctx.fill();
-    ctx.fillStyle = COLORS_ART.straw || '#E8B44A';
-    ctx.fillRect(platform.x, platform.y, platform.w, Math.min(4, platform.h));
+    // 方块平台：正面（土）+ 顶面（草），用 6px 格纹表现像素质感
+    const grass = COLORS_ART.straw || '#6BBF59';
+    const dirt = COLORS_ART.bodyDark || '#8A5A36';
+    const capH = Math.min(6, platform.h);
+    ctx.fillStyle = dirt;
+    ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
+    for (let gx = platform.x; gx < platform.x + platform.w; gx += 6) {
+      for (let gy = platform.y; gy < platform.y + platform.h; gy += 6) {
+        const n = pixelHash(gx, gy, 41);
+        if (n < 0.5) continue;
+        ctx.fillStyle = pixelShade(dirt, 0.86 + n * 0.26);
+        ctx.fillRect(gx, gy, 6, 6);
+      }
+    }
+    ctx.fillStyle = grass;
+    ctx.fillRect(platform.x, platform.y, platform.w, capH);
+    for (let gx = platform.x; gx < platform.x + platform.w; gx += 6) {
+      const n = pixelHash(gx, platform.y, 17);
+      ctx.fillStyle = pixelShade(grass, n > 0.5 ? 1.12 : 0.92);
+      ctx.fillRect(gx, platform.y, 6, capH);
+    }
+    ctx.fillStyle = 'rgba(20,14,10,0.3)';
+    ctx.fillRect(platform.x, platform.y + platform.h - 2, platform.w, 2);
   }
   // 背景网格点：让孩子有"地面"感，纯代码、无素材
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
@@ -385,7 +495,8 @@ function draw() {
       ctx.globalAlpha = collected ? 0.2 : 1;
       const flipped = kind === 'player' && facing.x < 0;
       const flippedGuard = kind === 'guard';
-      const drawn = drawArt(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
+      // 方块像素：与产品外壳同一套视觉语言（孩子第一眼看到的和一个世界）
+      const drawn = drawBlocky(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
       if (!drawn) {
         ctx.fillStyle = '#999999';
         ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, TAU); ctx.fill();
