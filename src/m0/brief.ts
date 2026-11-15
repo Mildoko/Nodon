@@ -184,8 +184,10 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const surviveSecondsMatch = text.match(new RegExp(String.raw`(?:坚持|活够|活|生存|撑住|躲|逃)[^0-9一二两三四五六七八九十]{0,4}${NUM}s*秒`));
   const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
   const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
+  // 规则解析器的默认玩法族是 collect（它认不出时不该让下游以为没听懂）；
+  // 真正的"无法归类"只由模型显式返回 unknown 时出现
   const mode: Brief['mode'] = defenseIntent ? 'defense' : parkourIntent ? 'parkour'
-    : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
+    : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'collect';
   // 跑酷 / 守卫战 里没有「守卫」实体
   const guardlessMode = mode === 'parkour' || mode === 'defense';
 

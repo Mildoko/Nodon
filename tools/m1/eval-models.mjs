@@ -6,7 +6,7 @@
 //   node tools/m1/eval-models.mjs --base http://127.0.0.1:11434/v1 --model gemma4:e4b-it-q4 --key ollama
 //   （ollama 需要先：ollama pull gemma4:e4b-it-q4，并确保服务在本机）
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { interpret, httpTransport } from '../../dist-m0/src/m1/interpret.js';
+import { interpret, httpTransport, ollamaTransport } from '../../dist-m0/src/m1/interpret.js';
 import { ModelBriefError } from '../../dist-m0/src/m1/brief-protocol.js';
 
 const args = process.argv.slice(2);
@@ -18,7 +18,9 @@ const base = flag('base', process.env.NODON_MODEL_BASE_URL ?? '');
 const model = flag('model', process.env.NODON_MODEL_ID ?? '');
 const key = flag('key', process.env.NODON_MODEL_API_KEY ?? '');
 const outPath = flag('out', 'out/m1-eval.json');
-const budgetMs = Number(flag('timeout', '60000'));
+const budgetMs = Number(flag('timeout', '120000'));
+// provider 决定用哪个传输层：ollama 走原生 /api/chat（能开约束解码 + 关 thinking）
+const provider = flag('provider', base.includes(':11434') ? 'ollama' : 'openai');
 
 if (!existsSync('dist-m0/src/m1/interpret.js')) {
   console.error('缺少编译产物，请先执行：npm run m0:build');
@@ -29,7 +31,9 @@ if (base === '' || model === '' || key === '') {
   process.exit(2);
 }
 const suite = JSON.parse(readFileSync('config/m1-eval-cases.json', 'utf8'));
-const transport = httpTransport({ baseUrl: base, apiKey: key, model, timeoutMs: budgetMs });
+const transport = provider === 'ollama'
+  ? ollamaTransport({ baseUrl: base.replace(/\/v1$/, ''), model, timeoutMs: budgetMs })
+  : httpTransport({ baseUrl: base, apiKey: key, model, timeoutMs: budgetMs });
 
 const results = [];
 for (const item of suite.cases) {
@@ -44,7 +48,8 @@ for (const item of suite.cases) {
     record.modeOk = (item.expect.unsupported !== undefined || item.expect.clarify === true)
       ? true
       : parsed.mode === item.expect.mode;
-    if (item.expect.clarify === true) record.clarifyOk = parsed.clarify !== undefined;
+    // 模糊输入：模型直接说 clarify，或给 unknown（程序侧会澄清）都算对
+    if (item.expect.clarify === true) record.clarifyOk = parsed.clarify !== undefined || parsed.mode === 'unknown';
     else record.clarifyOk = parsed.clarify === undefined; // 不该澄清时澄清了也算错
     if (item.expect.unsupported !== undefined) record.unsupportedOk = parsed.unsupported === item.expect.unsupported;
     else record.unsupportedOk = parsed.unsupported === undefined;
@@ -69,7 +74,7 @@ const pct = (n, d) => d === 0 ? '0%' : `${(n / d * 100).toFixed(0)}%`;
 const lat = results.map(r => r.latencyMs).sort((a, b) => a - b);
 const p50 = lat[Math.floor(lat.length / 2)] ?? 0;
 const summary = {
-  model, base,
+  model, base, provider,
   cases: results.length,
   schemaValid: results.filter(r => r.schemaValid).length,
   modeOk: results.filter(r => r.schemaValid && r.modeOk).length,
@@ -78,7 +83,7 @@ const summary = {
   failures: results.filter(r => !(r.schemaValid && r.modeOk && r.fieldOk && r.clarifyOk && r.unsupportedOk)).map(r => r.id),
 };
 console.log('\n== 汇总');
-console.log(`  模型: ${model}`);
+console.log(`  模型: ${model}  (provider=${provider})`);
 console.log(`  schema 合规: ${summary.schemaValid}/${summary.cases} (${pct(summary.schemaValid, summary.cases)})`);
 console.log(`  玩法族命中: ${summary.modeOk}/${summary.cases} (${pct(summary.modeOk, summary.cases)})`);
 console.log(`  全项正确:   ${summary.fieldOk}/${summary.cases} (${pct(summary.fieldOk, summary.cases)})`);

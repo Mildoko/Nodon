@@ -45,26 +45,26 @@ const sequentialSchema = {
   additionalProperties: false,
   properties: {
     mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'unknown'] },
-    goal: integer(1, 99),
-    normalValue: integer(1, 3),
-    highValue: integer(2, 9),
-    speed: integer(20, 200),
-    detectRadius: integer(60, 300),
+    goal: { type: 'integer' },
+    normalValue: { type: 'integer' },
+    highValue: { type: 'integer' },
+    speed: { type: 'integer' },
+    detectRadius: { type: 'integer' },
     timerEnabled: { type: 'boolean' },
-    timerLimit: integer(15, 120),
+    timerLimit: { type: 'integer' },
     // counts 允许只写部分字段（模型常常只知道其中一两类）
     counts: {
       type: 'object',
       additionalProperties: false,
-      properties: { guard: integer(0, 2), normal: integer(0, 12), high: integer(0, 3) },
+      properties: { guard: { type: 'integer' }, normal: { type: 'integer' }, high: { type: 'integer' } },
     },
-    seconds: { type: 'number', minimum: 5, maximum: 300 },
-    waves: { type: 'integer', minimum: 1, maximum: 20 },
+    seconds: { type: 'number' },
+    waves: { type: 'integer' },
     softTags: { type: 'array', maxItems: 6, uniqueItems: true,
       items: { enum: ['adventure', 'relaxed', 'dodge', 'high_rewards', 'rhythm', 'open_route'] } },
     presentation: object({ themeId: { enum: ['theme_snack', 'theme_r0_contrast'] } }),
     // 必须是受控枚举：自由文本会让程序无法归类、也无法对应到既有 reasonCode
-    unsupported: { enum: ['walls', 'physics', 'network', 'publish', 'asset_upload', 'script', 'patrol', 'other'] },
+    unsupported: { enum: ['walls', 'physics', 'network', 'publish', 'asset_upload', 'script', 'patrol'] },
     clarify: { type: 'string', minLength: 1, maxLength: 120 },
   },
 } as const;
@@ -94,24 +94,122 @@ export function parseModelBrief(raw: string | unknown): ModelBrief {
       throw new ModelBriefError('E_MODEL_NOT_JSON', (error as Error).message);
     }
   }
+  // 注意：schema 只管「结构/类型/枚举」；数值范围由 normalizeModelBrief 丢弃处理，
+  // 因为约束解码（grammar）对 min/max 的支持并不可靠，而小模型确实会填越界值。
   if (!validate(value)) {
     const detail = (validate.errors ?? []).map(item => `${item.instancePath || '/'} ${item.message ?? ''}`).join('; ');
     throw new ModelBriefError('E_MODEL_SCHEMA', detail);
   }
-  const brief = value as ModelBrief;
-  // 语义一致性：自相矛盾的输出直接拒（不是"取其一"）
-  if (brief.mode === 'parkour' || brief.mode === 'defense') {
-    if (brief.counts?.guard !== undefined || brief.timerEnabled !== undefined) {
-      throw new ModelBriefError('E_MODEL_CONTRADICTION', `${brief.mode} 不接受守卫/计时`);
+  return value as ModelBrief;
+}
+
+/**
+ * 程序侧归一（小模型的关键）。
+ *
+ * 实测 Gemma 4 E4B 会把 18 个字段**全部填满**（连 collect 游戏也填 seconds/waves），
+ * 这不是它能"自律"的事。所以合同变成：
+ *   - schema 只保证"结构合法"（未知字段/枚举/类型）
+ *   - **与本玩法无关的字段一律丢弃**，越界数值也丢弃（不 clamp、不猜），交给平台默认
+ *   - `unsupported` 与 `clarify` 同时出现时以 unsupported 为准（拒答优先），并记录歧义
+ * 丢弃的字段名会返回给调用方，便于审计"模型多说了什么"。
+ */
+const APPLICABLE: Readonly<Record<ModelMode, readonly string[]>> = {
+  collect: ['mode', 'goal', 'normalValue', 'highValue', 'speed', 'detectRadius', 'timerEnabled', 'timerLimit', 'counts', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  survive: ['mode', 'seconds', 'speed', 'detectRadius', 'counts', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  shooter: ['mode', 'seconds', 'speed', 'detectRadius', 'counts', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  parkour: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  defense: ['mode', 'waves', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  unknown: ['mode', 'unsupported', 'clarify'],
+};
+const RANGES: Readonly<Record<string, readonly [number, number]>> = {
+  goal: [1, 99], normalValue: [1, 3], highValue: [2, 9], speed: [20, 200], detectRadius: [60, 300],
+  timerLimit: [15, 120], seconds: [5, 300], waves: [1, 20],
+};
+
+export interface NormalizedBrief {
+  readonly brief: ModelBrief;
+  /** 被程序丢弃的字段（模型多说了什么） */
+  readonly dropped: readonly string[];
+  /** 被程序按原文补回的字段（模型漏了什么） */
+  readonly restated: readonly string[];
+}
+
+/** unsupported 主张必须有原文证据：模型（尤其小模型）会把这一栏当垃圾桶。 */
+const UNSUPPORTED_EVIDENCE: Readonly<Record<string, RegExp>> = {
+  walls: /(迷宫|墙)/,
+  physics: /(跳跃|重力)/,
+  network: /(联网|多人|对战)/,
+  publish: /(社区|发布)/,
+  asset_upload: /(上传|我的画|素材)/,
+  script: /(代码|脚本)/,
+  patrol: /巡逻/,
+};
+
+/**
+ * 从原文推断"平台做不到"的能力（文本是权威，模型只能确认）。
+ * 被否定的说法（"不要迷宫"）不算——否则会把"别给我墙"当成要墙。
+ */
+export function inferUnsupported(text: string): ModelBrief['unsupported'] {
+  const negated = (pattern: RegExp): boolean => {
+    for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {
+      const before = text.slice(Math.max(0, (match.index ?? 0) - 4), match.index ?? 0);
+      if (/(不要|别|不需要|没有|不用)/.test(before)) return true;
     }
+    return false;
+  };
+  for (const [reason, pattern] of Object.entries(UNSUPPORTED_EVIDENCE)) {
+    if (new RegExp(pattern.source).test(text) && !negated(pattern)) return reason as ModelBrief['unsupported'];
   }
-  if (brief.unsupported !== undefined && brief.clarify !== undefined) {
-    throw new ModelBriefError('E_MODEL_CONTRADICTION', 'unsupported 与 clarify 不能同时出现');
+  return undefined;
+}
+
+export function normalizeModelBrief(input: ModelBrief, text = ''): NormalizedBrief {
+  const allowed = new Set(APPLICABLE[input.mode]);
+  const kept: Record<string, unknown> = {};
+  const dropped: string[] = [];
+  const restated: string[] = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined) continue;
+    if (!allowed.has(key)) { dropped.push(key); continue; }
+    const range = RANGES[key];
+    if (range !== undefined && (typeof value !== 'number' || value < range[0] || value > range[1])) {
+      dropped.push(key); continue;
+    }
+    if (key === 'counts') {
+      const counts = value as Record<string, unknown>;
+      const limits: Record<string, number> = { guard: 2, normal: 12, high: 3 };
+      const clean: Record<string, number> = {};
+      for (const [kind, count] of Object.entries(counts)) {
+        if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > (limits[kind] ?? 0)) { dropped.push(`counts.${kind}`); continue; }
+        clean[kind] = count;
+      }
+      if (Object.keys(clean).length > 0) kept.counts = clean;
+      continue;
+    }
+    kept[key] = value;
   }
-  return brief;
+  // 模型常把 unsupported 当垃圾桶填 "other"（已从枚举移除）；历史输出也一并丢弃
+  if (kept.unsupported === 'other') { delete kept.unsupported; dropped.push('unsupported'); }
+  // 主张"不支持"必须能在原文里找到对应关键词，否则视为幻觉丢弃；
+  // 反过来，原文里有证据而模型漏了，由程序补上（文本权威）
+  const inferred = inferUnsupported(text);
+  if (typeof kept.unsupported === 'string') {
+    const pattern = UNSUPPORTED_EVIDENCE[kept.unsupported];
+    if (pattern === undefined || !pattern.test(text)) { delete kept.unsupported; dropped.push('unsupported'); }
+  }
+  if (kept.unsupported === undefined && inferred !== undefined) {
+    kept.unsupported = inferred;
+    restated.push('unsupported');
+  }
+  // 拒答优先：两者同时出现时只留 unsupported
+  if (kept.unsupported !== undefined && kept.clarify !== undefined) { delete kept.clarify; dropped.push('clarify'); }
+  return { brief: kept as unknown as ModelBrief, dropped, restated };
 }
 
 /** 给模型的合同说明（与 schema 同源，避免两份事实）。 */
+/** 原始 JSON Schema（给约束解码用：ollama 的 format / llama.cpp 的 json_schema）。 */
+export function modelBriefJsonSchema(): object { return sequentialSchema as unknown as object; }
+
 export function promptContract(): string {
   return [
     '你是儿童游戏创作平台的意图解析器。只输出 JSON，不要解释、不要 markdown。',
@@ -119,8 +217,11 @@ export function promptContract(): string {
     JSON.stringify(sequentialSchema, null, 0),
     '规则：',
     '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），unknown=无法归类',
+    '- 只要出现"子弹/开枪/射击/弹幕"就是 shooter（哪怕作者同时说要躲）',
+    '- "坚持N秒/活N秒/撑N秒" → seconds=N（survive/shooter 用）；"限时N秒" → timerLimit=N（collect 用）',
+    '- 作者说"别太难/轻松" → softTags 加 relaxed；说"要高点回报/高分奖励" → high_rewards；说"冒险" → adventure',
     '- 只有作者明确说出的数值才填；没说的不要猜，交给程序补默认',
-    '- 只有「平台根本不支持」的能力才用 unsupported，取值只能是：walls(墙/迷宫) / physics(物理) / network(联网) / publish(发布社区) / asset_upload(上传素材) / script(写代码) / patrol(巡逻) / other',
+    '- 只有「平台根本不支持」的能力才用 unsupported，取值只能是：walls(墙/迷宫) / physics(物理) / network(联网) / publish(发布社区) / asset_upload(上传素材) / script(写代码) / patrol(巡逻)。不确定就**不要**写 unsupported',
     '- 作者说「不要X」是硬约束（「不要守卫」→ counts.guard=0；「不限时」→ timerEnabled=false），绝不能用 unsupported 表达',
     '- 未指定的数量/分值/布局/刷新节奏由平台按默认补全，**不要**为此澄清',
     '- 只有两种情况才 clarify：会改变玩法族的歧义，或作者的要求互相冲突',

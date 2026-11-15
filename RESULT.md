@@ -250,6 +250,33 @@ npm run m1:demo -- "放几个炮塔守住，敌人来五波" out/defense.html
 未通过的两条**都是模型的问题、被校验器抓住**：一条 `content` 为空（`E_MODEL_EMPTY`），
 一条同时给了 `unsupported` 和 `clarify`（`E_MODEL_CONTRADICTION` 直接拒）。
 
+## M1.2 · 本地小模型实测（Gemma 4 E4B）
+
+本机装的是 ollama 0.5.7（太老，跑不了 Gemma 4），已换成 **v0.40.16 便携版装到 `G:\ollama`**，
+模型目录也放 G 盘（`OLLAMA_MODELS=G:\ollama-models`），拉取 `gemma4:e4b-it-qat`（6.15 GB / Q4_0 / 131K）。
+
+**Gemma 4 家族（HF 实测）**：E2B（2.3B 有效，qat q4 = 3.35 GB）、E4B（4.5B 有效，5.15 GB）、
+12B、26B-A4B（MoE 25.2B/3.8B 激活）、31B。**多模态是输入侧——只生成文本，不能生图**（模型卡原文）。
+
+### 同一批 18 条用例的对比
+
+| 模型 | 约束解码 | schema 合规 | 玩法族命中 | 全项正确 | 延迟中位数 |
+|---|---|---|---|---|---|
+| **Gemma 4 E4B**（本地 ollama） | ✅ `format:<schema>` + `think:false` | **18/18 (100%)** | 16/18 (89%) | 15/18 (83%) | **1.07 s** |
+| DeepSeek V4.1 Flash（远端） | ❌ 纯 prompt | 17/18 (94%) | 17/18 (94%) | 16/18 (89%) | 2.47 s |
+
+本地 4B 模型**已接近可用**：慢一点点语义、快一倍、零成本、且孩子的话不出本机。
+剩下 3 条失败都是语义（"猫追老鼠"→collect、"躲避子弹"→survive、"断桥跳跃"→漏 walls），不是格式。
+
+### 让 4B 可用的四件事（都是程序侧，不是换更大的模型）
+
+1. **约束解码**：ollama `format: <json schema>`；裸跑时 schema 合规率只有 33%
+2. **关 thinking**：Gemma 4 是 thinking 模型，默认把 token 预算花在 `thinking` 上、`content` 返回空串
+3. **程序侧归一**：小模型会把 **18 个字段全填满**（连 collect 游戏也填 `seconds`），
+   所以「与玩法无关的字段」和「越界数值」一律由程序丢弃（记录在 `dropped`），交给平台默认
+4. **文本是权威**：`unsupported` 主张必须有原文证据（模型先填 `other`、移除后又改填 `walls`）；
+   反过来原文有证据而模型漏了，由程序补上（记录在 `restated`）
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。

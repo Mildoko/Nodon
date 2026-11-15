@@ -110,6 +110,14 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     return { action: 'clarify', reasonCode: anyLock ? 'locked_unreachable' : 'unreachable' };
   }
 
+  // 玩法族没认出来、也没有任何可执行约束 → 交给作者澄清，绝不默认生成一个游戏
+  if (brief.mode === 'unknown' && brief.softTags.length === 0
+    && brief.goal === undefined && brief.surviveSeconds === undefined && brief.waves === undefined
+    && brief.counts.guard === undefined && brief.counts.normal === undefined && brief.counts.high === undefined
+    && brief.timerEnabled === undefined && brief.timerLimit === undefined) {
+    return { action: 'clarify', reasonCode: 'low_information' };
+  }
+
   // 玩法族：明确说"生存"就只选 survive 配方；其余情况只在 collect-chase 里选
     const modeMatches = (recipe: Recipe): boolean => {
     if (brief.mode === 'defense') return recipe.runtimeVersion === 'defense@1';

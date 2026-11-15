@@ -11,7 +11,7 @@ import { canonicalSHA256, validatePlayability } from '../../src/domain/index.js'
 import { loadCatalogue } from '../../src/m0/catalogue.js';
 import { select } from '../../src/m0/select.js';
 import { materialize } from '../../src/m0/materialize.js';
-import { ModelBriefError, parseModelBrief, promptContract } from '../../src/m1/brief-protocol.js';
+import { ModelBriefError, inferUnsupported, normalizeModelBrief, parseModelBrief, promptContract } from '../../src/m1/brief-protocol.js';
 import { buildRequest, interpret, stubTransport, toBrief } from '../../src/m1/interpret.js';
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
@@ -31,20 +31,43 @@ test('T12-01 模型输出必须通过 schema：未知字段/越界/非 JSON 一�
     ['非 JSON', '做一个游戏吧'],
     ['未知字段', '{"mode":"collect","passed":true}'],
     ['未知 mode', '{"mode":"mmorpg"}'],
-    ['goal 越界', '{"mode":"collect","goal":100}'],
-    ['counts 越界', '{"mode":"collect","counts":{"normal":13}}'],
-    ['软标签越界', '{"mode":"collect","softTags":["funny"]}'],
-    ['cfg 不是整数', '{"mode":"collect","goal":6.5}'],
+    ['枚举外的软标签', '{"mode":"collect","softTags":["funny"]}'],
+    ['goal 不是整数', '{"mode":"collect","goal":6.5}'],
+    ['counts 结构错', '{"mode":"collect","counts":5}'],
   ];
   for (const [label, raw] of bad) {
     assert.throws(() => parseModelBrief(raw), ModelBriefError, label);
   }
 });
 
-test('T12-02 模型自相矛盾必须拒绝（不是"取其一"）', () => {
-  assert.throws(() => parseModelBrief('{"mode":"parkour","counts":{"guard":1}}'), /E_MODEL_CONTRADICTION/);
-  assert.throws(() => parseModelBrief('{"mode":"defense","timerEnabled":true}'), /E_MODEL_CONTRADICTION/);
-  assert.throws(() => parseModelBrief('{"mode":"collect","unsupported":"walls","clarify":"要墙吗"}'), /E_MODEL_CONTRADICTION/);
+test('T12-02 与玩法无关的字段由程序丢弃（小模型会把所有字段填满）', () => {
+  // parkour 不接受守卫/计时 → 丢弃，但玩法族保留
+  const parkour = normalizeModelBrief(parseModelBrief('{"mode":"parkour","counts":{"guard":1},"timerEnabled":true}'));
+  assert.equal(parkour.brief.mode, 'parkour');
+  assert.equal(parkour.brief.counts, undefined);
+  assert.equal(parkour.brief.timerEnabled, undefined);
+  assert.deepEqual([...parkour.dropped].sort(), ['counts', 'timerEnabled']);
+
+  // defense 同理
+  const defense = normalizeModelBrief(parseModelBrief('{"mode":"defense","timerEnabled":true,"goal":5}'));
+  assert.equal(defense.brief.timerEnabled, undefined);
+  assert.equal(defense.brief.goal, undefined);
+
+  // 拒答优先：unsupported 与 clarify 同时出现时只留 unsupported（且必须有原文证据）
+  const both = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls","clarify":"要墙吗"}'), '要墙的迷宫');
+  assert.equal(both.brief.unsupported, 'walls');
+  assert.equal(both.brief.clarify, undefined);
+  // 幻觉出来的 unsupported 必须被丢掉（原文里没有对应关键词）
+  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls"}'), '收集橘子拿到10分');
+  assert.equal(hallucinated.brief.unsupported, undefined);
+  assert.deepEqual([...hallucinated.dropped], ['unsupported']);
+
+  // 越界数值直接丢掉（不 clamp、不猜）
+  const outOfRange = normalizeModelBrief(parseModelBrief('{"mode":"survive","seconds":3}'));
+  assert.equal(outOfRange.brief.seconds, undefined);
+  assert.deepEqual([...outOfRange.dropped], ['seconds']);
+  // 合法值保留
+  assert.equal(normalizeModelBrief(parseModelBrief('{"mode":"survive","seconds":30}')).brief.seconds, 30);
 });
 
 test('T12-03 模型只决定意图：转成 Brief 后程序侧字段必须是空的/默认的', () => {
@@ -127,4 +150,25 @@ test('T12-09 作者明确写了波数就照做：模型 waves → 文档 rules.d
 test('T12-10 程序侧解析器（无模型）不携带 waves，互不干扰', () => {
   const brief = toBrief({ mode: 'defense' }, '放几个炮塔守住');
   assert.equal(brief.waves, undefined, '模型没给波数时不得凭空指定');
+});
+
+test('T12-11 文本是权威：unsupported 由原文证据决定，模型只能确认', () => {
+  // 原文有"墙"，模型漏了 → 程序补上
+  const inferred = normalizeModelBrief(parseModelBrief('{"mode":"collect"}'), '做一个带墙壁的迷宫');
+  assert.equal(inferred.brief.unsupported, 'walls');
+  assert.deepEqual([...inferred.restated], ['unsupported']);
+
+  // 原文没有墙，模型说有 → 丢弃
+  const hallucinated = normalizeModelBrief(parseModelBrief('{"mode":"collect","unsupported":"walls"}'), '收集橘子拿到10分');
+  assert.equal(hallucinated.brief.unsupported, undefined);
+
+  // 被否定的不算（"不要迷宫"）
+  assert.equal(inferUnsupported('不要迷宫，做个收集游戏'), undefined);
+  assert.equal(inferUnsupported('做个迷宫游戏'), 'walls');
+
+  // 联网/发布/上传/代码都能从原文推断
+  assert.equal(inferUnsupported('我想做多人联网对战'), 'network');
+  assert.equal(inferUnsupported('能公开到社区吗'), 'publish');
+  assert.equal(inferUnsupported('上传我画的猫当主角'), 'asset_upload');
+  assert.equal(inferUnsupported('写段代码控制角色'), 'script');
 });

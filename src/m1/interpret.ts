@@ -8,14 +8,17 @@
  * - 传输层可替换：测试用 stub，线上用 Command Code provider；两者同一份协议
  */
 import type { Brief, SoftTag } from '../m0/brief.js';
-import { ModelBriefError, parseModelBrief, promptContract, type ModelBrief } from './brief-protocol.js';
+import { ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type ModelBrief } from './brief-protocol.js';
 
 export type Transport = (request: { readonly system: string; readonly user: string }) => Promise<string>;
 
 export interface InterpretResult {
   readonly brief: Brief;
+  /** 归一后的模型输出（已丢弃与玩法无关/越界的字段） */
   readonly model: ModelBrief;
   readonly raw: string;
+  /** 程序丢掉了模型的哪些字段（审计用：不代表失败） */
+  readonly dropped: readonly string[];
 }
 
 /** 模型输出 → 既有 Brief（补全程序侧必填字段；不覆盖模型显式给出的值）。 */
@@ -74,12 +77,13 @@ export function buildRequest(text: string): { system: string; user: string } {
 /** 一次 phase：调用传输层 → 校验 → 转 Brief。任何一步失败都抛错，不降级猜测。 */
 export async function interpret(transport: Transport, text: string): Promise<InterpretResult> {
   const raw = await transport(buildRequest(text));
-  const model = parseModelBrief(raw);
+  const parsed = parseModelBrief(raw);
+  const { brief: model, dropped } = normalizeModelBrief(parsed, text);
   const brief = toBrief(model, text);
   if (model.clarify !== undefined) {
-    return { brief: { ...brief, ambiguities: ['model_clarify'] }, model, raw };
+    return { brief: { ...brief, ambiguities: ['model_clarify'] }, model, raw, dropped };
   }
-  return { brief, model, raw };
+  return { brief, model, raw, dropped };
 }
 
 /** 离线传输层：按输入文本查表，用于测试与无网络环境。 */
@@ -89,6 +93,53 @@ export function stubTransport(table: Readonly<Record<string, string>>): Transpor
     const reply = table[text];
     if (reply === undefined) throw new ModelBriefError('E_STUB_MISS', text);
     return reply;
+  };
+}
+
+/**
+ * 本地传输层（Ollama 原生 /api/chat）：**约束解码** + 关闭 thinking。
+ *
+ * 两个都必须开：
+ * - `format: <json schema>` 让解码器只生成合法 JSON（小模型的关键，裸跑 schema 合规率只有三成）
+ * - `think: false` 关掉思考链，否则 token 预算会被 thinking 吃光、content 返回空串
+ */
+export function ollamaTransport(options: {
+  readonly baseUrl?: string; readonly model?: string; readonly timeoutMs?: number;
+  readonly fetchImpl?: typeof fetch;
+}): Transport {
+  const baseUrl = (options.baseUrl ?? process.env.NODON_MODEL_BASE_URL ?? 'http://127.0.0.1:11434').replace(/\/$/, '');
+  const model = options.model ?? process.env.NODON_MODEL_ID ?? '';
+  const doFetch = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 90_000;
+  if (model === '') throw new ModelBriefError('E_MODEL_ENV', '需要 NODON_MODEL_ID（如 gemma4:e4b-it-qat）');
+  return async request => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await doFetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          think: false,
+          format: modelBriefJsonSchema(),
+          options: { temperature: 0, num_predict: 1200, seed: 42 },
+          messages: [
+            { role: 'system', content: request.system },
+            { role: 'user', content: request.user },
+          ],
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new ModelBriefError('E_MODEL_HTTP', String(response.status));
+      const payload = await response.json() as { message?: { content?: string } };
+      const content = payload.message?.content;
+      if (typeof content !== 'string' || content.length === 0) throw new ModelBriefError('E_MODEL_EMPTY');
+      return content;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 }
 
