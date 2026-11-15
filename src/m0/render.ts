@@ -1889,8 +1889,14 @@ if (!DOC_INTACT) {
 } else {
   status.textContent = '点击「开始/继续」后可用方向键或 WASD 移动。';
 }
-canvasElement.addEventListener('pointerdown', () => { canvasElement.focus(); });
-canvasElement.addEventListener('keydown', event => {
+/**
+ * 输入处理：键盘事件同时绑在**画布和文档**上。
+ *
+ * 只绑画布是个真实的坑：页面刚打开时焦点还在 body 上，孩子按方向键什么也不会发生；
+ * 打字游戏更严重——不点一下画布就一个字都打不进去。表现就是"卡死了"。
+ * 两个 listener 走同一个处理函数，所以逻辑只有一份。
+ */
+function handleKeyDown(event) {
   // 打字族：字母/数字/空格/退格都直接送给 runtime；方向键不拦截（留给页面滚动）
   if (TYPING_INPUT) {
     const raw = String(event.key || '');
@@ -1921,12 +1927,30 @@ canvasElement.addEventListener('keydown', event => {
     // 记下这一下，等节拍到了再消费（0.4 秒内有效，过期就丢）
     if (held.x !== 0 || held.y !== 0) { bufferedDirection = { x: held.x, y: held.y }; bufferedTicks = 24; }
   }
+}
+function handleKeyUp(event) {
+  keys.delete(String(event.key || '').toLowerCase());
+  refreshHeld();
+}
+canvasElement.addEventListener('pointerdown', () => { canvasElement.focus(); });
+// 键盘只绑 document 一处：绑两处（画布 + document）时，画布上的按键会冒泡到 document，
+// 同一次按键被处理两遍 —— 打字游戏会一个字进两次，直接打不出词。
+// 绑 document 同时解决了"焦点不在画布上就卡死"的老问题。
+document.addEventListener('keydown', handleKeyDown);
+document.addEventListener('keyup', handleKeyUp);
+// 点页面任何地方都把焦点还给画布，但不抢输入框（题组之类的）
+document.addEventListener('pointerdown', event => {
+  const target = event && event.target;
+  const tag = target && target.tagName ? String(target.tagName).toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea') return;
+  canvasElement.focus();
 });
-canvasElement.addEventListener('keyup', event => { keys.delete(String(event.key || '').toLowerCase()); refreshHeld(); });
 function loseFocus() {
   keys.clear(); held = { x: 0, y: 0 }; paused = true;
   saveResume();
   draw();
+  // 说清"为什么停了"，否则孩子只会觉得卡死
+  if (state.terminal === null && DOC_INTACT) status.textContent = '已暂停（窗口失去焦点）。按方向键或点「开始/继续」继续。';
 }
 canvasElement.addEventListener('blur', loseFocus);
 window.addEventListener('blur', loseFocus);

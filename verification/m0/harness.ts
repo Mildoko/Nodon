@@ -17,6 +17,9 @@ export interface PlayerApi {
   paused(): boolean;
   press(key: string): void;
   release(key: string): void;
+  /** 页面级按键（document 监听）：模拟"焦点不在画布上"时的真实键盘 */
+  pressGlobal(key: string): void;
+  releaseGlobal(key: string): void;
   blur(): void;
   hide(): void;
   reset(): void;
@@ -144,8 +147,11 @@ export function loadPlayer(html: string, options: { readonly context?: object; r
     snapshot: () => plain((raw.snapshot as unknown as () => Record<string, unknown>)()),
     held: () => plain((raw.held as unknown as () => { x: number; y: number })()),
     paused: () => (raw.paused as unknown as () => boolean)(),
-    press: (key: string) => fire('keydown', { key, preventDefault: () => {} }),
-    release: (key: string) => fire('keyup', { key, preventDefault: () => {} }),
+    // 键盘只绑在 document 上（见 render.ts 的注释）：press 与 pressGlobal 现在是同一条路径
+    press: (key: string) => { for (const handler of documentListeners.get('keydown') ?? []) handler({ key, preventDefault: () => {} }); },
+    release: (key: string) => { for (const handler of documentListeners.get('keyup') ?? []) handler({ key, preventDefault: () => {} }); },
+    pressGlobal: (key: string) => { for (const handler of documentListeners.get('keydown') ?? []) handler({ key, preventDefault: () => {} }); },
+    releaseGlobal: (key: string) => { for (const handler of documentListeners.get('keyup') ?? []) handler({ key, preventDefault: () => {} }); },
     blur: () => fire('blur', {}),
     hide: () => {
       (sandbox.document as { hidden: boolean }).hidden = true;
