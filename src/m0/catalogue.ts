@@ -36,6 +36,17 @@ export interface RecipeDefaults {
     readonly exitCell: { readonly col: number; readonly row: number };
     readonly entities: readonly { readonly id: string; readonly kind: 'player'; readonly x: number; readonly y: number }[];
   };
+  /** sequence 才有的关卡 */
+  readonly sequence?: {
+    readonly grid: { readonly cols: number; readonly rows: number; readonly cell: number };
+    readonly walls: readonly string[];
+    readonly items: readonly { readonly id: string; readonly col: number; readonly row: number; readonly label: string }[];
+    readonly entities: readonly { readonly id: string; readonly kind: 'player'; readonly x: number; readonly y: number }[];
+  };
+  /** typing 才有的题组 */
+  readonly typing?: {
+    readonly items: readonly { readonly id: string; readonly display: string; readonly answer: string; readonly hint?: string }[];
+  };
   /** sokoban 才有的关卡（网格 + 墙 + 箱子 + 目标点 + 玩家起点） */
   readonly sokoban?: {
     readonly grid: { readonly cols: number; readonly rows: number; readonly cell: number };
@@ -126,7 +137,7 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (input === null || typeof input !== 'object') fail('catalogue must be an object');
   const c = input as Catalogue;
   if (c.catalogueVersion !== 'collect-chase-recipes@1-m0') fail(`unexpected catalogueVersion ${String(c.catalogueVersion)}`);
-  if (c.recipes.length !== 24) fail(`recipes must be 22（6 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 4 推箱子 + 3 打砖块 + 3 迷宫），got ${c.recipes.length}`);
+  if (c.recipes.length !== 29) fail(`recipes must be 29（6 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 4 推箱子 + 3 打砖块 + 3 迷宫 + 2 顺序链 + 3 打字），got ${c.recipes.length}`);
   const collectIds = c.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').map(recipe => recipe.recipeId);
   if (collectIds.length !== 6) fail(`collect-chase 配方必须是 6 个（含凑十收集），got ${collectIds.length}`);
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length !== 2) fail('survive 配方必须是 2 个');
@@ -136,6 +147,8 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').length !== 4) fail('sokoban 配方必须是 4 个（含两个学习向关卡）');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'breakout@1').length !== 3) fail('breakout 配方必须是 3 个（含质数砖块）');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'maze@1').length !== 3) fail('maze 配方必须是 3 个（含单向迷宫）');
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'sequence@1').length !== 2) fail('sequence 配方必须是 2 个');
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'typing@1').length !== 3) fail('typing 配方必须是 3 个（字母/拼音/单词）');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length !== 2) fail('survive-shooter 配方必须是 2 个');
   if (c.modifiers.length !== 7) fail(`modifiers must be 7, got ${c.modifiers.length}`);
   if (c.layouts.length !== 4) fail(`layouts must be 4, got ${c.layouts.length}`);
@@ -155,6 +168,22 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
       if ((recipe.defaults.platforms ?? []).length === 0) fail(`${recipe.recipeId} parkour 至少需要一个平台`);
       if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
         fail(`${recipe.recipeId} parkour 只允许玩家实体`);
+      }
+    } else if (recipe.runtimeVersion === 'sequence@1') {
+      if (!('sequence' in recipe.defaults.rules)) fail(`${recipe.recipeId} sequence 规则缺少 sequence 字段`);
+      if (recipe.defaults.sequence === undefined) fail(`${recipe.recipeId} 顺序链关卡缺失`);
+      if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
+        fail(`${recipe.recipeId} sequence 只允许玩家实体`);
+      }
+    } else if (recipe.runtimeVersion === 'typing@1') {
+      if (!('typing' in recipe.defaults.rules)) fail(`${recipe.recipeId} typing 规则缺少 typing 字段`);
+      const set = recipe.defaults.typing;
+      if (set === undefined || set.items.length === 0) fail(`${recipe.recipeId} 打字题组缺失`);
+      else if ((recipe.defaults.rules as { typing: { targetCount: number } }).typing.targetCount > set.items.length) {
+        fail(`${recipe.recipeId} targetCount 大于题目数`);
+      }
+      if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {
+        fail(`${recipe.recipeId} typing 只允许玩家实体`);
       }
     } else if (recipe.runtimeVersion === 'breakout@1') {
       if (!('breakout' in recipe.defaults.rules)) fail(`${recipe.recipeId} breakout 规则缺少 breakout 字段`);

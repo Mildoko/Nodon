@@ -32,7 +32,7 @@ export interface BundleInput {
  * 裁剪后单文件降到 100KB 以内，同时文件里不再躺着 7 个用不到的引擎。
  * 依赖关系必须显式写下来，不能靠推断——漏一个引擎在浏览器里就是 ReferenceError。
  */
-const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'] as const;
+const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'save', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing'] as const;
 type ModuleName = typeof MODULE_ORDER[number];
 /** 所有玩法都要的最小集（Document 形状、冻结容器、几何工具） */
 // snapshot 必须永远在里面：播放器每次存档/重置都要 snapshotRun，
@@ -45,8 +45,10 @@ const ENGINE_MODULES: Readonly<Record<RuntimeVersion, readonly ModuleName[]>> = 
   'parkour@1': ['parkour'],
   'defense@1': ['defense'],
   'sokoban@1': ['sokoban'],
-  // 迷宫复用推箱子的 cellCenter/cellOf：必须一起内联
+  // 迷宫 / 顺序链都复用推箱子的 cellCenter/cellOf：必须一起内联
   'maze@1': ['sokoban', 'maze'],
+  'sequence@1': ['sokoban', 'sequence'],
+  'typing@1': ['typing'],
   'breakout@1': ['breakout'],
 };
 /** 每个模块必须真的提供了这些符号，否则打包立刻失败（防止"裁掉了却被引用"） */
@@ -64,6 +66,8 @@ const REQUIRED_SYMBOLS: Readonly<Record<ModuleName, readonly string[]>> = {
   sokoban: ['createSokobanRun', 'stepSokoban', 'cellCenter', 'cellOf'],
   breakout: ['createBreakoutRun', 'stepBreakout'],
   maze: ['createMazeRun', 'stepMaze'],
+  sequence: ['createSequenceRun', 'stepSequence'],
+  typing: ['createTypingRun', 'stepTyping', 'typingKeyOf'],
 };
 /** 某个玩法族需要的模块列表（按固定顺序，保证字节可复现） */
 export function bundleModules(runtimeVersion?: RuntimeVersion): readonly ModuleName[] {
@@ -125,6 +129,8 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     sokoban: read('sokoban.js'),
     breakout: read('breakout.js'),
     maze: read('maze.js'),
+    sequence: read('sequence.js'),
+    typing: read('typing.js'),
   };
   const parts: string[] = [
     `// Nodon M0 单文件播放器：运行时为同一份编译产物（本次内联 ${modules.join(' + ')}）`,

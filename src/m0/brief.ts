@@ -17,7 +17,8 @@ export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
-  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'breakout' | 'maze' | 'unknown';
+  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'breakout' | 'maze'
+    | 'sequence' | 'typing' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   /** 守卫战：作者明确要求的波数 */
@@ -229,6 +230,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const sokobanIntent = /(推箱子|推箱|仓库番|箱子.{0,4}推到|把.{0,4}箱子?推)/.test(text);
   const breakoutIntent = /(打砖块|砖块|弹球|挡板|接球|反弹球|砖头)/.test(text);
   const mazeIntent = /(迷宫|走出|找出口|走迷宫|绕来绕去|走不出去)/.test(text);
+  const typingIntent = /(打字|键盘|敲字|拼音|字母|单词|拼写)/.test(text);
+  const sequenceIntent = /(按顺序|顺序|先.{0,6}再.{0,6}(最后|然后)|步骤|流程|食物链)/.test(text);
   const defenseIntent = /(塔防|守卫战|防守|炮塔|保卫|守住|活过.{0,3}波|敌人波次)/.test(text);
   const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
   const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
@@ -247,12 +250,13 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const goalMode: Brief['goalMode'] = /(凑十|凑够|恰好|正好|不能多|多一个就)/.test(text) ? 'exactly' : undefined;
   const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
   const difficulty: Brief['difficulty'] = hardIntent ? 'hard' : easyIntent ? 'easy' : undefined;
-  const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout' : mazeIntent ? 'maze'
+  const mode: Brief['mode'] = typingIntent ? 'typing' : sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout'
+    : mazeIntent ? 'maze' : sequenceIntent ? 'sequence'
     : defenseIntent ? 'defense' : parkourIntent ? 'parkour'
     : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'collect';
   // 跑酷 / 守卫战 里没有「守卫」实体
   const guardlessMode = mode === 'parkour' || mode === 'defense' || mode === 'sokoban'
-    || mode === 'breakout' || mode === 'maze';
+    || mode === 'breakout' || mode === 'maze' || mode === 'sequence' || mode === 'typing';
 
 
 

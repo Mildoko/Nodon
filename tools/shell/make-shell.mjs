@@ -24,7 +24,8 @@ const cards = scanGallery();
 const runtimeLabel = {
   'collect-chase@1': '收集', 'survive@1': '生存', 'survive-shooter@1': '开枪',
   'parkour@1': '跑酷', 'defense@1': '守卫战', 'sokoban@1': '推箱子',
-  'breakout@1': '打砖块', 'maze@1': '迷宫', 'unknown': '未知',
+  'breakout@1': '打砖块', 'maze@1': '迷宫', 'sequence@1': '顺序链', 'typing@1': '打字',
+  'unknown': '未知',
 };
 
 const learnTemplates = templates.templates.filter(t => typeof t.subject === 'string');
@@ -176,6 +177,7 @@ for (const canvas of document.querySelectorAll('canvas[data-icon]')) {
   if (kind === 'crate') { ctx.fillRect(canvas.width / 2 - 12, canvas.height * 0.42, 24, 6); ctx.fillRect(canvas.width / 2 - 3, canvas.height * 0.34, 6, 22); }
   if (kind === 'brick') { ctx.fillRect(canvas.width / 2 - 16, canvas.height * 0.3, 14, 8); ctx.fillRect(canvas.width / 2 + 2, canvas.height * 0.3, 14, 8); }
   if (kind === 'maze') { ctx.fillRect(canvas.width / 2 - 14, canvas.height * 0.3, 28, 4); ctx.fillRect(canvas.width / 2 + 10, canvas.height * 0.3, 4, 16); }
+  if (kind === 'keyboard') { ctx.fillRect(canvas.width / 2 - 18, canvas.height * 0.34, 36, 20); ctx.fillStyle = '#3B2A1A'; ctx.fillRect(canvas.width / 2 - 14, canvas.height * 0.38, 28, 4); }
 }
 
 // 作品缩略图：按玩法族画不同的小场景
@@ -196,6 +198,8 @@ for (const canvas of document.querySelectorAll('canvas[data-thumb]')) {
     'sokoban@1': ['#2563EB', '#C98A3E', '#22C55E', '#8A5A36'],
     'breakout@1': ['#EF4444', '#F59E0B', '#22C55E', '#2563EB'],
     'maze@1': ['#2563EB', '#8A5A36', '#22C55E', '#FBBF24'],
+    'sequence@1': ['#FACC15', '#94A3B8', '#22C55E', '#2563EB'],
+    'typing@1': ['#F8FAFC', '#0EA5E9', '#16A34A', '#D1D5DB'],
   }[runtime] || ['#2563EB', '#D94848'];
   pick.forEach((color, index) => {
     drawBlock(ctx, canvas.width * (0.35 + index * 0.12), canvas.height * (0.5 - (index % 2) * 0.08), color, index * 17);

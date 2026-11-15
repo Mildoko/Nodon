@@ -84,7 +84,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -110,7 +115,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -136,7 +146,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -162,7 +177,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -188,7 +208,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -214,7 +239,12 @@
       "RCP-SOKOBAN-TIGHT": 0,
       "RCP-MAZE-ONEWAY": 0,
       "RCP-EXACT-TEN": 0,
-      "RCP-PRIME-BRICKS": 0
+      "RCP-PRIME-BRICKS": 0,
+      "RCP-SEQUENCE": 0,
+      "RCP-SEQUENCE-STRICT": 0,
+      "RCP-TYPING-LETTER": 0,
+      "RCP-TYPING-PINYIN": 0,
+      "RCP-TYPING-WORD": 0
     }
   },
   "tieBreak": [
@@ -4335,6 +4365,566 @@
             "label": 49
           }
         ]
+      }
+    },
+    {
+      "recipeId": "RCP-SEQUENCE",
+      "name": "按顺序走",
+      "stableOrder": 24,
+      "runtimeVersion": "sequence@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "sequence@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "sequence": {
+            "moveTicks": 8,
+            "moveLimit": 0,
+            "strictness": "reset"
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 330,
+            "y": 270
+          }
+        ],
+        "sequence": {
+          "walls": [
+            "0,0",
+            "0,1",
+            "0,2",
+            "0,3",
+            "0,4",
+            "0,5",
+            "0,6",
+            "0,7",
+            "0,8",
+            "1,0",
+            "1,8",
+            "10,0",
+            "10,8",
+            "11,0",
+            "11,8",
+            "12,0",
+            "12,8",
+            "13,0",
+            "13,8",
+            "14,0",
+            "14,8",
+            "15,0",
+            "15,1",
+            "15,2",
+            "15,3",
+            "15,4",
+            "15,5",
+            "15,6",
+            "15,7",
+            "15,8",
+            "2,0",
+            "2,8",
+            "3,0",
+            "3,8",
+            "4,0",
+            "4,8",
+            "5,0",
+            "5,8",
+            "6,0",
+            "6,8",
+            "7,0",
+            "7,8",
+            "8,0",
+            "8,8",
+            "9,0",
+            "9,8"
+          ],
+          "items": [
+            {
+              "id": "s1",
+              "col": 3,
+              "row": 2,
+              "label": "先"
+            },
+            {
+              "id": "s2",
+              "col": 8,
+              "row": 2,
+              "label": "再"
+            },
+            {
+              "id": "s3",
+              "col": 8,
+              "row": 6,
+              "label": "然后"
+            },
+            {
+              "id": "s4",
+              "col": 3,
+              "row": 6,
+              "label": "最后"
+            }
+          ],
+          "entities": [
+            {
+              "id": "p",
+              "kind": "player",
+              "x": 330,
+              "y": 270
+            }
+          ],
+          "grid": {
+            "cols": 16,
+            "rows": 9,
+            "cell": 60
+          }
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-SEQUENCE-STRICT",
+      "name": "按顺序走·不许错",
+      "stableOrder": 25,
+      "runtimeVersion": "sequence@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "sequence@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "sequence": {
+            "moveTicks": 8,
+            "moveLimit": 120,
+            "strictness": "fail"
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 450,
+            "y": 270
+          }
+        ],
+        "sequence": {
+          "walls": [
+            "0,0",
+            "0,1",
+            "0,2",
+            "0,3",
+            "0,4",
+            "0,5",
+            "0,6",
+            "0,7",
+            "0,8",
+            "1,0",
+            "1,8",
+            "10,0",
+            "10,8",
+            "11,0",
+            "11,5",
+            "11,8",
+            "12,0",
+            "12,8",
+            "13,0",
+            "13,8",
+            "14,0",
+            "14,8",
+            "15,0",
+            "15,1",
+            "15,2",
+            "15,3",
+            "15,4",
+            "15,5",
+            "15,6",
+            "15,7",
+            "15,8",
+            "2,0",
+            "2,8",
+            "3,0",
+            "3,3",
+            "3,4",
+            "3,8",
+            "4,0",
+            "4,8",
+            "5,0",
+            "5,8",
+            "6,0",
+            "6,1",
+            "6,2",
+            "6,6",
+            "6,7",
+            "6,8",
+            "7,0",
+            "7,8",
+            "8,0",
+            "8,8",
+            "9,0",
+            "9,8"
+          ],
+          "items": [
+            {
+              "id": "s1",
+              "col": 1,
+              "row": 1,
+              "label": "生产者"
+            },
+            {
+              "id": "s2",
+              "col": 11,
+              "row": 1,
+              "label": "初级消费者"
+            },
+            {
+              "id": "s3",
+              "col": 1,
+              "row": 6,
+              "label": "次级消费者"
+            },
+            {
+              "id": "s4",
+              "col": 11,
+              "row": 6,
+              "label": "分解者"
+            }
+          ],
+          "entities": [
+            {
+              "id": "p",
+              "kind": "player",
+              "x": 450,
+              "y": 270
+            }
+          ],
+          "grid": {
+            "cols": 16,
+            "rows": 9,
+            "cell": 60
+          }
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-TYPING-LETTER",
+      "name": "打字母",
+      "stableOrder": 26,
+      "runtimeVersion": "typing@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "typing@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "typing": {
+            "targetCount": 6,
+            "timeLimitTicks": 0,
+            "caseSensitive": false
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 470
+          }
+        ],
+        "typing": {
+          "items": [
+            {
+              "id": "t1",
+              "display": "A",
+              "answer": "a"
+            },
+            {
+              "id": "t2",
+              "display": "B",
+              "answer": "b"
+            },
+            {
+              "id": "t3",
+              "display": "C",
+              "answer": "c"
+            },
+            {
+              "id": "t4",
+              "display": "D",
+              "answer": "d"
+            },
+            {
+              "id": "t5",
+              "display": "E",
+              "answer": "e"
+            },
+            {
+              "id": "t6",
+              "display": "F",
+              "answer": "f"
+            },
+            {
+              "id": "t7",
+              "display": "G",
+              "answer": "g"
+            },
+            {
+              "id": "t8",
+              "display": "H",
+              "answer": "h"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-TYPING-PINYIN",
+      "name": "打拼音",
+      "stableOrder": 27,
+      "runtimeVersion": "typing@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "typing@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "typing": {
+            "targetCount": 6,
+            "timeLimitTicks": 0,
+            "caseSensitive": false
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 470
+          }
+        ],
+        "typing": {
+          "items": [
+            {
+              "id": "t1",
+              "display": "猫",
+              "answer": "mao",
+              "hint": "māo"
+            },
+            {
+              "id": "t2",
+              "display": "狗",
+              "answer": "gou",
+              "hint": "gǒu"
+            },
+            {
+              "id": "t3",
+              "display": "鱼",
+              "answer": "yu",
+              "hint": "yú"
+            },
+            {
+              "id": "t4",
+              "display": "山",
+              "answer": "shan",
+              "hint": "shān"
+            },
+            {
+              "id": "t5",
+              "display": "水",
+              "answer": "shui",
+              "hint": "shuǐ"
+            },
+            {
+              "id": "t6",
+              "display": "火",
+              "answer": "huo",
+              "hint": "huǒ"
+            },
+            {
+              "id": "t7",
+              "display": "月",
+              "answer": "yue",
+              "hint": "yuè"
+            },
+            {
+              "id": "t8",
+              "display": "风",
+              "answer": "feng",
+              "hint": "fēng"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-TYPING-WORD",
+      "name": "打单词",
+      "stableOrder": 28,
+      "runtimeVersion": "typing@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "typing@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "typing": {
+            "targetCount": 5,
+            "timeLimitTicks": 3600,
+            "caseSensitive": false
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 470
+          }
+        ],
+        "typing": {
+          "items": [
+            {
+              "id": "t1",
+              "display": "猫 cat",
+              "answer": "cat"
+            },
+            {
+              "id": "t2",
+              "display": "狗 dog",
+              "answer": "dog"
+            },
+            {
+              "id": "t3",
+              "display": "苹果 apple",
+              "answer": "apple"
+            },
+            {
+              "id": "t4",
+              "display": "书 book",
+              "answer": "book"
+            },
+            {
+              "id": "t5",
+              "display": "水 water",
+              "answer": "water"
+            },
+            {
+              "id": "t6",
+              "display": "朋友 friend",
+              "answer": "friend"
+            },
+            {
+              "id": "t7",
+              "display": "学校 school",
+              "answer": "school"
+            },
+            {
+              "id": "t8",
+              "display": "早上 morning",
+              "answer": "morning"
+            }
+          ]
+        }
       }
     }
   ],

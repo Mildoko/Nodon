@@ -556,7 +556,9 @@
                 "defense@1",
                 "sokoban@1",
                 "breakout@1",
-                "maze@1"
+                "maze@1",
+                "sequence@1",
+                "typing@1"
               ]
             },
             "presentation": {
@@ -800,6 +802,75 @@
                           "maximum": 400
                         },
                         "requireKeys": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sequence"
+                  ],
+                  "properties": {
+                    "sequence": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "moveTicks",
+                        "moveLimit",
+                        "strictness"
+                      ],
+                      "properties": {
+                        "moveTicks": {
+                          "type": "integer",
+                          "minimum": 4,
+                          "maximum": 40
+                        },
+                        "moveLimit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "strictness": {
+                          "enum": [
+                            "reset",
+                            "fail"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "typing"
+                  ],
+                  "properties": {
+                    "typing": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "targetCount",
+                        "timeLimitTicks",
+                        "caseSensitive"
+                      ],
+                      "properties": {
+                        "targetCount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 40
+                        },
+                        "timeLimitTicks": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7200
+                        },
+                        "caseSensitive": {
                           "type": "boolean"
                         }
                       }
@@ -1206,6 +1277,152 @@
                   }
                 }
               }
+            },
+            "sequence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "grid",
+                "walls",
+                "items",
+                "entities"
+              ],
+              "properties": {
+                "grid": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "cols",
+                    "rows",
+                    "cell"
+                  ],
+                  "properties": {
+                    "cols": {
+                      "const": 16
+                    },
+                    "rows": {
+                      "const": 9
+                    },
+                    "cell": {
+                      "const": 60
+                    }
+                  }
+                },
+                "walls": {
+                  "type": "array",
+                  "minItems": 0,
+                  "maxItems": 120,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "col",
+                      "row",
+                      "label"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "col": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      "row": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8
+                      }
+                    }
+                  }
+                },
+                "entities": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "kind",
+                      "x",
+                      "y"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "player"
+                      },
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "typing": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 40,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "display",
+                      "answer"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "display": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "answer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 24
+                      },
+                      "hint": {
+                        "type": "string",
+                        "maxLength": 24
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1218,7 +1435,9 @@
             "defense@1",
             "sokoban@1",
             "breakout@1",
-            "maze@1"
+            "maze@1",
+            "sequence@1",
+            "typing@1"
           ]
         }
       }

@@ -106,7 +106,7 @@ export function createSokobanRun(input: unknown, inputContext: RunContext, input
     velocityY: 0, onGround: true, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
     boxes: level.boxes, moves: 0, pushes: 0,
     // 负数 = 已经"冷却完毕"：按下第一下必须立刻走一格，而不是等下一个节拍
-    lastStepTick: -mechanics.moveTicks,
+    lastStepTick: -mechanics.moveTicks, typed: '',
     score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });

@@ -161,7 +161,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }
   // 无守卫的玩法族里要"2 个守卫"是自相矛盾（推箱子/迷宫/跑酷/守卫战/打砖块都没有守卫实体）。
   // 不拦住的话会一路走到 materialize 抛 E_MODIFIER_WRITE_PATH——那对孩子就是一句天书。
-  const GUARDLESS_MODES = new Set(['parkour', 'defense', 'sokoban', 'breakout', 'maze']);
+  const GUARDLESS_MODES = new Set(['parkour', 'defense', 'sokoban', 'breakout', 'maze', 'sequence', 'typing']);
   if (GUARDLESS_MODES.has(brief.mode) && (brief.counts.guard ?? 0) > 0) {
     return { action: 'clarify', reasonCode: 'contradiction' };
   }
@@ -193,6 +193,8 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     if (brief.mode === 'sokoban') return recipe.runtimeVersion === 'sokoban@1';
     if (brief.mode === 'breakout') return recipe.runtimeVersion === 'breakout@1';
     if (brief.mode === 'maze') return recipe.runtimeVersion === 'maze@1';
+    if (brief.mode === 'sequence') return recipe.runtimeVersion === 'sequence@1';
+    if (brief.mode === 'typing') return recipe.runtimeVersion === 'typing@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
     return recipe.runtimeVersion === 'collect-chase@1';
   };
@@ -233,6 +235,22 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   pickByDifficulty('sokoban@1', wantsHarder && brief.mode === 'sokoban');
   pickByDifficulty('breakout@1', wantsHarder && brief.mode === 'breakout');
   pickByDifficulty('maze@1', wantsHarder && brief.mode === 'maze');
+  // 打字的三组内容（字母/拼音/单词）不是难度差，而是"练什么"：按关键词直选
+  if (brief.mode === 'typing') {
+    // 顺序要紧：「英文字母」里有"英文"，但练的是字母，不是单词
+    const wanted = /(拼音|汉字|识字)/.test(brief.text) ? 'RCP-TYPING-PINYIN'
+      : /(字母|键盘|敲字)/.test(brief.text) ? 'RCP-TYPING-LETTER'
+        : /(单词|英语|英文)/.test(brief.text) ? 'RCP-TYPING-WORD' : undefined;
+    if (wanted !== undefined) {
+      const recipe = surviving.find(item => item.recipeId === wanted);
+      if (recipe !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'typing@1' || item.recipeId === wanted);
+    }
+  }
+  // 顺序链的"不许错"是难度：撞墙就失败比"清空重来"更狠
+  if (brief.mode === 'sequence' && /(不许错|不能错|一次机会)/.test(brief.text)) {
+    const strict = surviving.find(item => item.recipeId === 'RCP-SEQUENCE-STRICT');
+    if (strict !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'sequence@1' || item.recipeId === 'RCP-SEQUENCE-STRICT');
+  }
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))
     .map(recipe => recipe.recipeId).sort();
   if (surviving.length === 0) {

@@ -202,6 +202,10 @@ const PARKOUR = DOC.runtimeVersion === 'parkour@1';
 const DEFENSE = DOC.runtimeVersion === 'defense@1';
 const SOKOBAN = DOC.runtimeVersion === 'sokoban@1';
 const BREAKOUT = DOC.runtimeVersion === 'breakout@1';
+const SEQUENCE = DOC.runtimeVersion === 'sequence@1';
+const TYPING = DOC.runtimeVersion === 'typing@1';
+const SEQ_ITEMS = SEQUENCE ? (DOC.project.scene.items || []) : [];
+const TYPED_ITEMS = TYPING ? (DOC.project.scene.items || []) : [];
 const MAZE = DOC.runtimeVersion === 'maze@1';
 const BRICKS = BREAKOUT ? (DOC.project.scene.bricks || []) : [];
 const PADDLE_WIDTH = BREAKOUT ? DOC.project.rules.breakout.paddleWidth : 0;
@@ -209,18 +213,20 @@ const BALL_RADIUS = BREAKOUT ? DOC.project.rules.breakout.ballRadius : 0;
 const TOWERS = DEFENSE ? (DOC.project.scene.towers || []) : [];
 const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
 // 推箱子：网格关卡（墙/箱子/目标点）全部来自作品文档，运行时只改箱子与玩家位置
-const LEVEL = (SOKOBAN || MAZE) ? DOC.project.scene : null;
+const LEVEL = (SOKOBAN || MAZE || SEQUENCE) ? DOC.project.scene : null;
 const GRID = LEVEL ? LEVEL.grid : null;
 const WALLS = LEVEL ? LEVEL.walls : [];
 const GOALS = LEVEL && LEVEL.goals ? LEVEL.goals : [];
 const EXIT_CELL = MAZE ? DOC.project.scene.exitCell : null;
 const MAZE_KEYS = MAZE ? (DOC.project.scene.keys || []) : [];
 const stepTick = ${STEP_FUNCTION[document.runtimeVersion]};
+// 打字族的输入是字符不是方向：键盘事件直接送给 runtime
+const TYPING_INPUT = ${document.runtimeVersion === 'typing@1' ? 'true' : 'false'};
 // 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
 // 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
-const ZOOM = (SOKOBAN || MAZE || BREAKOUT) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
+const ZOOM = (SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
 // 相机死区：角色在死区内时相机不动，这样小幅移动也能被看见
-const CAMERA_DEADZONE = PARKOUR || SOKOBAN || MAZE || BREAKOUT ? 0 : 90;
+const CAMERA_DEADZONE = PARKOUR || SOKOBAN || MAZE || BREAKOUT || SEQUENCE || TYPING ? 0 : 90;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
 
@@ -243,6 +249,7 @@ function rehydrate(snapshot) {
     moves: typeof snapshot.moves === 'number' ? snapshot.moves : 0,
     pushes: typeof snapshot.pushes === 'number' ? snapshot.pushes : 0,
     lastStepTick: typeof snapshot.lastStepTick === 'number' ? snapshot.lastStepTick : 0,
+    typed: typeof snapshot.typed === 'string' ? snapshot.typed : '',
     lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
@@ -270,9 +277,10 @@ function refreshHeld() {
 }
 // 终局原因 → 中文（hit 曾经 fallthrough 成"超时"，这是本次修的 bug）
 function reasonText(reason) {
-  if (reason === 'cleared') return BREAKOUT ? '砖全打完了' : '箱子全到位';
+  if (reason === 'cleared') return BREAKOUT ? '砖全打完了' : TYPING ? '打完了' : SEQUENCE ? '顺序全对' : '箱子全到位';
   if (reason === 'goal' && MAZE) return '走出迷宫';
   if (reason === 'defeated' && BREAKOUT) return '球掉光了';
+  if (reason === 'defeated' && SEQUENCE) return '踩错了顺序';
   if (reason === 'defeated') return '步数用完';
   if (reason === 'survived') return '活下来了';
   if (reason === 'win') return '达成目标';
@@ -793,6 +801,143 @@ function drawBreakoutScene(ctx) {
   }
 }
 
+/** 顺序链静态层：地板 + 墙（目标格由动态层画，因为要随进度变亮/变暗）。 */
+function drawSequenceStatic(ctx) {
+  const cell = GRID.cell;
+  const floorA = COLORS_ART.floor || '#EFE3C8';
+  const floorB = COLORS_ART.floorAlt || '#E3D5B4';
+  const wallTop = COLORS_ART.bodyDark || '#8A5A36';
+  const wallFace = COLORS_ART.edge || '#5B3A20';
+  for (let row = 0; row < GRID.rows; row += 1) {
+    for (let col = 0; col < GRID.cols; col += 1) {
+      ctx.fillStyle = (col + row) % 2 === 0 ? floorA : floorB;
+      ctx.fillRect(col * cell, row * cell, cell, cell);
+    }
+  }
+  for (const wall of WALLS) {
+    const parts = wall.split(',');
+    const x = Number(parts[0]) * cell, y = Number(parts[1]) * cell;
+    ctx.fillStyle = wallFace;
+    ctx.fillRect(x, y, cell, cell);
+    ctx.fillStyle = wallTop;
+    ctx.fillRect(x, y, cell, cell - 12);
+    ctx.fillStyle = 'rgba(20,14,10,0.35)';
+    ctx.fillRect(x, y + cell - 12, cell, 12);
+    drawDecal(ctx, x, y, cell, cell - 12, 0.26);
+  }
+}
+let sequenceStaticLayer = null;
+function sequenceStatic() {
+  if (sequenceStaticLayer !== null) return sequenceStaticLayer;
+  try {
+    if (typeof document.createElement !== 'function') return null;
+    const layer = document.createElement('canvas');
+    layer.width = WORLD_W;
+    layer.height = WORLD_H;
+    if (!layer || typeof layer.getContext !== 'function') return null;
+    const context = layer.getContext('2d');
+    if (context === null || context === undefined) return null;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    drawSequenceStatic(context);
+    sequenceStaticLayer = layer;
+    return layer;
+  } catch (error) { return null; }
+}
+/** 顺序链：目标格显示编号与名字，已完成的打勾，当前该踩的高亮。 */
+function drawSequenceScene(ctx) {
+  const cell = GRID.cell;
+  const layer = sequenceStatic();
+  if (layer !== null) ctx.drawImage(layer, 0, 0);
+  else drawSequenceStatic(ctx);
+  const progress = state.collectedIds.size;
+  SEQ_ITEMS.forEach(function (item, index) {
+    const x = item.col * cell, y = item.row * cell;
+    const done = index < progress;
+    const current = index === progress;
+    ctx.fillStyle = done ? 'rgba(34,197,94,0.75)' : current ? 'rgba(250,204,21,0.85)' : 'rgba(148,163,184,0.55)';
+    ctx.fillRect(x + 5, y + 5, cell - 10, cell - 10);
+    ctx.fillStyle = done ? '#14532D' : '#1F2937';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(index + 1), x + cell / 2, y + cell / 2 - 6);
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText(String(item.label || ''), x + cell / 2, y + cell / 2 + 12);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    if (done) {
+      ctx.fillStyle = '#14532D';
+      ctx.fillRect(x + 8, y + 8, 6, 6);
+      ctx.fillRect(x + 14, y + 14, 6, 6);
+      ctx.fillRect(x + 20, y + 8, 12, 6);
+    }
+  });
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  if (point) {
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = '#1B1209';
+    ctx.fillRect(point.x - 20, point.y + 18, 40, 6);
+    ctx.globalAlpha = 1;
+    drawArt(ctx, 'player', point.x, point.y - 4, 13, player.id, facing.x < 0);
+  }
+}
+
+/** 打字：题目卡片 + 已打对的字符 + 进度点。全部是 fillRect/fillText，没有位图。 */
+function drawTypingScene(ctx) {
+  const done = state.collectedIds.size;
+  const current = TYPED_ITEMS[done];
+  ctx.fillStyle = COLORS_ART.floor || '#EFE3C8';
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  if (!current) return;
+  // 卡片
+  ctx.fillStyle = '#FFFDF6';
+  ctx.fillRect(180, 90, WORLD_W - 360, 250);
+  ctx.fillStyle = COLORS_ART.bodyDark || '#8A5A36';
+  ctx.fillRect(180, 90, WORLD_W - 360, 10);
+  ctx.fillRect(180, 330, WORLD_W - 360, 10);
+  // 题目本身（汉字/单词都可能是多字，字号按长度缩）
+  const text = String(current.display);
+  const size = text.length <= 2 ? 96 : text.length <= 5 ? 64 : 44;
+  ctx.fillStyle = '#1F2937';
+  ctx.font = 'bold ' + size + 'px system-ui, "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, WORLD_W / 2, 200);
+  if (current.hint) {
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText(String(current.hint), WORLD_W / 2, 268);
+  }
+  // 已打对的字符 + 待打的占位
+  const answer = String(current.answer);
+  const typed = state.typed || '';
+  ctx.font = 'bold 40px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const charWidth = 36;
+  const startX = WORLD_W / 2 - (answer.length * charWidth) / 2;
+  for (let index = 0; index < answer.length; index += 1) {
+    const x = startX + index * charWidth;
+    const written = index < typed.length;
+    ctx.fillStyle = written ? '#16A34A' : '#D1D5DB';
+    ctx.fillText(written ? typed[index] : '_', x + charWidth / 2, 390);
+  }
+  // 进度点
+  const total = Math.min(TYPED_ITEMS.length, DOC.project.rules.typing.targetCount);
+  for (let index = 0; index < total; index += 1) {
+    ctx.fillStyle = index < done ? '#22C55E' : '#E5E7EB';
+    ctx.fillRect(WORLD_W / 2 - total * 14 + index * 28, 450, 18, 18);
+  }
+  ctx.fillStyle = '#4B5563';
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.fillText('打错会重来这一条 · 进度 ' + done + ' / ' + total + ' · 打错 ' + state.moves + ' 次', WORLD_W / 2, 500);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+  // 主角就在卡片下方看着（保持"角色在世界里"的一致性）
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  if (point) drawArt(ctx, 'player', point.x, point.y - 30, 12, player.id, false);
+}
+
 /**
  * 推箱子场景：静态层（地板 + 墙 + 目标点）与动态层（箱子 + 主角）分开画。
  *
@@ -950,6 +1095,33 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  if (TYPING) {
+    drawTypingScene(ctx);
+    const done = state.collectedIds.size;
+    const target = DOC.project.rules.typing.targetCount;
+    const limit = DOC.project.rules.typing.timeLimitTicks;
+    setHud('打对 ' + done + ' / ' + target + ' · 打错 ' + state.moves +
+      (limit > 0 ? ' · 剩 ' + Math.max(0, Math.ceil((limit - state.tick) / 60)) + ' 秒' : '') +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，然后直接敲键盘上的字母（不用点画布）。' : '进行中…直接打字。';
+    return;
+  }
+  if (SEQUENCE) {
+    drawSequenceScene(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const limit = DOC.project.rules.sequence.moveLimit;
+    setHud('顺序 ' + state.collectedIds.size + ' / ' + SEQ_ITEMS.length + ' · 步数 ' + state.moves + (limit > 0 ? ' / ' + limit : '') +
+      (DOC.project.rules.sequence.strictness === 'fail' ? ' · 错一次就结束' : ' · 错了从头来') +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused
+      ? '点「开始/继续」，按 1→' + SEQ_ITEMS.length + ' 的顺序走过去。'
+      : '进行中…按编号顺序踩格子。';
+    return;
+  }
   if (MAZE) {
     drawMazeScene(ctx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1157,6 +1329,23 @@ function draw() {
     else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
     return;
   }
+  if (TYPING) {
+    const rules = DOC.project.rules.typing;
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '打对 ' + state.collectedIds.size + ' / ' + rules.targetCount + ' 条 · 打错 ' + state.moves + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'timeout' ? ' · 时间到了' : ''),
+    };
+  }
+  if (SEQUENCE) {
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '按顺序完成 ' + state.collectedIds.size + ' / ' + SEQ_ITEMS.length + ' 个 · 走了 ' + state.moves + ' 步 · 用时 ' + seconds + ' 秒' +
+        (DOC.project.rules.sequence.strictness === 'fail' ? ' · 踩错了顺序' : ''),
+    };
+  }
   if (BREAKOUT) {
     const cleared = terminal.reason === 'cleared';
     const left = BRICKS.length - state.collectedIds.size;
@@ -1226,6 +1415,23 @@ function resultSummary() {
       line: (cleared ? '守住 ' + rules.waves + ' 波敌人' : '在第 ' + state.wave + ' 波倒下了') +
         ' · 击杀 ' + state.killedEnemies + ' 个 · 剩余血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
         ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (TYPING) {
+    const rules = DOC.project.rules.typing;
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '打对 ' + state.collectedIds.size + ' / ' + rules.targetCount + ' 条 · 打错 ' + state.moves + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'timeout' ? ' · 时间到了' : ''),
+    };
+  }
+  if (SEQUENCE) {
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: '按顺序完成 ' + state.collectedIds.size + ' / ' + SEQ_ITEMS.length + ' 个 · 走了 ' + state.moves + ' 步 · 用时 ' + seconds + ' 秒' +
+        (DOC.project.rules.sequence.strictness === 'fail' ? ' · 踩错了顺序' : ''),
     };
   }
   if (BREAKOUT) {
@@ -1404,6 +1610,23 @@ if (!DOC_INTACT) {
 }
 canvasElement.addEventListener('pointerdown', () => { canvasElement.focus(); });
 canvasElement.addEventListener('keydown', event => {
+  // 打字族：字母/数字/空格/退格都直接送给 runtime；方向键不拦截（留给页面滚动）
+  if (TYPING_INPUT) {
+    const raw = String(event.key || '');
+    if (raw === 'Backspace' || raw === ' ' || /^[A-Za-z0-9]$/.test(raw)) {
+      event.preventDefault();
+      if (paused && state.terminal === null && DOC_INTACT) { ensureAudio(); paused = false; }
+      if (state.status === 'running') {
+        const result = stepTick(state, { key: raw });
+        state = result.state;
+        events.push(...result.events);
+        for (const item of result.events) playEventSound(item);
+        if (state.terminal !== null) saveResume();
+        draw();
+      }
+      return;
+    }
+  }
   const key = String(event.key || '').toLowerCase();
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(key)) {
     event.preventDefault();
@@ -1556,6 +1779,8 @@ const STEP_FUNCTION: Readonly<Record<Document['runtimeVersion'], string>> = {
   'sokoban@1': 'stepSokoban',
   'breakout@1': 'stepBreakout',
   'maze@1': 'stepMaze',
+  'sequence@1': 'stepSequence',
+  'typing@1': 'stepTyping',
 };
 export interface RenderOptions {
   readonly document: Document;

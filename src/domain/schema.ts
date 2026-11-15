@@ -119,6 +119,29 @@ const mazeSceneSchema = object({
   exitCell: gridCell,
   keys: { type: 'array', minItems: 0, maxItems: 3, items: object({ id: idSchema, col: cellCoord(15), row: cellCoord(8) }) },
 });
+const sequenceRulesSchema = object({
+  sequence: object({ moveTicks: integer(4, 40), moveLimit: integer(0, 400), strictness: { enum: ['reset', 'fail'] } }),
+});
+const sequenceSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  grid: object({ cols: { const: 16 }, rows: { const: 9 }, cell: { const: 60 } }),
+  walls: { type: 'array', minItems: 0, maxItems: 120, items: { type: 'string', pattern: '^([0-9]|1[0-5]),[0-8](?![\s\S])' }, uniqueItems: true },
+  items: { type: 'array', minItems: 1, maxItems: 12, items: object({ id: idSchema, col: cellCoord(15), row: cellCoord(8), label: { type: 'string', minLength: 1, maxLength: 8 } }) },
+});
+const typingRulesSchema = object({
+  typing: object({ targetCount: integer(1, 40), timeLimitTicks: integer(0, 7200), caseSensitive: { type: 'boolean' } }),
+});
+const typingSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  items: { type: 'array', minItems: 1, maxItems: 40, items: partialObject({
+    id: idSchema,
+    display: { type: 'string', minLength: 1, maxLength: 24 },
+    answer: { type: 'string', minLength: 1, maxLength: 24, pattern: '^[A-Za-z0-9 ]+$' },
+    hint: { type: 'string', maxLength: 24 },
+  }, ['id', 'display', 'answer']) },
+});
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -130,6 +153,14 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'sequence@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: sequenceSceneSchema, rules: sequenceRulesSchema }),
+  }),
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'typing@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: typingSceneSchema, rules: typingRulesSchema }),
+  }),
   object({
     formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'breakout@1' }, catalogVersion: { const: 'workshop-core@1' },
     project: object({ ...projectBase, scene: breakoutSceneSchema, rules: breakoutRulesSchema }),

@@ -58,6 +58,63 @@ const PARKOUR = 'parkour@1';
 const DEFENSE = 'defense@1';
 const SOKOBAN = 'sokoban@1';
 const BREAKOUT = 'breakout@1';
+const SEQUENCE = 'sequence@1';
+const TYPING = 'typing@1';
+
+/** 顺序链关卡：'.' 地板 / '#' 墙 / 'P' 玩家 / '1'..'9' 第几个目标 */
+function parseSequenceLevel(rows, labels) {
+  const walls = [], items = [];
+  let player = null;
+  for (const [row, line] of rows.entries()) {
+    if (line.length !== 16) throw new Error(`顺序链第 ${row} 行长度必须是 16，实际 ${line.length}`);
+    for (let col = 0; col < line.length; col += 1) {
+      const char = line[col];
+      if (char === '#') walls.push(`${col},${row}`);
+      else if (char === 'P') player = { col, row };
+      // 数字决定顺序（不是扫描顺序）：先收集再排序，否则"4 在 3 左边"就会把顺序弄反
+      else if (/[1-9]/.test(char)) items.push({ order: Number(char), col, row, label: labels[Number(char) - 1] ?? char });
+    }
+  }
+  if (player === null) throw new Error('顺序链缺少玩家 P');
+  if (items.length === 0) throw new Error('顺序链缺少顺序目标');
+  items.sort((left, right) => left.order - right.order);
+  return {
+    walls: walls.sort(),
+    items: items.map((item, index) => ({ id: `s${index + 1}`, col: item.col, row: item.row, label: item.label })),
+    entities: [{ id: 'p', kind: 'player', x: player.col * 60 + 30, y: player.row * 60 + 30 }],
+    grid: { cols: 16, rows: 9, cell: 60 },
+  };
+}
+
+/** 打字题组：字母 / 汉字拼音 / 英语单词，同一种形式 */
+const TYPING_SETS = {
+  letter: [
+    { id: 't1', display: 'A', answer: 'a' }, { id: 't2', display: 'B', answer: 'b' },
+    { id: 't3', display: 'C', answer: 'c' }, { id: 't4', display: 'D', answer: 'd' },
+    { id: 't5', display: 'E', answer: 'e' }, { id: 't6', display: 'F', answer: 'f' },
+    { id: 't7', display: 'G', answer: 'g' }, { id: 't8', display: 'H', answer: 'h' },
+  ],
+  pinyin: [
+    { id: 't1', display: '猫', answer: 'mao', hint: 'māo' },
+    { id: 't2', display: '狗', answer: 'gou', hint: 'gǒu' },
+    { id: 't3', display: '鱼', answer: 'yu', hint: 'yú' },
+    { id: 't4', display: '山', answer: 'shan', hint: 'shān' },
+    { id: 't5', display: '水', answer: 'shui', hint: 'shuǐ' },
+    { id: 't6', display: '火', answer: 'huo', hint: 'huǒ' },
+    { id: 't7', display: '月', answer: 'yue', hint: 'yuè' },
+    { id: 't8', display: '风', answer: 'feng', hint: 'fēng' },
+  ],
+  word: [
+    { id: 't1', display: '猫 cat', answer: 'cat' },
+    { id: 't2', display: '狗 dog', answer: 'dog' },
+    { id: 't3', display: '苹果 apple', answer: 'apple' },
+    { id: 't4', display: '书 book', answer: 'book' },
+    { id: 't5', display: '水 water', answer: 'water' },
+    { id: 't6', display: '朋友 friend', answer: 'friend' },
+    { id: 't7', display: '学校 school', answer: 'school' },
+    { id: 't8', display: '早上 morning', answer: 'morning' },
+  ],
+};
 const MAZE = 'maze@1';
 
 /**
@@ -511,6 +568,76 @@ const recipes = [
       layoutStrategyId: 'LP-OPEN',
     },
   },
+  {
+    recipeId: 'RCP-SEQUENCE', name: '按顺序走', stableOrder: 24, runtimeVersion: SEQUENCE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sequence: { moveTicks: 8, moveLimit: 0, strictness: 'reset' } },
+      sequence: parseSequenceLevel([
+        '################',
+        '#..............#',
+        '#..1....2......#',
+        '#..............#',
+        '#....P.........#',
+        '#..............#',
+        '#..4....3......#',
+        '#..............#',
+        '################',
+      ], ['先', '再', '然后', '最后']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-SEQUENCE-STRICT', name: '按顺序走·不许错', stableOrder: 25, runtimeVersion: SEQUENCE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sequence: { moveTicks: 8, moveLimit: 120, strictness: 'fail' } },
+      sequence: parseSequenceLevel([
+        '################',
+        '#1....#....2...#',
+        '#.....#........#',
+        '#..#...........#',
+        '#..#...P.......#',
+        '#..........#...#',
+        '#3....#....4...#',
+        '#.....#........#',
+        '################',
+      ], ['生产者', '初级消费者', '次级消费者', '分解者']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-TYPING-LETTER', name: '打字母', stableOrder: 26, runtimeVersion: TYPING,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { typing: { targetCount: 6, timeLimitTicks: 0, caseSensitive: false } },
+      typing: { items: TYPING_SETS.letter },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-TYPING-PINYIN', name: '打拼音', stableOrder: 27, runtimeVersion: TYPING,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { typing: { targetCount: 6, timeLimitTicks: 0, caseSensitive: false } },
+      typing: { items: TYPING_SETS.pinyin },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-TYPING-WORD', name: '打单词', stableOrder: 28, runtimeVersion: TYPING,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { typing: { targetCount: 5, timeLimitTicks: 3600, caseSensitive: false } },
+      typing: { items: TYPING_SETS.word },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
 ];
 
 const modifiers = [
@@ -658,6 +785,18 @@ for (const recipe of recipes) {
       if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 平台坐标非整数 ' + platform.id);
       if (platform.w <= 0 || platform.h <= 0) problems.push(recipe.recipeId + ' 平台尺寸非正 ' + platform.id);
     }
+  } else if (recipe.runtimeVersion === 'sequence@1') {
+    const level = recipe.defaults.sequence;
+    if (!level) problems.push(recipe.recipeId + ' 顺序链关卡缺失');
+    else if (level.items.length < 2) problems.push(recipe.recipeId + ' 顺序链至少需要 2 个目标');
+    const rules = recipe.defaults.rules.sequence;
+    if (!rules) problems.push(recipe.recipeId + ' sequence 规则缺失');
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' sequence 只允许玩家实体');
+  } else if (recipe.runtimeVersion === 'typing@1') {
+    const set = recipe.defaults.typing;
+    if (!set || set.items.length === 0) problems.push(recipe.recipeId + ' 打字题组缺失');
+    else if (recipe.defaults.rules.typing.targetCount > set.items.length) problems.push(recipe.recipeId + ' targetCount 大于题目数');
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' typing 只允许玩家实体');
   } else if (recipe.runtimeVersion === 'breakout@1') {
     const bricks = recipe.defaults.bricks ?? [];
     if (bricks.length === 0) problems.push(recipe.recipeId + ' 至少需要一块砖');
@@ -752,6 +891,12 @@ for (const recipe of recipes) {
   if (recipe.runtimeVersion === 'maze@1') {
     entities = recipe.defaults.maze.entities.map(entity => ({ ...entity }));
   }
+  if (recipe.runtimeVersion === 'sequence@1') {
+    entities = recipe.defaults.sequence.entities.map(entity => ({ ...entity }));
+  }
+  if (recipe.runtimeVersion === 'typing@1') {
+    entities = [{ id: 'p', kind: 'player', x: 480, y: 470 }];
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
     const startPlatform = plats[0];
@@ -772,6 +917,8 @@ for (const recipe of recipes) {
     ...(recipe.defaults.sokoban === undefined ? {} : { sokoban: recipe.defaults.sokoban }),
     ...(recipe.defaults.bricks === undefined ? {} : { bricks: recipe.defaults.bricks }),
     ...(recipe.defaults.maze === undefined ? {} : { maze: recipe.defaults.maze }),
+    ...(recipe.defaults.sequence === undefined ? {} : { sequence: recipe.defaults.sequence }),
+    ...(recipe.defaults.typing === undefined ? {} : { typing: recipe.defaults.typing }),
   };
 }
 

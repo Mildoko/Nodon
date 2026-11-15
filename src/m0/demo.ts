@@ -73,6 +73,17 @@ export function runDemo(text: string, options: {
   } else if (document.runtimeVersion === 'parkour@1') {
     const platforms = (document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     summary.push();
+  } else if (document.runtimeVersion === 'sequence@1') {
+    const scene = document.project.scene as { items: unknown[] };
+    const rules = document.project.rules.sequence;
+    summary.push(`成品：按 1→${scene.items.length} 的顺序踩格子` +
+      (rules.strictness === 'fail' ? '（踩错就重来不了）' : '（踩错会清空重来）') +
+      `，${rules.moveLimit === 0 ? '步数不限' : `最多 ${rules.moveLimit} 步`}`);
+  } else if (document.runtimeVersion === 'typing@1') {
+    const rules = document.project.rules.typing;
+    const scene = document.project.scene as { items: unknown[] };
+    summary.push(`成品：打字游戏，打对 ${rules.targetCount} 条通关（共 ${scene.items.length} 条题目）` +
+      (rules.timeLimitTicks > 0 ? `，限时 ${Math.round(rules.timeLimitTicks / 60)} 秒` : '，不限时'));
   } else if (document.runtimeVersion === 'breakout@1') {
     const scene = document.project.scene as { bricks: unknown[] };
     const rules = document.project.rules.breakout;

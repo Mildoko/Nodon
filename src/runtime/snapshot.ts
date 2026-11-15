@@ -29,7 +29,7 @@ export function snapshotRun(state: RunState) {
     velocityY: state.velocityY, onGround: state.onGround,
     hp: state.hp, wave: state.wave, enemies: state.enemies, towerCooldowns: state.towerCooldowns,
     killedEnemies: state.killedEnemies, spawnedEnemies: 0, shotsFired: state.shotsFired,
-    boxes: state.boxes, moves: state.moves, pushes: state.pushes, lastStepTick: state.lastStepTick,
+    boxes: state.boxes, moves: state.moves, pushes: state.pushes, lastStepTick: state.lastStepTick, typed: state.typed,
     lastEventSequence: state.lastEventSequence,
     lastDiagnosticSequence: state.lastDiagnosticSequence, budgetExhausted: state.budgetExhausted,
   });

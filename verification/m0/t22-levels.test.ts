@@ -117,6 +117,6 @@ test('T22-08 模板卡与目录不冲突：每张学习卡的 phrase 都能被�
     const brief = parseBrief(card.phrase);
     assert.equal(brief.mode, card.mode, `${card.id}: 识别成 ${brief.mode}，卡上写的是 ${card.mode}`);
     // 学科标签要能一眼看懂：格式是"学科·要点"
-    assert.match(card.subject!, /^(数学|物理|逻辑|思维)·/, `${card.id}: 学科标签格式不对：${card.subject}`);
+    assert.match(card.subject!, /^(数学|物理|逻辑|思维|语文|英语|科学)·/, `${card.id}: 学科标签格式不对：${card.subject}`);
   }
 });

@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules,
+  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules, type BreakoutRules, type MazeRules, type SequenceRules, type TypingRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -438,6 +438,115 @@ export function materializeParkour(
 }
 
 
+/** 顺序链（sequence@1）：编号目标是作品内容。 */
+export function materializeSequence(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as SequenceRules;
+  const level = recipe.defaults.sequence;
+  if (level === undefined) throw new MaterializeError('E_NO_LEVEL', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.sequence.moveTicks']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const player = level.entities[0];
+  if (player === undefined) throw new MaterializeError('E_NO_PLAYER', recipe.recipeId);
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'sequence@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '按 1、2、3… 的顺序踩格子，顺序错了要重来。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: player.id, kind: 'player' as const, x: player.x, y: player.y }],
+        grid: { ...level.grid },
+        walls: [...level.walls].sort(),
+        items: level.items.map(item => ({ ...item })),
+      },
+      rules: baseRules.sequence.moveTicks === undefined ? baseRules : { sequence: { ...baseRules.sequence } },
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: level.items.length, totalScore: level.items.length, changedCounts: false, changedValues: false, steps: [`items=${level.items.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
+/** 打字（typing@1）：题组是作品内容；场景里只有一个占位玩家。 */
+export function materializeTyping(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as TypingRules;
+  const set = recipe.defaults.typing;
+  if (set === undefined || set.items.length === 0) throw new MaterializeError('E_NO_ITEM', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.typing.timeLimitTicks']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const targetCount = Math.min(baseRules.typing.targetCount, set.items.length);
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'typing@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '照着屏幕上的字打出来（汉字打拼音），打错会重来这一条。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: 'p', kind: 'player' as const, x: catalogue.world.width / 2, y: catalogue.world.height - 70 }],
+        items: set.items.map(item => ({ ...item })),
+      },
+      rules: { typing: { ...baseRules.typing, targetCount } },
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: targetCount, totalScore: targetCount, changedCounts: false, changedValues: false, steps: [`items=${set.items.length}`, `target=${targetCount}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 /** 打砖块（breakout@1）：砖阵是作品内容，玩家实体就是挡板的水平中心。 */
 export function materializeBreakout(
   catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
@@ -706,6 +815,12 @@ export function materialize(
   }
   if (recipe.runtimeVersion === 'maze@1') {
     return materializeMaze(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'sequence@1') {
+    return materializeSequence(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'typing@1') {
+    return materializeTyping(catalogue, brief, decision, recipe, writeSet, options);
   }
   if (recipe.runtimeVersion !== 'collect-chase@1') {
     return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);

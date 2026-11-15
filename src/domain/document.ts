@@ -81,6 +81,32 @@ export function validateDocument(input: unknown): DocumentValidation {
       if (platform.w <= 0 || platform.h <= 0) add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform size must be positive');
     }
     if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'sequence@1') {
+    const scene = doc.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; items: { id: string; col: number; row: number; label: string }[] };
+    const wallSet = new Set(scene.walls);
+    const ids = new Set<string>();
+    const cells = new Set<string>();
+    for (const [index, item] of scene.items.entries()) {
+      if (ids.has(item.id)) add('E_DUPLICATE_ID', `/project/scene/items/${index}/id`, 'Item ID must be unique');
+      ids.add(item.id);
+      const cell = `${item.col},${item.row}`;
+      if (cells.has(cell)) add('E_ITEM_SAME_CELL', `/project/scene/items/${index}`, '两个顺序目标不能在同一格');
+      cells.add(cell);
+      if (wallSet.has(cell)) add('E_ITEM_ON_WALL', `/project/scene/items/${index}`, '顺序目标不能放在墙上');
+    }
+    if (counts.guard + counts.normal + counts.high > 0) add('E_SEQUENCE_ENTITIES', '/project/scene/entities', 'sequence 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'typing@1') {
+    const scene = doc.project.scene as { items: { id: string; display: string; answer: string }[] };
+    const ids = new Set<string>();
+    for (const [index, item] of scene.items.entries()) {
+      if (ids.has(item.id)) add('E_DUPLICATE_ID', `/project/scene/items/${index}/id`, 'Item ID must be unique');
+      ids.add(item.id);
+      if (!/^[A-Za-z0-9 ]+$/.test(item.answer)) add('E_ANSWER_CHARSET', `/project/scene/items/${index}/answer`, '答案只能是字母/数字/空格（汉字请用拼音）');
+    }
+    const rules = doc.project.rules as { typing: { targetCount: number } };
+    if (rules.typing.targetCount > scene.items.length) {
+      add('E_NOT_ENOUGH_ITEMS', '/project/rules/typing/targetCount', `要打 ${rules.typing.targetCount} 条，但题目只有 ${scene.items.length} 条`);
+    }
   } else if (doc.runtimeVersion === 'breakout@1') {
     const scene = doc.project.scene as { bricks: { id: string; x: number; y: number; w: number; h: number; label?: number }[] };
     const breakoutRules = doc.project.rules as { breakout: { match?: 'any' | 'prime' } };
@@ -217,6 +243,42 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
     const platforms = (valid.document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     if (platforms.length === 0) errors.push({ code: 'E_NO_PLATFORM', path: '/project/scene/platforms', message: '跑酷至少需要一个平台' });
     return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
+  }
+  if (valid.document.runtimeVersion === 'sequence@1') {
+    const scene = valid.document.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; items: { col: number; row: number }[] };
+    const player = entities.find(entity => entity.kind === 'player');
+    if (player === undefined) {
+      errors.push({ code: 'E_NO_PLAYER', path: '/project/scene/entities', message: '顺序链需要玩家' });
+      return { playable: false, totalScore: 0, rewardCount: 0, errors };
+    }
+    // 每个目标格都必须真的走得到（踩不到 = 这一关永远通不了）
+    const blocked = new Set(scene.walls);
+    const reachable = new Set<string>();
+    const half = scene.grid.cell / 2;
+    const start = `${(player.x - half) / scene.grid.cell},${(player.y - half) / scene.grid.cell}`;
+    const queue: string[] = [start];
+    reachable.add(start);
+    for (let head = 0; head < queue.length; head += 1) {
+      const cell = queue[head]!;
+      const [col, row] = cell.split(',').map(Number) as [number, number];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nc = col + dx, nr = row + dy, next = `${nc},${nr}`;
+        if (nc < 0 || nc >= scene.grid.cols || nr < 0 || nr >= scene.grid.rows) continue;
+        if (blocked.has(next) || reachable.has(next)) continue;
+        reachable.add(next); queue.push(next);
+      }
+    }
+    for (const [index, item] of scene.items.entries()) {
+      if (!reachable.has(`${item.col},${item.row}`)) {
+        errors.push({ code: 'E_SEQUENCE_UNREACHABLE', path: `/project/scene/items/${index}`, message: `顺序目标 ${index + 1} 走不到` });
+      }
+    }
+    return { playable: errors.length === 0, totalScore: scene.items.length, rewardCount: scene.items.length, errors };
+  }
+  if (valid.document.runtimeVersion === 'typing@1') {
+    const scene = valid.document.project.scene as { items: unknown[] };
+    if (scene.items.length === 0) errors.push({ code: 'E_NO_ITEM', path: '/project/scene/items', message: '打字关至少要有一条题目' });
+    return { playable: errors.length === 0, totalScore: scene.items.length, rewardCount: scene.items.length, errors };
   }
   if (valid.document.runtimeVersion === 'breakout@1') {
     const scene = valid.document.project.scene as { bricks: unknown[] };

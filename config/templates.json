@@ -207,6 +207,56 @@
       "subject": "数学·质数",
       "blurb": "只有质数编号的砖能打碎，打错扣命",
       "phrase": "打砖块，只打质数，砖上有数字"
+    },
+    {
+      "id": "T-LEARN-SEQUENCE",
+      "name": "按顺序走",
+      "icon": "stairs",
+      "color": "#7C3AED",
+      "mode": "sequence",
+      "subject": "思维·步骤",
+      "blurb": "按 1→2→3 的顺序踩，错了从头来",
+      "phrase": "按顺序走格子"
+    },
+    {
+      "id": "T-LEARN-CHAIN",
+      "name": "食物链",
+      "icon": "stairs",
+      "color": "#15803D",
+      "mode": "sequence",
+      "subject": "科学·生态",
+      "blurb": "生产者→消费者→分解者，顺序错了就错",
+      "phrase": "按顺序走，不许错"
+    },
+    {
+      "id": "T-LEARN-LETTER",
+      "name": "打字母",
+      "icon": "keyboard",
+      "color": "#0EA5E9",
+      "mode": "typing",
+      "subject": "英语·字母",
+      "blurb": "看字母敲键盘，练手位",
+      "phrase": "打字游戏，打英文字母"
+    },
+    {
+      "id": "T-LEARN-PINYIN",
+      "name": "打拼音",
+      "icon": "keyboard",
+      "color": "#F59E0B",
+      "mode": "typing",
+      "subject": "语文·拼音",
+      "blurb": "看汉字打拼音，识字课的基本功",
+      "phrase": "打字游戏，练拼音"
+    },
+    {
+      "id": "T-LEARN-WORD",
+      "name": "打单词",
+      "icon": "keyboard",
+      "color": "#DB2777",
+      "mode": "typing",
+      "subject": "英语·单词",
+      "blurb": "看中文打英文单词，限时五分钟",
+      "phrase": "打字游戏，练英语单词"
     }
   ]
 }

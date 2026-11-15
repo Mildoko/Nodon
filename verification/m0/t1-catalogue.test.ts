@@ -23,7 +23,7 @@ test('T1-01 目录形状与版本冻结', () => {
   assertCatalogueShape(catalogue);
   assert.equal(catalogue.catalogueVersion, 'collect-chase-recipes@1-m0');
   assert.equal(catalogue.runtimeVersion, 'collect-chase@1');
-  assert.equal(catalogue.recipes.length, 24, '6 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 4 推箱子 + 3 打砖块 + 3 迷宫');
+  assert.equal(catalogue.recipes.length, 29, '6 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战 + 4 推箱子 + 3 打砖块 + 3 迷宫 + 2 顺序链 + 3 打字');
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').length, 6);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length, 2);
@@ -32,12 +32,14 @@ test('T1-01 目录形状与版本冻结', () => {
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'sokoban@1').length, 4);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'breakout@1').length, 3);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'maze@1').length, 3);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'sequence@1').length, 2);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'typing@1').length, 3);
   assert.equal(catalogue.modifiers.length, 7);
   assert.equal(catalogue.layouts.length, 4);
   assert.equal(catalogue.cases.length, 53);
   assert.deepEqual(catalogue.recipes.map(r => r.recipeId),
-    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP', 'RCP-DEFENSE', 'RCP-DEFENSE-HARD', 'RCP-SOKOBAN', 'RCP-SOKOBAN-HARD', 'RCP-BREAKOUT', 'RCP-BREAKOUT-HARD', 'RCP-MAZE', 'RCP-MAZE-KEYS', 'RCP-SOKOBAN-SYMMETRY', 'RCP-SOKOBAN-TIGHT', 'RCP-MAZE-ONEWAY', 'RCP-EXACT-TEN', 'RCP-PRIME-BRICKS']);
-  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP', 'RCP-DEFENSE', 'RCP-DEFENSE-HARD', 'RCP-SOKOBAN', 'RCP-SOKOBAN-HARD', 'RCP-BREAKOUT', 'RCP-BREAKOUT-HARD', 'RCP-MAZE', 'RCP-MAZE-KEYS', 'RCP-SOKOBAN-SYMMETRY', 'RCP-SOKOBAN-TIGHT', 'RCP-MAZE-ONEWAY', 'RCP-EXACT-TEN', 'RCP-PRIME-BRICKS', 'RCP-SEQUENCE', 'RCP-SEQUENCE-STRICT', 'RCP-TYPING-LETTER', 'RCP-TYPING-PINYIN', 'RCP-TYPING-WORD']);
+  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), Array.from({ length: 29 }, (_, index) => index));
 });
 
 test('T1-02 目录半径/世界与 domain 实际实现一致（防漂移）', () => {
@@ -95,7 +97,7 @@ test('T1-04 全部配方默认作品都通过 assertDocument 且可玩', () => {
       assert.ok(playability.totalScore >= document.project.rules.goal.targetScore,
         `${recipe.recipeId} goal ${document.project.rules.goal.targetScore} > total ${playability.totalScore}`);
     } else {
-      const noSurvive = ['parkour@1', 'defense@1', 'sokoban@1', 'breakout@1', 'maze@1'].includes(document.runtimeVersion);
+      const noSurvive = ['parkour@1', 'defense@1', 'sokoban@1', 'breakout@1', 'maze@1', 'sequence@1', 'typing@1'].includes(document.runtimeVersion);
       if (!noSurvive) assert.equal((document.project.rules as { survive: { seconds: number } }).survive.seconds >= 10, true, `${recipe.recipeId} 生存秒数`);
       if (!noSurvive) {
         assert.equal(document.project.scene.entities.some(entity => entity.kind === 'guard'), true, `${recipe.recipeId} 必须有守卫`);
@@ -103,7 +105,7 @@ test('T1-04 全部配方默认作品都通过 assertDocument 且可玩', () => {
     }
     const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<EntityKind, number>;
     for (const entity of document.project.scene.entities) counts[entity.kind]++;
-    if (!['parkour@1', 'defense@1', 'sokoban@1', 'breakout@1', 'maze@1'].includes(recipe.runtimeVersion)) {
+    if (!['parkour@1', 'defense@1', 'sokoban@1', 'breakout@1', 'maze@1', 'sequence@1', 'typing@1'].includes(recipe.runtimeVersion)) {
       assert.deepEqual(counts, { ...recipe.defaults.counts }, `${recipe.recipeId} entity counts`);
     }
     // 摘要稳定：同配方两次构建必须同 hash

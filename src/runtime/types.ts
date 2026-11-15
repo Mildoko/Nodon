@@ -75,6 +75,13 @@ export type EventValues = {
   brick_hit: { brickId: string; brickX: number; brickY: number; axis: 'x' | 'y'; bricksLeft: number; ballX: number; ballY: number };
   paddle_bounce: { offset: number; angle: number; vx: number; vy: number; paddleX: number };
   ball_lost: { livesLeft: number; tick: number };
+  key_typed: { key: string; typed: string; answer: string; progress: number };
+  key_wrong: { expected: string; typed: string; answer: string; mistakes: number };
+  key_backspace: { length: number };
+  key_ignored: { reason: 'not_a_char' | 'no_more_items'; tick: number };
+  item_done: { itemId: string; display: string; answer: string; done: number; total: number };
+  order_step: { itemId: string; label: string; index: number; total: number; progress: number };
+  order_wrong: { itemId: string; label: string; expectedIndex: number; actualIndex: number; strictness: 'reset' | 'fail'; progressBefore: number };
   key_collected: { keyId: string; col: number; row: number; keysLeft: number };
   brick_rejected: { brickId: string; label: number; reason: 'not_prime'; livesLeft: number };
   move_blocked: { dirX: number; dirY: number; targetCol: number; targetRow: number; blockedBy: 'wall' | 'box'; boxId?: string; moves: number };
@@ -137,6 +144,8 @@ export interface RunState {
   readonly pushes: number;
   /** 推箱子：上一次真正尝试移动的 tick（用于节流；初值为负，保证第一次按键立刻响应） */
   readonly lastStepTick: number;
+  /** 打字：当前这一条已经敲对的字符（其它玩法恒为空串） */
+  readonly typed: string;
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;
