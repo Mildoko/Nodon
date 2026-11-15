@@ -157,6 +157,27 @@ npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 86
 
 面板是纯 DOM + 内联样式，仍然零外链；`parkour.html` 体积 97KB → 103KB。
 
+## T10 · 第五个玩法族：守卫战（`defense@1`）
+
+第一次出现「**作者布置的东西替你打架**」：炮塔是**作品内容**（存进文档），敌人是**运行时生成**。
+
+| | 前四个玩法 | **`defense@1`** |
+|---|---|---|
+| 场景 | `entities` (+`platforms`) | `entities` + **`towers[]`** |
+| 谁在打 | 你控制的角色 | **炮塔自动索敌开火** + 你躲 |
+| 新状态 | — | **`hp` / `wave` / `enemies[]` / `towerCooldowns`** |
+| 终局 | win/caught/hit/goal/fell… | **`cleared` / `defeated`** |
+| 配方 | 11 | **13（+`RCP-DEFENSE` / `RCP-DEFENSE-HARD`）** |
+
+规则全部可调：波数、每波敌人数、敌人血量/速度、刷新间隔、英雄血量、炮塔伤害/射程/冷却/弹速。
+
+**修复的两个真实缺陷**（都是"打包器把一堆模块拼进同一作用域"导致的）：
+1. `defense.ts` 的 `event()` 覆盖了 `survive.ts` 的 `event()` → 浏览器里 `projectile_fired.ruleId` 变成 null，Node 正常。
+2. `bundle.ts` 的 `sourceFiles` 只列了 3 个文件（漏了 domain/survive/parkour/defense），导致重名检查形同虚设。
+
+修法：给每个运行时的内部函数加前缀（`surviveX` / `parkourX` / `defenseX`），并把 **全部** 内联文件列进 `sourceFiles`；
+`T4-11` 现在扫描全部文件的重名，`T4-14` 断言清单不漏文件。测试也改为串行执行（`--test-concurrency=1`），消除跨文件写 `out/` 的竞争。
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。

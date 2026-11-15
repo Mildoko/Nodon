@@ -65,7 +65,11 @@ export function runDemo(text: string, options: {
   if ((decision.unsatisfied ?? []).length > 0) summary.push(`未满足的偏好：${(decision.unsatisfied ?? []).join('、')}`);
   const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<string, number>;
   for (const entity of document.project.scene.entities) counts[entity.kind] = (counts[entity.kind] ?? 0) + 1;
-  if (document.runtimeVersion === 'parkour@1') {
+  if (document.runtimeVersion === 'defense@1') {
+    const towers = (document.project.scene as { towers?: unknown[] }).towers ?? [];
+    const rules = document.project.rules.defend;
+    summary.push(`成品：${towers.length} 座炮塔 · 目标：活过 ${rules.waves} 波（每波 ${rules.enemiesPerWave} 个）`);
+  } else if (document.runtimeVersion === 'parkour@1') {
     const platforms = (document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     summary.push();
   } else if (document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1') {

@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules,
+  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -437,6 +437,65 @@ export function materializeParkour(
   };
 }
 
+
+/** 守卫战（defense@1）：炮塔是作品内容，英雄站中间。 */
+export function materializeDefense(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as DefenseRules;
+  const towers = (recipe.defaults.towers ?? []).map(tower => ({ ...tower }));
+  if (towers.length === 0) throw new MaterializeError('E_NO_TOWER', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.defend.enemySpeed']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const rules: DefenseRules = {
+    defend: {
+      ...baseRules.defend,
+      ...(brief.speed === undefined ? {} : { enemySpeed: Math.max(40, Math.min(200, Math.round(brief.speed / 10) * 10)) }),
+    },
+  };
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'defense@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? `守住阵地，活过 ${rules.defend.waves} 波敌人。`,
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: 'p', kind: 'player' as const, x: 480, y: 270 }],
+        towers: [...towers].sort((left, right) => (left.id < right.id ? -1 : 1)),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: 0, totalScore: 0, changedCounts: false, changedValues: false, steps: [`towers=${towers.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 export function materialize(
   catalogue: Catalogue, brief: Brief, decision: Decision, options: MaterializeOptions = {},
 ): MaterializeResult {
@@ -447,6 +506,9 @@ export function materialize(
   if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
+  if (recipe.runtimeVersion === 'defense@1') {
+    return materializeDefense(catalogue, brief, decision, recipe, writeSet, options);
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     return materializeParkour(catalogue, brief, decision, recipe, writeSet, options);
   }

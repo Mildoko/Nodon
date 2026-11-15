@@ -96,7 +96,7 @@ export function createRun(input: unknown, inputContext: RunContext, inputOptions
   const entities = document.project.scene.entities;
   const state = freezeState({ document, context, options, tick: 0, status: 'running',
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
-    collectedIds: new Set(), chasingGuardIds: new Set(), score: 0, terminal: null, projectiles: [], velocityY: 0, onGround: true,
+    collectedIds: new Set(), chasingGuardIds: new Set(), score: 0, terminal: null, projectiles: [], velocityY: 0, onGround: true, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
   const event = makeEvent(state, 1, 0, 'run_started', { score: 0, targetScore: document.project.rules.goal.targetScore,
@@ -243,7 +243,9 @@ export function snapshotRun(state: RunState) {
     tick: state.tick, status: state.status, positions: positionsRecord(state.positions),
     collectedIds: [...state.collectedIds].sort(asciiCompare), chasingGuardIds: [...state.chasingGuardIds].sort(asciiCompare),
     score: state.score, terminal: state.terminal, projectiles: state.projectiles,
-    velocityY: state.velocityY, onGround: state.onGround, lastEventSequence: state.lastEventSequence,
+    velocityY: state.velocityY, onGround: state.onGround,
+    hp: state.hp, wave: state.wave, enemies: state.enemies, towerCooldowns: state.towerCooldowns,
+    killedEnemies: state.killedEnemies, spawnedEnemies: 0, shotsFired: state.shotsFired, lastEventSequence: state.lastEventSequence,
     lastDiagnosticSequence: state.lastDiagnosticSequence, budgetExhausted: state.budgetExhausted,
   });
 }

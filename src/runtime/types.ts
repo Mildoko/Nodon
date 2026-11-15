@@ -33,6 +33,13 @@ export interface ContactWitness {
   readonly endpointCenterDistance: number;
   readonly contacted: boolean;
 }
+/** 守卫战里的敌人（运行时生成，不进作品文档） */
+export interface Enemy {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly hp: number;
+}
 export interface Projectile {
   readonly id: string;
   readonly ownerId: string;
@@ -42,7 +49,7 @@ export interface Projectile {
 }
 export interface Terminal {
   /** survived：生存模式活够时间 */
-  readonly reason: 'caught' | 'timeout' | 'win' | 'survived' | 'hit' | 'goal' | 'fell';
+  readonly reason: 'caught' | 'timeout' | 'win' | 'survived' | 'hit' | 'goal' | 'fell' | 'cleared' | 'defeated';
   readonly caught: boolean; readonly timeout: boolean; readonly goalReached: boolean;
   readonly caughtByEntityIds: readonly string[]; readonly primaryGuardId: string | null;
 }
@@ -56,6 +63,12 @@ export type EventValues = {
   projectile_fired: { bulletId: string; ownerId: string; speed: number; radius: number; intervalTicks: number; leadTicks: number; targetX: number; targetY: number };
   projectile_hit: { bulletId: string; ownerId: string; bulletX: number; bulletY: number };
   player_jumped: { velocityY: number; x: number; y: number };
+  wave_started: { wave: number; waves: number; enemies: number };
+  enemy_spawned: { enemyId: string; wave: number; hp: number; speed: number };
+  tower_fired: { bulletId: string; towerId: string; targetId: string; damage: number; range: number };
+  tower_hit: { bulletId: string; enemyId: string; damage: number; enemyHp: number };
+  enemy_killed: { enemyId: string; byTowerId: string; tick: number };
+  hero_damaged: { enemyId: string; hp: number; remaining: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;
     goalReached: boolean; caught: boolean; timeout: boolean; caughtByEntityIds: readonly string[];
@@ -99,6 +112,14 @@ export interface RunState {
   /** 跑酷才有：竖直速度与是否着地（其它玩法恒为 0/true） */
   readonly velocityY: number;
   readonly onGround: boolean;
+  /** 守卫战：英雄血量、当前波次、场上敌人、炮塔冷却、累计击杀与开火数 */
+  readonly hp: number;
+  readonly wave: number;
+  readonly enemies: readonly Enemy[];
+  readonly towerCooldowns: Readonly<Record<string, number>>;
+  readonly killedEnemies: number;
+  readonly spawnedEnemies: number;
+  readonly shotsFired: number;
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;

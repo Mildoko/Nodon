@@ -84,7 +84,7 @@ export function createParkourRun(input: unknown, inputContext: RunContext, input
     document, context, options, tick: 0, status: 'running',
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
     collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [],
-    velocityY: 0, onGround: false,
+    velocityY: 0, onGround: false, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
     score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
@@ -189,7 +189,7 @@ export function stepParkour(state: RunState, input: Direction): RunResult {
     const budgetExhausted = terminal === null && tick === state.options.maxTicks;
     const next = parkourFreezeState({
       ...state, tick, status: terminal === null ? 'running' : 'ended', positions,
-      velocityY, onGround, terminal,
+      velocityY, onGround, hp: state.hp, wave: state.wave, enemies: state.enemies, towerCooldowns: state.towerCooldowns, killedEnemies: state.killedEnemies, spawnedEnemies: 0, shotsFired: state.shotsFired, terminal,
       lastEventSequence: state.lastEventSequence + events.length,
       budgetExhausted, lastDiagnosticSequence: state.lastDiagnosticSequence + (budgetExhausted ? 1 : 0),
     });

@@ -27,14 +27,14 @@ interface Mechanics {
   readonly bullets: BulletRules | null;
 }
 
-function reject(code: string, message: string): never {
+function surviveReject(code: string, message: string): never {
   throw new DomainError(code, [{ code, path: '', message }]);
 }
 export function isSurviveRuntime(document: Document): boolean {
   return document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1';
 }
 export function mechanicsOf(document: Document): Mechanics {
-  if (!isSurviveRuntime(document)) reject('E_RUNTIME_UNSUPPORTED', 'not a survive runtime');
+  if (!isSurviveRuntime(document)) surviveReject('E_RUNTIME_UNSUPPORTED', 'not a survive runtime');
   const rules = document.project.rules as {
     survive: { seconds: number };
     guards: { speed: number; detectRadius: number };
@@ -51,16 +51,16 @@ export function mechanicsOf(document: Document): Mechanics {
 function contextOf(input: RunContext): RunContext {
   const fields = ['runId', 'generation', 'buildHash', 'runtimeArtifactHash', 'environmentId', 'evidenceSource', 'inputSource', 'executionClass'];
   if (input === null || typeof input !== 'object' || Object.keys(input).length !== fields.length || fields.some(key => !Object.hasOwn(input, key))) {
-    reject('E_RUN_CONTEXT', 'Exact runtime context required');
+    surviveReject('E_RUN_CONTEXT', 'Exact runtime context required');
   }
   return deepFreeze({ ...input });
 }
 function optionsOf(input: RunOptions = {}): { eventBudget: number; maxTicks: number; faultInjection: boolean; failAfterEvents: number | null } {
   const maxTicks = input.maxTicks ?? SURVIVE_MAX_TICKS;
-  if (!Number.isSafeInteger(maxTicks) || maxTicks < 1 || maxTicks > SURVIVE_MAX_TICKS) reject('E_RUN_OPTIONS', 'maxTicks out of range');
+  if (!Number.isSafeInteger(maxTicks) || maxTicks < 1 || maxTicks > SURVIVE_MAX_TICKS) surviveReject('E_RUN_OPTIONS', 'maxTicks out of range');
   return deepFreeze({ eventBudget: input.eventBudget ?? 256, maxTicks, faultInjection: input.faultInjection ?? false, failAfterEvents: input.failAfterEvents ?? null });
 }
-function freezeState(state: RunState): RunState {
+function surviveFreezeState(state: RunState): RunState {
   return Object.freeze({
     ...state,
     positions: new FrozenMap([...state.positions].map(([id, point]) => [id, deepFreeze({ x: point.x, y: point.y })] as const)),
@@ -70,7 +70,7 @@ function freezeState(state: RunState): RunState {
     projectiles: deepFreeze([...state.projectiles].map(projectile => ({ ...projectile }))),
   });
 }
-function result(state: RunState, events: GameplayEvent[] = [], diagnostics: RuntimeDiagnostic[] = []): RunResult {
+function surviveResult(state: RunState, events: GameplayEvent[] = [], diagnostics: RuntimeDiagnostic[] = []): RunResult {
   return Object.freeze({ state, events: Object.freeze(events), diagnostics: Object.freeze(diagnostics), blocked: state.budgetExhausted });
 }
 type GameplayEvent = RunResult['events'][number];
@@ -104,10 +104,10 @@ export function createSurviveRun(input: unknown, inputContext: RunContext, input
   const entities = document.project.scene.entities;
   const guards = entities.filter(entity => entity.kind === 'guard');
   if (guards.length === 0) throw new DomainError('E_NO_THREAT', [{ code: 'E_NO_THREAT', path: '/project/scene/entities', message: 'survive 需要至少一个守卫' }]);
-  const state = freezeState({
+  const state = surviveFreezeState({
     document, context, options, tick: 0, status: 'running',
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
-    collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [], velocityY: 0, onGround: true,
+    collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [], velocityY: 0, onGround: true, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
     score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
@@ -115,15 +115,15 @@ export function createSurviveRun(input: unknown, inputContext: RunContext, input
     seconds: mechanics.seconds, guardCount: guards.length, speed: mechanics.speed,
     detectRadius: mechanics.detectRadius, bullets: mechanics.bullets,
   }, entities.map(entity => entity.id), 'before_move');
-  return result(state, [started]);
+  return surviveResult(state, [started]);
 }
 
-function moved(start: Point, dx: number, dy: number): Point {
+function surviveMoved(start: Point, dx: number, dy: number): Point {
   const x = start.x + dx, y = start.y + dy;
   finite(dx, dy, x, y);
   return { x: Math.min(940, Math.max(20, x)), y: Math.min(520, Math.max(20, y)) };
 }
-function at(positions: ReadonlyMap<string, Point>, id: string): Point {
+function surviveAt(positions: ReadonlyMap<string, Point>, id: string): Point {
   const point = positions.get(id);
   if (!point) throw new RuntimeFault('E_RUNTIME_STATE', 'Missing entity position');
   finite(point.x, point.y);
@@ -135,7 +135,7 @@ function outside(point: Point, margin: number): boolean {
 }
 
 export function stepSurvive(state: RunState, input: Direction): RunResult {
-  if (state.status !== 'running' || state.budgetExhausted) return result(state);
+  if (state.status !== 'running' || state.budgetExhausted) return surviveResult(state);
   const tick = state.tick + 1;
   const mechanics = mechanicsOf(state.document);
   const limitTicks = mechanics.seconds * 60;
@@ -160,19 +160,19 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
     };
 
     // 1) 玩家移动
-    const playerStart = at(before, player.id), norm = Math.sqrt(input.x * input.x + input.y * input.y);
+    const playerStart = surviveAt(before, player.id), norm = Math.sqrt(input.x * input.x + input.y * input.y);
     const playerStep = { x: norm === 0 ? 0 : input.x / norm * SURVIVE_PLAYER_SPEED / 60, y: norm === 0 ? 0 : input.y / norm * SURVIVE_PLAYER_SPEED / 60 };
-    positions.set(player.id, moved(playerStart, playerStep.x, playerStep.y));
-    const playerNow = at(positions, player.id);
+    positions.set(player.id, surviveMoved(playerStart, playerStep.x, playerStep.y));
+    const playerNow = surviveAt(positions, player.id);
 
     // 2) 守卫追逐
     for (const guard of guards) {
-      const guardStart = at(before, guard.id), dx = playerStart.x - guardStart.x, dy = playerStart.y - guardStart.y;
+      const guardStart = surviveAt(before, guard.id), dx = playerStart.x - guardStart.x, dy = playerStart.y - guardStart.y;
       const distanceSquared = dx * dx + dy * dy, detectSquared = mechanics.detectRadius ** 2;
       finite(dx, dy, distanceSquared, detectSquared);
       const isChasing = distanceSquared <= detectSquared, distance = Math.sqrt(distanceSquared);
       if (isChasing) chasing.add(guard.id);
-      positions.set(guard.id, isChasing && distance !== 0 ? moved(guardStart, dx / distance * mechanics.speed / 60, dy / distance * mechanics.speed / 60) : { ...guardStart });
+      positions.set(guard.id, isChasing && distance !== 0 ? surviveMoved(guardStart, dx / distance * mechanics.speed / 60, dy / distance * mechanics.speed / 60) : { ...guardStart });
     }
 
     // 3) 开枪：发射时刻由 tick 与守卫顺序决定（无随机）；瞄准点可带提前量
@@ -184,7 +184,7 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
         if (!shouldFire) continue;
         const aliveForGuard = projectiles.filter(projectile => projectile.ownerId === guard.id).length;
         if (aliveForGuard >= bullets.maxAlive) continue;
-        const from = at(positions, guard.id);
+        const from = surviveAt(positions, guard.id);
         const leadSeconds = bullets.leadTicks / 60;
         const targetX = playerNow.x + playerStep.x * (bullets.leadTicks === 0 ? 0 : leadSeconds * 60);
         const targetY = playerNow.y + playerStep.y * (bullets.leadTicks === 0 ? 0 : leadSeconds * 60);
@@ -220,7 +220,7 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
 
     // 5) 守卫接触
     const contacts = guards.map(guard => relativeSegmentContact(
-      player.id, guard.id, playerStart, playerNow, at(before, guard.id), at(positions, guard.id),
+      player.id, guard.id, playerStart, playerNow, surviveAt(before, guard.id), surviveAt(positions, guard.id),
       ENTITY_RADII.player + ENTITY_RADII.guard,
     )).filter((contact: ContactWitness) => contact.contacted);
     const caughtByEntityIds = contacts.map((contact: ContactWitness) => contact.entityIds[1]);
@@ -247,7 +247,7 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
     }
 
     const budgetExhausted = terminal === null && tick === state.options.maxTicks;
-    const next = freezeState({
+    const next = surviveFreezeState({
       ...state, tick, status: terminal === null ? 'running' : 'ended', positions,
       chasingGuardIds: chasing, projectiles, terminal,
       lastEventSequence: state.lastEventSequence + events.length,
@@ -263,9 +263,9 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
         positions: Object.fromEntries([...next.positions].map(([id, point]) => [id, { x: point.x, y: point.y }])),
         kind: 'runner_budget', actualValues: { code: 'E_RUNNER_BUDGET', maxTicks: state.options.maxTicks, faultInjection: state.options.faultInjection },
       }) as RuntimeDiagnostic;
-      return result(next, events, [diagnostic]);
+      return surviveResult(next, events, [diagnostic]);
     }
-    return result(next, events);
+    return surviveResult(next, events);
   } catch (error) {
     const code = error instanceof RuntimeFault ? error.code : 'E_RUNTIME_ASSERTION';
     const message = error instanceof RuntimeFault ? error.message : 'Runtime tick assertion failed';
@@ -278,6 +278,6 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
       positions: Object.fromEntries([...state.positions].map(([id, point]) => [id, { x: point.x, y: point.y }])),
       kind: 'run_fault', actualValues: { code, message, faultInjection: state.options.faultInjection },
     }) as RuntimeDiagnostic;
-    return result(freezeState({ ...state, status: 'fault', lastDiagnosticSequence: state.lastDiagnosticSequence + 1 }), [], [diagnostic]);
+    return surviveResult(surviveFreezeState({ ...state, status: 'fault', lastDiagnosticSequence: state.lastDiagnosticSequence + 1 }), [], [diagnostic]);
   }
 }

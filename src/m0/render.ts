@@ -89,8 +89,10 @@ const SURVIVE = DOC.runtimeVersion === 'survive@1' || DOC.runtimeVersion === 'su
 const SURVIVE_SECONDS = SURVIVE ? DOC.project.rules.survive.seconds : 0;
 const SHOOTER = DOC.runtimeVersion === 'survive-shooter@1';
 const PARKOUR = DOC.runtimeVersion === 'parkour@1';
+const DEFENSE = DOC.runtimeVersion === 'defense@1';
+const TOWERS = DEFENSE ? (DOC.project.scene.towers || []) : [];
 const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
-const stepTick = PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
+const stepTick = DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
 const ZOOM = 2;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
@@ -102,7 +104,15 @@ function rehydrate(snapshot) {
     document: DOC, context: snapshot.context, options: snapshot.options, tick: snapshot.tick, status: snapshot.status,
     positions, collectedIds: new Set(snapshot.collectedIds), chasingGuardIds: new Set(snapshot.chasingGuardIds),
     score: snapshot.score, terminal: snapshot.terminal, projectiles: snapshot.projectiles || [],
-    velocityY: snapshot.velocityY || 0, onGround: snapshot.onGround === true, lastEventSequence: snapshot.lastEventSequence,
+    velocityY: snapshot.velocityY || 0, onGround: snapshot.onGround === true,
+    hp: typeof snapshot.hp === 'number' ? snapshot.hp : 0,
+    wave: typeof snapshot.wave === 'number' ? snapshot.wave : 0,
+    enemies: Array.isArray(snapshot.enemies) ? snapshot.enemies.map(function (enemy) { return { id: enemy.id, x: enemy.x, y: enemy.y, hp: enemy.hp }; }) : [],
+    towerCooldowns: snapshot.towerCooldowns || {},
+    killedEnemies: typeof snapshot.killedEnemies === 'number' ? snapshot.killedEnemies : 0,
+    spawnedEnemies: typeof snapshot.spawnedEnemies === 'number' ? snapshot.spawnedEnemies : 0,
+    shotsFired: typeof snapshot.shotsFired === 'number' ? snapshot.shotsFired : 0,
+    lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
 }
@@ -398,9 +408,43 @@ function draw() {
       }
     }
   }
+  // 炮塔（作者布置）与敌人（运行时波次）
+  if (DEFENSE) {
+    for (const tower of TOWERS) {
+      ctx.fillStyle = COLORS_ART.metal || '#CBD5E1';
+      ctx.beginPath(); ctx.arc(tower.x, tower.y, 16, 0, TAU); ctx.fill();
+      ctx.fillStyle = COLORS_ART.edge || '#5B3A20';
+      ctx.beginPath(); ctx.arc(tower.x, tower.y, 10, 0, TAU); ctx.fill();
+      ctx.fillStyle = COLORS_ART.straw || '#E8B44A';
+      ctx.fillRect(tower.x - 3, tower.y - 20, 6, 14);
+    }
+    for (const enemy of state.enemies) {
+      ctx.fillStyle = COLORS_ART.rosette || '#6B3410';
+      ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 14, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#F87171';
+      ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 10, 0, TAU); ctx.fill();
+      const total = DOC.project.rules.defend.enemyHp;
+      const ratio = Math.max(0, Math.min(1, enemy.hp / total));
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(enemy.x - 14, enemy.y - 24, 28, 4);
+      ctx.fillStyle = '#22C55E';
+      ctx.fillRect(enemy.x - 14, enemy.y - 24, 28 * ratio, 4);
+    }
+  }
   if (hitFlash > 0) hitFlash -= 1;
   const elapsed = state.tick / 60;
   const terminalText = state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason);
+  if (DEFENSE) {
+    const rules = DOC.project.rules.defend;
+    hud.textContent = '血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
+      ' · 第 ' + Math.max(1, Math.min(rules.waves, state.wave)) + ' / ' + rules.waves + ' 波' +
+      ' · 击杀 ' + state.killedEnemies + ' / ' + (rules.waves * rules.enemiesPerWave) +
+      (paused ? ' · 已暂停' : '') + terminalText;
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
+    return;
+  }
   if (PARKOUR) {
     const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
     const point = player ? state.positions.get(player.id) : null;
@@ -429,6 +473,16 @@ const WIN_REASONS = ['win', 'survived', 'goal'];
 function resultSummary() {
   const terminal = state.terminal;
   const seconds = (state.tick / 60).toFixed(1);
+  if (DEFENSE) {
+    const rules = DOC.project.rules.defend;
+    const cleared = terminal.reason === 'cleared';
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: (cleared ? '守住 ' + rules.waves + ' 波敌人' : '在第 ' + state.wave + ' 波倒下了') +
+        ' · 击杀 ' + state.killedEnemies + ' 个 · 剩余血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
+        ' · 用时 ' + seconds + ' 秒',
+    };
+  }
   if (PARKOUR) {
     const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
     const point = player ? state.positions.get(player.id) : null;

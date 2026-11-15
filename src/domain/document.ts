@@ -41,6 +41,16 @@ export function validateDocument(input: unknown): DocumentValidation {
     if (rules.goal.targetScore > rules.rewards.highValue * counts.high + rules.rewards.normalValue * counts.normal && counts.normal + counts.high === 0) {
       // 无奖励时目标分必然不可达，交给 playability 报 E_NO_REWARD
     }
+  } else if (doc.runtimeVersion === 'defense@1') {
+    const scene = doc.project.scene as { towers?: { id: string; x: number; y: number }[] };
+    const towers = scene.towers ?? [];
+    if (towers.length === 0) add('E_NO_TOWER', '/project/scene/towers', 'defense 至少需要一座炮塔');
+    const towerIds = new Set<string>();
+    for (const [index, tower] of towers.entries()) {
+      if (towerIds.has(tower.id)) add('E_DUPLICATE_ID', `/project/scene/towers/${index}/id`, 'Tower ID must be unique');
+      towerIds.add(tower.id);
+    }
+    if (counts.guard + counts.normal + counts.high > 0) add('E_DEFENSE_ENTITIES', '/project/scene/entities', 'defense 只允许玩家实体');
   } else if (doc.runtimeVersion === 'parkour@1') {
     const scene = doc.project.scene as { platforms?: { id: string; x: number; y: number; w: number; h: number }[] };
     const platforms = scene.platforms ?? [];
@@ -76,6 +86,11 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
   const { entities } = valid.document.project.scene;
   const errors: ValidationError[] = [];
   let totalScore = 0, rewardCount = 0;
+  if (valid.document.runtimeVersion === 'defense@1') {
+    const towers = (valid.document.project.scene as { towers?: unknown[] }).towers ?? [];
+    if (towers.length === 0) errors.push({ code: 'E_NO_TOWER', path: '/project/scene/towers', message: '守卫战至少需要一座炮塔' });
+    return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
+  }
   if (valid.document.runtimeVersion === 'parkour@1') {
     const platforms = (valid.document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     if (platforms.length === 0) errors.push({ code: 'E_NO_PLATFORM', path: '/project/scene/platforms', message: '跑酷至少需要一个平台' });

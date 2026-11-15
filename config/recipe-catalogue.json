@@ -71,7 +71,9 @@
       "RCP-SHOOTER": 7,
       "RCP-SHOOTER-HARD": 10,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 6,
+      "RCP-DEFENSE-HARD": 9
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -84,7 +86,9 @@
       "RCP-SHOOTER": 1,
       "RCP-SHOOTER-HARD": 0,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 2,
+      "RCP-DEFENSE-HARD": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -97,7 +101,9 @@
       "RCP-SHOOTER": 9,
       "RCP-SHOOTER-HARD": 10,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 2,
+      "RCP-DEFENSE-HARD": 1
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -110,7 +116,9 @@
       "RCP-SHOOTER": 0,
       "RCP-SHOOTER-HARD": 0,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 0,
+      "RCP-DEFENSE-HARD": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -123,7 +131,9 @@
       "RCP-SHOOTER": 4,
       "RCP-SHOOTER-HARD": 6,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 5,
+      "RCP-DEFENSE-HARD": 8
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -136,7 +146,9 @@
       "RCP-SHOOTER": 0,
       "RCP-SHOOTER-HARD": 0,
       "RCP-PARKOUR": 0,
-      "RCP-PARKOUR-GAP": 0
+      "RCP-PARKOUR-GAP": 0,
+      "RCP-DEFENSE": 0,
+      "RCP-DEFENSE-HARD": 0
     }
   },
   "tieBreak": [
@@ -1463,6 +1475,172 @@
             "y": 300,
             "w": 180,
             "h": 24
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-DEFENSE",
+      "name": "守卫战",
+      "stableOrder": 11,
+      "runtimeVersion": "defense@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "defense@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "defend": {
+            "waves": 3,
+            "enemiesPerWave": 4,
+            "enemyHp": 3,
+            "enemySpeed": 60,
+            "spawnIntervalTicks": 45,
+            "hp": 5,
+            "tower": {
+              "damage": 1,
+              "range": 220,
+              "cooldownTicks": 45,
+              "projectileSpeed": 420
+            }
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 270
+          }
+        ],
+        "towers": [
+          {
+            "id": "t1",
+            "x": 300,
+            "y": 270
+          },
+          {
+            "id": "t2",
+            "x": 660,
+            "y": 270
+          },
+          {
+            "id": "t3",
+            "x": 480,
+            "y": 120
+          },
+          {
+            "id": "t4",
+            "x": 480,
+            "y": 420
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-DEFENSE-HARD",
+      "name": "守卫战·虫潮",
+      "stableOrder": 12,
+      "runtimeVersion": "defense@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "defense@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "defend": {
+            "waves": 5,
+            "enemiesPerWave": 6,
+            "enemyHp": 4,
+            "enemySpeed": 90,
+            "spawnIntervalTicks": 30,
+            "hp": 3,
+            "tower": {
+              "damage": 1,
+              "range": 200,
+              "cooldownTicks": 30,
+              "projectileSpeed": 480
+            }
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 270
+          }
+        ],
+        "towers": [
+          {
+            "id": "t1",
+            "x": 240,
+            "y": 180
+          },
+          {
+            "id": "t2",
+            "x": 240,
+            "y": 360
+          },
+          {
+            "id": "t3",
+            "x": 720,
+            "y": 180
+          },
+          {
+            "id": "t4",
+            "x": 720,
+            "y": 360
+          },
+          {
+            "id": "t5",
+            "x": 480,
+            "y": 90
+          },
+          {
+            "id": "t6",
+            "x": 480,
+            "y": 450
           }
         ]
       }

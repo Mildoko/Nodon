@@ -41,7 +41,8 @@ export function placeEntities(catalogue: Catalogue, layoutId: string, counts: Re
 
 export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, options: DefaultDocumentOptions = {}): Document {
   const { counts, rules, layoutStrategyId } = recipe.defaults;
-  const entities = recipe.runtimeVersion === 'parkour@1'
+  const useOwnEntities = recipe.runtimeVersion === 'parkour@1' || recipe.runtimeVersion === 'defense@1';
+  const entities = useOwnEntities
     ? (recipe.defaults.entities.map(entity => ({ ...entity })) as Entity[])
     : placeEntities(catalogue, layoutStrategyId, counts);
   const scene = {
@@ -50,6 +51,7 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
     height: catalogue.world.height,
     entities,
     ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms.map(platform => ({ ...platform })) }),
+    ...(recipe.defaults.towers === undefined ? {} : { towers: recipe.defaults.towers.map(tower => ({ ...tower })) }),
   };
   const draft = {
     formatVersion: catalogue.formatVersion,

@@ -22,6 +22,8 @@ export interface RecipeDefaults {
   readonly rules: AnyRules;
   readonly layoutStrategyId: string;
   readonly entities: readonly { readonly id: string; readonly kind: EntityKind; readonly x: number; readonly y: number }[];
+  /** defense 才有的炮塔列表 */
+  readonly towers?: readonly { readonly id: string; readonly x: number; readonly y: number }[];
   /** parkour 才有的平台列表 */
   readonly platforms?: readonly { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
 }
@@ -106,12 +108,13 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   if (input === null || typeof input !== 'object') fail('catalogue must be an object');
   const c = input as Catalogue;
   if (c.catalogueVersion !== 'collect-chase-recipes@1-m0') fail(`unexpected catalogueVersion ${String(c.catalogueVersion)}`);
-  if (c.recipes.length !== 11) fail(`recipes must be 11（5 收集 + 2 生存 + 2 开枪 + 2 跑酷），got ${c.recipes.length}`);
+  if (c.recipes.length !== 13) fail(`recipes must be 13（5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战），got ${c.recipes.length}`);
   const collectIds = c.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').map(recipe => recipe.recipeId);
   if (collectIds.length !== 5) fail(`collect-chase 配方必须是 5 个，got ${collectIds.length}`);
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length !== 2) fail('survive 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length !== 2) fail('survive-shooter 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'parkour@1').length !== 2) fail('parkour 配方必须是 2 个');
+  if (c.recipes.filter(recipe => recipe.runtimeVersion === 'defense@1').length !== 2) fail('defense 配方必须是 2 个');
   if (c.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length !== 2) fail('survive-shooter 配方必须是 2 个');
   if (c.modifiers.length !== 7) fail(`modifiers must be 7, got ${c.modifiers.length}`);
   if (c.layouts.length !== 4) fail(`layouts must be 4, got ${c.layouts.length}`);
@@ -123,7 +126,10 @@ export function assertCatalogueShape(input: unknown): asserts input is Catalogue
   for (const recipe of c.recipes) {
     if (!layoutIds.has(recipe.defaults.layoutStrategyId)) fail(`${recipe.recipeId} references unknown layout`);
     if (recipe.runtimeVersion !== recipe.defaults.runtimeVersion) fail(`${recipe.recipeId} runtimeVersion 与 defaults 不一致`);
-    if (recipe.runtimeVersion === 'parkour@1') {
+    if (recipe.runtimeVersion === 'defense@1') {
+      if (!('defend' in recipe.defaults.rules)) fail(`${recipe.recipeId} defense 规则缺少 defend 字段`);
+      if ((recipe.defaults.towers ?? []).length === 0) fail(`${recipe.recipeId} defense 至少需要一座炮塔`);
+    } else if (recipe.runtimeVersion === 'parkour@1') {
       if (!('parkour' in recipe.defaults.rules)) fail(`${recipe.recipeId} parkour 规则缺少 parkour 字段`);
       if ((recipe.defaults.platforms ?? []).length === 0) fail(`${recipe.recipeId} parkour 至少需要一个平台`);
       if (recipe.defaults.counts.guard + recipe.defaults.counts.normal + recipe.defaults.counts.high > 0) {

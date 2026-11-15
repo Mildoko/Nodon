@@ -46,6 +46,19 @@ export const parkourRulesSchema = object({
   }),
 });
 const parkourSceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: { type: 'array', minItems: 1, maxItems: 18, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }) }, platforms: { type: 'array', minItems: 1, maxItems: 40, items: platformSchema } });
+export const defenseRulesSchema = object({
+  defend: object({
+    waves: integer(1, 20),
+    enemiesPerWave: integer(1, 12),
+    enemyHp: integer(1, 20),
+    enemySpeed: integer(40, 200, 10),
+    spawnIntervalTicks: integer(15, 180, 5),
+    hp: integer(1, 10),
+    tower: object({ damage: integer(1, 10), range: integer(80, 420, 10), cooldownTicks: integer(15, 240, 5), projectileSpeed: integer(120, 720, 20) }),
+  }),
+});
+const towerSchema = object({ id: idSchema, x: integer(20, 940, 10), y: integer(20, 520, 10) });
+const defenseSceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: { type: 'array', minItems: 1, maxItems: 4, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }) }, towers: { type: 'array', minItems: 1, maxItems: 12, items: towerSchema } });
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -57,6 +70,10 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'defense@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: defenseSceneSchema, rules: defenseRulesSchema }),
+  }),
   object({
     formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'parkour@1' }, catalogVersion: { const: 'workshop-core@1' },
     project: object({ ...projectBase, scene: parkourSceneSchema, rules: parkourRulesSchema }),

@@ -1,6 +1,7 @@
 export * from './types.js';
 export { createSurviveRun, stepSurvive, SURVIVE_MAX_TICKS, isSurviveRuntime, mechanicsOf } from './survive.js';
 export { createParkourRun, stepParkour, PARKOUR_MAX_TICKS, parkourMechanics, parkourPlatforms } from './parkour.js';
+export { createDefenseRun, stepDefense, DEFENSE_MAX_TICKS, defenseRules, defenseTowers } from './defense.js';
 export { relativeSegmentContact, RuntimeFault } from './geometry.js';
 export { createRun, stepRun, pauseRun, resumeRun, invalidateRun, snapshotRun,
   FIXED_DT, PLAYER_SPEED, PRODUCTION_EVENT_BUDGET, PRODUCTION_MAX_TICKS, RUNTIME_VERSIONS } from './runtime.js';
@@ -8,6 +9,7 @@ export { createRun, stepRun, pauseRun, resumeRun, invalidateRun, snapshotRun,
 import { createRun, stepRun } from './runtime.js';
 import { createSurviveRun, stepSurvive } from './survive.js';
 import { createParkourRun, stepParkour } from './parkour.js';
+import { createDefenseRun, stepDefense } from './defense.js';
 import type { Direction, RunContext, RunOptions, RunResult, RunState } from './types.js';
 
 /** 按文档的 runtimeVersion 选实现——新增玩法族时只在这里加一行。 */
@@ -15,11 +17,13 @@ export function createRunAny(input: unknown, context: RunContext, options?: RunO
   const version = (input as { runtimeVersion?: unknown }).runtimeVersion;
   if (version === 'survive@1' || version === 'survive-shooter@1') return createSurviveRun(input, context, options);
   if (version === 'parkour@1') return createParkourRun(input, context, options);
+  if (version === 'defense@1') return createDefenseRun(input, context, options);
   if (version === 'collect-chase@1') return createRun(input, context, options);
   throw new Error(`E_RUNTIME_UNKNOWN ${String(version)}`);
 }
 export function stepRunAny(state: RunState, direction: Direction): RunResult {
   const version = state.document.runtimeVersion;
   if (version === 'parkour@1') return stepParkour(state, direction);
+  if (version === 'defense@1') return stepDefense(state, direction);
   return version === 'survive@1' || version === 'survive-shooter@1' ? stepSurvive(state, direction) : stepRun(state, direction);
 }

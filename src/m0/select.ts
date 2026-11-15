@@ -112,6 +112,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
 
   // 玩法族：明确说"生存"就只选 survive 配方；其余情况只在 collect-chase 里选
     const modeMatches = (recipe: Recipe): boolean => {
+    if (brief.mode === 'defense') return recipe.runtimeVersion === 'defense@1';
     if (brief.mode === 'parkour') return recipe.runtimeVersion === 'parkour@1';
     if (brief.mode === 'shooter') return recipe.runtimeVersion === 'survive-shooter@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
@@ -120,6 +121,15 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   let surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
     && rewardSourceSatisfied(recipe, brief));
+  // 守卫战难度：说"虫潮/很多/更难"时选更难的那份
+  const defenseHarder = brief.mode === 'defense' && /(虫潮|很多|更多|更难|海量|密集)/.test(brief.text);
+  if (defenseHarder) {
+    const defenseOnly = surviving.filter(recipe => recipe.runtimeVersion === 'defense@1');
+    if (defenseOnly.length > 1) {
+      const hardest = Math.max(...defenseOnly.map(recipe => recipe.stableOrder));
+      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'defense@1' || recipe.stableOrder === hardest);
+    }
+  }
   // 跑酷难度：明确说"断桥/悬空/更难"时选更难的那份（stableOrder 最大的跑酷配方）
   const parkourHarder = brief.mode === 'parkour' && /(断桥|悬空|更难|更险|空档)/.test(brief.text);
   if (parkourHarder) {

@@ -23,17 +23,18 @@ test('T1-01 目录形状与版本冻结', () => {
   assertCatalogueShape(catalogue);
   assert.equal(catalogue.catalogueVersion, 'collect-chase-recipes@1-m0');
   assert.equal(catalogue.runtimeVersion, 'collect-chase@1');
-  assert.equal(catalogue.recipes.length, 11, '5 收集 + 2 生存 + 2 开枪 + 2 跑酷');
+  assert.equal(catalogue.recipes.length, 13, '5 收集 + 2 生存 + 2 开枪 + 2 跑酷 + 2 守卫战');
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').length, 5);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length, 2);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'parkour@1').length, 2);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'defense@1').length, 2);
   assert.equal(catalogue.modifiers.length, 7);
   assert.equal(catalogue.layouts.length, 4);
   assert.equal(catalogue.cases.length, 53);
   assert.deepEqual(catalogue.recipes.map(r => r.recipeId),
-    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP']);
-  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD', 'RCP-PARKOUR', 'RCP-PARKOUR-GAP', 'RCP-DEFENSE', 'RCP-DEFENSE-HARD']);
+  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
 
 test('T1-02 目录半径/世界与 domain 实际实现一致（防漂移）', () => {
@@ -78,7 +79,7 @@ test('T1-03 五个配方默认值与 P03 §2 逐字段一致', () => {
   }
 });
 
-test('T1-04 七个默认作品（5 收集 + 2 生存）通过现有 assertDocument 且可玩', () => {
+test('T1-04 全部配方默认作品都通过 assertDocument 且可玩', () => {
   for (const recipe of catalogue.recipes) {
     const document = buildDefaultDocument(catalogue, recipe);
     assert.match(document.project.semanticHash, /^sha256:[0-9a-f]{64}$/);
@@ -91,12 +92,16 @@ test('T1-04 七个默认作品（5 收集 + 2 生存）通过现有 assertDocume
       assert.ok(playability.totalScore >= document.project.rules.goal.targetScore,
         `${recipe.recipeId} goal ${document.project.rules.goal.targetScore} > total ${playability.totalScore}`);
     } else {
-      if (document.runtimeVersion !== 'parkour@1') assert.equal(document.project.rules.survive.seconds >= 10, true, `${recipe.recipeId} 生存秒数`);
-      if (document.runtimeVersion !== 'parkour@1') assert.equal(document.project.scene.entities.some(entity => entity.kind === 'guard'), true, `${recipe.recipeId} 必须有守卫`);
+      if (document.runtimeVersion !== 'parkour@1' && document.runtimeVersion !== 'defense@1') assert.equal((document.project.rules as { survive: { seconds: number } }).survive.seconds >= 10, true, `${recipe.recipeId} 生存秒数`);
+      if (document.runtimeVersion !== 'parkour@1' && document.runtimeVersion !== 'defense@1') {
+        assert.equal(document.project.scene.entities.some(entity => entity.kind === 'guard'), true, `${recipe.recipeId} 必须有守卫`);
+      }
     }
     const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<EntityKind, number>;
     for (const entity of document.project.scene.entities) counts[entity.kind]++;
-    if (recipe.runtimeVersion !== 'parkour@1') assert.deepEqual(counts, { ...recipe.defaults.counts }, `${recipe.recipeId} entity counts`);
+    if (recipe.runtimeVersion !== 'parkour@1' && recipe.runtimeVersion !== 'defense@1') {
+      assert.deepEqual(counts, { ...recipe.defaults.counts }, `${recipe.recipeId} entity counts`);
+    }
     // 摘要稳定：同配方两次构建必须同 hash
     assert.equal(buildDefaultDocument(catalogue, recipe).project.semanticHash, document.project.semanticHash);
   }

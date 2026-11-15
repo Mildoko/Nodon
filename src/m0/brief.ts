@@ -17,7 +17,7 @@ export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
-  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'unknown';
+  readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   readonly goal?: number;
@@ -173,9 +173,23 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   const authorized = text.length > 0 && !GREETING.test(text);
   const ambiguities: string[] = [];
 
+  // ---- 玩法族意图（守卫战 / 跑酷 / 开枪 / 生存）----
+  const defenseIntent = /(塔防|守卫战|防守|炮塔|保卫|守住|活过.{0,3}波|敌人波次)/.test(text);
+  const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
+  const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
+  const surviveIntent = /(生存|活下去|活下来|活够|坚持|撑住|不被抓|别被抓|活过)/.test(text)
+    || /(躲|逃)[^，。]{0,6}(d+|[一二两三四五六七八九十]+)s*秒/.test(text);
+  const surviveSecondsMatch = text.match(new RegExp(String.raw`(?:坚持|活够|活|生存|撑住|躲|逃)[^0-9一二两三四五六七八九十]{0,4}${NUM}s*秒`));
+  const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
+  const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
+  const mode: Brief['mode'] = defenseIntent ? 'defense' : parkourIntent ? 'parkour'
+    : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
+  // 跑酷 / 守卫战 里没有「守卫」实体
+  const guardlessMode = mode === 'parkour' || mode === 'defense';
+
+
 
   // ---- 机制极性与不支持项（逐句判定） ----
-  const parkourIntent = /(跑酷|平台|过关|到达终点|断桥|跳到|跳上|跳过)/.test(text);
   const required: string[] = [];
   const forbidden: string[] = [];
   const optional: string[] = [];
@@ -320,9 +334,9 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   // 「不是没有守卫 / 不是不要守卫」= 双否定，等于要守卫
   const guardDoubleNegated = /(不是没有守卫|不是不要守卫|不是不加守卫|不是不需要守卫)/.test(text);
   const guardAbsent = !guardDoubleNegated && (guardZero || guardCountSuffixNegated);
-  const exactGuard = guardCount ?? (guardAbsent || noFail ? 0 : undefined);
+  const exactGuard = guardlessMode ? undefined : (guardCount ?? (guardAbsent || noFail ? 0 : undefined));
   const contradictoryGuard = guardAbsent && guardCount !== null && guardCount > 0 && positiveGuardless === null;
-  const requiresGuard = guardDoubleNegated || (!guardAbsent && (guardMentioned || guardImplied));
+  const requiresGuard = guardlessMode ? false : (guardDoubleNegated || (!guardAbsent && (guardMentioned || guardImplied)));
 
   // ---- 位置（逐句） ----
   const positions: BriefPosition[] = [];
@@ -335,15 +349,6 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   for (const match of text.matchAll(/(p|[nhg]\d+)\s*(?:与|和|跟)\s*(p|[nhg]\d+)\s*的?位置/g)) {
     swaps.push([match[1] as string, match[2] as string] as const);
   }
-
-  // ---- 玩法族：生存意图 ----
-  const surviveIntent = /(生存|活下去|活下来|活够|坚持|撑住|不被抓|别被抓|活过)/.test(text)
-    || /(躲|逃)[^，。]{0,6}(\d+|[一二两三四五六七八九十]+)\s*秒/.test(text);
-  const surviveSecondsMatch = text.match(new RegExp(String.raw`(?:坚持|活够|活|生存|撑住|躲|逃)[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*秒`));
-  const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
-  const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
-  const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
-  const mode: Brief['mode'] = parkourIntent ? 'parkour' : shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
 
   // ---- 软偏好（逐句、跳过否定） ----
   const softTags: SoftTag[] = [];
@@ -421,6 +426,11 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     requiredActiveKinds.push('normal');
   }
   if (requiresGuard) requiredActiveKinds.push('guard');
+  if (guardlessMode) {
+    for (let index = requiredActiveKinds.length - 1; index >= 0; index -= 1) {
+      if (requiredActiveKinds[index] === 'guard') requiredActiveKinds.splice(index, 1);
+    }
+  }
 
   const forbiddenKinds: ('guard' | 'normal' | 'high')[] = [];
   for (const [kind, pattern] of [['high', /(特别|高分)/], ['normal', /普通/]] as const) {

@@ -4,7 +4,10 @@ export interface Scene { worldId: 'rect_960_540'; width: 960; height: 540; entit
 /** 跑酷用的矩形平台（只属于 parkour@1 的场景） */
 export interface Platform { id: string; x: number; y: number; w: number; h: number }
 export interface ParkourScene extends Scene { platforms: Platform[] }
-export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1';
+/** 守卫战里的炮塔（作者布置，运行时自动开火） */
+export interface Tower { id: string; x: number; y: number }
+export interface DefenseScene extends Scene { towers: Tower[] }
+export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1';
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
@@ -38,12 +41,24 @@ export interface ParkourRules {
     timeLimitTicks: number; // 0 = 不限时
   };
 }
+/** 守卫战（defense@1）：作者放炮塔，玩家操控英雄活过 N 波敌人 */
+export interface DefenseRules {
+  defend: {
+    waves: number;
+    enemiesPerWave: number;
+    enemyHp: number;
+    enemySpeed: number;
+    spawnIntervalTicks: number;
+    hp: number;
+    tower: { damage: number; range: number; cooldownTicks: number; projectileSpeed: number };
+  };
+}
 export interface ShooterRules {
   survive: { seconds: number };
   guards: { speed: number; detectRadius: number };
   bullets: BulletRules;
 }
-export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules;
+export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules;
 export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
@@ -58,6 +73,10 @@ export interface SurviveDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'survive@1'; catalogVersion: 'workshop-core@1';
   project: ProjectBase & { rules: SurviveRules };
 }
+export interface DefenseDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'defense@1'; catalogVersion: 'workshop-core@1';
+  project: Omit<ProjectBase, 'scene'> & { scene: DefenseScene; rules: DefenseRules };
+}
 export interface ParkourDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'parkour@1'; catalogVersion: 'workshop-core@1';
   project: Omit<ProjectBase, 'scene'> & { scene: ParkourScene; rules: ParkourRules };
@@ -67,7 +86,7 @@ export interface ShooterDocument {
   project: ProjectBase & { rules: ShooterRules };
 }
 /** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
-export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument;
+export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument;
 export const isCollectChase = (document: Document): document is CollectChaseDocument =>
   document.runtimeVersion === 'collect-chase@1';
 export const isSurvive = (document: Document): document is SurviveDocument =>
@@ -75,6 +94,8 @@ export const isSurvive = (document: Document): document is SurviveDocument =>
 export const isShooter = (document: Document): document is ShooterDocument =>
   document.runtimeVersion === 'survive-shooter@1';
 /** 生存族（含开枪版）共用同一套状态机 */
+export const isDefense = (document: Document): document is DefenseDocument =>
+  document.runtimeVersion === 'defense@1';
 export const isParkour = (document: Document): document is ParkourDocument =>
   document.runtimeVersion === 'parkour@1';
 export const isSurviveFamily = (document: Document): boolean =>

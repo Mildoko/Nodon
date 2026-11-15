@@ -55,6 +55,7 @@ const layouts = [
 ];
 
 const PARKOUR = 'parkour@1';
+const DEFENSE = 'defense@1';
 const CHASE = 'collect-chase@1';
 const SURVIVE = 'survive@1';
 const SHOOTER = 'survive-shooter@1';
@@ -188,6 +189,39 @@ const recipes = [
       layoutStrategyId: 'LP-OPEN',
     },
   },
+  // ---- 第五个玩法族：守卫战（作者放炮塔，玩家活过 N 波）----
+  {
+    recipeId: 'RCP-DEFENSE', name: '守卫战', stableOrder: 11, runtimeVersion: DEFENSE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { defend: { waves: 3, enemiesPerWave: 4, enemyHp: 3, enemySpeed: 60, spawnIntervalTicks: 45, hp: 5, tower: { damage: 1, range: 220, cooldownTicks: 45, projectileSpeed: 420 } } },
+      towers: [
+        { id: 't1', x: 300, y: 270 },
+        { id: 't2', x: 660, y: 270 },
+        { id: 't3', x: 480, y: 120 },
+        { id: 't4', x: 480, y: 420 },
+      ],
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-DEFENSE-HARD', name: '守卫战·虫潮', stableOrder: 12, runtimeVersion: DEFENSE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { defend: { waves: 5, enemiesPerWave: 6, enemyHp: 4, enemySpeed: 90, spawnIntervalTicks: 30, hp: 3, tower: { damage: 1, range: 200, cooldownTicks: 30, projectileSpeed: 480 } } },
+      towers: [
+        { id: 't1', x: 240, y: 180 },
+        { id: 't2', x: 240, y: 360 },
+        { id: 't3', x: 720, y: 180 },
+        { id: 't4', x: 720, y: 360 },
+        { id: 't5', x: 480, y: 90 },
+        { id: 't6', x: 480, y: 450 },
+      ],
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
 ];
 
 const modifiers = [
@@ -210,6 +244,8 @@ const softWeights = {
 };
 // 新配方自动补 0，再显式给开枪玩法填权重（避免每加一个配方都要手改六行）
 const EXTRA_WEIGHTS = {
+  'RCP-DEFENSE': { adventure: 6, relaxed: 2, dodge: 2, high_rewards: 0, rhythm: 5, open_route: 0 },
+  'RCP-DEFENSE-HARD': { adventure: 9, relaxed: 0, dodge: 1, high_rewards: 0, rhythm: 8, open_route: 0 },
   'RCP-SHOOTER': { adventure: 7, relaxed: 1, dodge: 9, high_rewards: 0, rhythm: 4, open_route: 0 },
   'RCP-SHOOTER-HARD': { adventure: 10, relaxed: 0, dodge: 10, high_rewards: 0, rhythm: 6, open_route: 0 },
 };
@@ -315,7 +351,15 @@ for (const recipe of recipes) {
     if (kind === 'player' || !layout) continue;
     if (layout.anchors[kind].length < count) problems.push(`${recipe.recipeId} ${kind} 锚点不足 (${layout.anchors[kind].length} < ${count})`);
   }
-  if (recipe.runtimeVersion === 'parkour@1') {
+  if (recipe.runtimeVersion === 'defense@1') {
+    const defend = recipe.defaults.rules.defend;
+    if (!defend) problems.push(recipe.recipeId + ' defense 规则缺失');
+    const towers = recipe.defaults.towers ?? [];
+    if (towers.length === 0) problems.push(recipe.recipeId + ' defense 至少需要一座炮塔');
+    for (const tower of towers) {
+      if (![tower.x, tower.y].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 炮塔坐标非整数 ' + tower.id);
+    }
+  } else if (recipe.runtimeVersion === 'parkour@1') {
     const parkour = recipe.defaults.rules.parkour;
     if (!parkour) problems.push(recipe.recipeId + ' parkour 规则缺失');
     const platforms = recipe.defaults.platforms ?? [];
@@ -371,6 +415,9 @@ for (const recipe of recipes) {
     }
   }
   // 跑酷：玩家站在「最靠下、最靠左」那块平台的左端上方（与 materializeParkour 同一规则）
+  if (recipe.runtimeVersion === 'defense@1') {
+    entities = [{ id: 'p', kind: 'player', x: 480, y: 270 }];
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
     const startPlatform = plats[0];
@@ -387,6 +434,7 @@ for (const recipe of recipes) {
     layoutStrategyId: recipe.defaults.layoutStrategyId,
     entities,
     ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms }),
+    ...(recipe.defaults.towers === undefined ? {} : { towers: recipe.defaults.towers }),
   };
 }
 
