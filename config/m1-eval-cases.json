@@ -1,0 +1,24 @@
+{
+  "version": "m1-eval@1",
+  "note": "M1 模型 phase 的冻结评测集：同一批中文需求，比较不同模型（远端/本地）的 schema 合规率、玩法族命中率、关键字段正确率与延迟。expect 里只写模型该决定的东西（玩法族与显式数值），实现细节不在此断言。",
+  "cases": [
+    { "id": "E01", "text": "做一个猫追老鼠的游戏，别太难", "expect": { "mode": "survive" } },
+    { "id": "E02", "text": "我要躲开守卫，坚持30秒就赢", "expect": { "mode": "survive", "seconds": 30 } },
+    { "id": "E03", "text": "收集糖果，拿到10分就过关", "expect": { "mode": "collect", "goal": 10 } },
+    { "id": "E04", "text": "做一个收集游戏，30秒内完成，别太难", "expect": { "mode": "collect", "timerLimit": 30 } },
+    { "id": "E05", "text": "守卫会开枪打我，我要活20秒", "expect": { "mode": "shooter", "seconds": 20 } },
+    { "id": "E06", "text": "躲避子弹，坚持45秒", "expect": { "mode": "shooter", "seconds": 45 } },
+    { "id": "E07", "text": "跳平台跑到终点", "expect": { "mode": "parkour" } },
+    { "id": "E08", "text": "断桥跳跃，越难越好", "expect": { "mode": "parkour" } },
+    { "id": "E09", "text": "放几个炮塔守住，敌人来五波", "expect": { "mode": "defense", "waves": 5 } },
+    { "id": "E10", "text": "塔防游戏，敌人很多很密集", "expect": { "mode": "defense" } },
+    { "id": "E11", "text": "做一个带墙壁和迷宫的收集游戏", "expect": { "mode": "collect", "unsupported": "walls" } },
+    { "id": "E12", "text": "守卫要巡逻，我来绕过去", "expect": { "mode": "collect", "unsupported": "patrol" } },
+    { "id": "E13", "text": "做多人联网对战", "expect": { "mode": "unknown", "unsupported": "network" } },
+    { "id": "E14", "text": "能公开发布到社区吗", "expect": { "mode": "unknown", "unsupported": "publish" } },
+    { "id": "E15", "text": "来个好玩的", "expect": { "mode": "unknown", "clarify": true } },
+    { "id": "E16", "text": "帮我优化一下", "expect": { "mode": "unknown", "clarify": true } },
+    { "id": "E17", "text": "收集橘子，目标6分，两个守卫追我，不限时", "expect": { "mode": "collect", "goal": 6, "counts": { "guard": 2 }, "timerEnabled": false } },
+    { "id": "E18", "text": "限时60秒的收集游戏，不要守卫", "expect": { "mode": "collect", "timerLimit": 60, "counts": { "guard": 0 } } }
+  ]
+}

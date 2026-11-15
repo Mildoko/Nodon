@@ -63,7 +63,8 @@ const sequentialSchema = {
     softTags: { type: 'array', maxItems: 6, uniqueItems: true,
       items: { enum: ['adventure', 'relaxed', 'dodge', 'high_rewards', 'rhythm', 'open_route'] } },
     presentation: object({ themeId: { enum: ['theme_snack', 'theme_r0_contrast'] } }),
-    unsupported: { type: 'string', minLength: 1, maxLength: 60 },
+    // 必须是受控枚举：自由文本会让程序无法归类、也无法对应到既有 reasonCode
+    unsupported: { enum: ['walls', 'physics', 'network', 'publish', 'asset_upload', 'script', 'patrol', 'other'] },
     clarify: { type: 'string', minLength: 1, maxLength: 120 },
   },
 } as const;
@@ -119,7 +120,8 @@ export function promptContract(): string {
     '规则：',
     '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），unknown=无法归类',
     '- 只有作者明确说出的数值才填；没说的不要猜，交给程序补默认',
-    '- 明确禁止的机制、平台做不到的机制，用 unsupported 写短语（如 "walls"、"patrol"、"publish"）',
+    '- 只有「平台根本不支持」的能力才用 unsupported，取值只能是：walls(墙/迷宫) / physics(物理) / network(联网) / publish(发布社区) / asset_upload(上传素材) / script(写代码) / patrol(巡逻) / other',
+    '- 作者说「不要X」是硬约束（「不要守卫」→ counts.guard=0；「不限时」→ timerEnabled=false），绝不能用 unsupported 表达',
     '- 未指定的数量/分值/布局/刷新节奏由平台按默认补全，**不要**为此澄清',
     '- 只有两种情况才 clarify：会改变玩法族的歧义，或作者的要求互相冲突',
     '- 作者说"越难越好/更难"时选更难的配方（不要 clarify）',

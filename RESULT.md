@@ -224,6 +224,32 @@ npm run m1:demo -- "放几个炮塔守住，敌人来五波" out/defense.html
 
 **模型侧的一个坑**：该模型带 reasoning，`max_tokens: 400` 会把预算全花在思考上、`content` 返回空串；改为 1200 后稳定。
 
+## M1.1 · 模型评测台 + unsupported 收敛为枚举
+
+**为什么加**：要比较"远端大模型 vs 本地小模型"，不能靠手感，得有一批冻结用例 + 可复现的指标。
+
+- `config/m1-eval-cases.json`：18 条中文需求（6 个玩法族 + 拒答 + 澄清 + 数值槽位）
+- `tools/m1/eval-models.mjs`（`npm run m1:eval`）：对任意 OpenAI 兼容端点跑同一批用例，
+  输出 **schema 合规率 / 玩法族命中率 / 关键字段正确率 / 延迟中位数**，明细写 `out/m1-eval.json`
+- 比较的是**归一化后的 brief**（程序真正消费的合同），不是模型原始 JSON
+
+**顺手修的两处**（都是评测暴露出来的）：
+1. `unsupported` 从自由字符串改成**受控枚举**（walls/physics/network/publish/asset_upload/script/patrol/other）——
+   之前模型返回 `"walls, maze"`、`"multiplayer online battle"`，程序无法归类
+2. 合同补上"「不要X」是硬约束，不是 unsupported"——之前"不要守卫"被模型当成 unsupported
+
+**当前远端模型的基线**（DeepSeek V4.1 Flash，18 条）：
+
+| 指标 | 结果 |
+|---|---|
+| schema 合规 | 16–18 / 18（约 89–100%，波动来自 reasoning 吃满 token 预算） |
+| 玩法族命中 | 16 / 18（89%） |
+| 全项正确 | 16 / 18（89%） |
+| 延迟中位数 | ≈ 2.1 s |
+
+未通过的两条**都是模型的问题、被校验器抓住**：一条 `content` 为空（`E_MODEL_EMPTY`），
+一条同时给了 `unsupported` 和 `clarify`（`E_MODEL_CONTRADICTION` 直接拒）。
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。
