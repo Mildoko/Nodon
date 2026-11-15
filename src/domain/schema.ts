@@ -21,6 +21,14 @@ export const guardsSchema = object({ speed, detectRadius: radius });
 export const rulesSchema = object({ goal: object({ targetScore: target }), rewards: rewardsSchema, guards: guardsSchema, timer: timerSchema });
 /** 生存躲避：没有目标分/奖励，只有"活够 seconds 秒" */
 export const surviveRulesSchema = object({ survive: object({ seconds: integer(10, 300, 5) }), guards: guardsSchema });
+const bulletsSchema = object({
+  speed: integer(80, 600, 10),
+  radius: integer(2, 12),
+  intervalTicks: integer(15, 300, 5),
+  maxAlive: integer(1, 12),
+  leadTicks: integer(0, 60),
+});
+export const shooterRulesSchema = object({ survive: object({ seconds: integer(10, 300, 5) }), guards: guardsSchema, bullets: bulletsSchema });
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -31,7 +39,11 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
   project: object({ ...projectBase, rules }),
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
-export const documentSchema = { oneOf: [documentOf('collect-chase@1', rulesSchema), documentOf('survive@1', surviveRulesSchema)] };
+export const documentSchema = { oneOf: [
+  documentOf('collect-chase@1', rulesSchema),
+  documentOf('survive@1', surviveRulesSchema),
+  documentOf('survive-shooter@1', shooterRulesSchema),
+] };
 const op = (name: string, shape: object, extra = {}): object => object({ op: { const: name }, expectedValue: shape, value: shape, ...extra });
 export const operationsSchema = { type: 'array', minItems: 1, maxItems: 3, items: { oneOf: [
   op('set_goal', target), op('set_reward_values', rewardsSchema), op('set_guard_speed', speed), op('set_detect_radius', radius),

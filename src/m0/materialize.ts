@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type CollectChaseRules, type Document, type Entity, type EntityKind, type SurviveRules,
+  type BulletRules, type CollectChaseRules, type Document, type Entity, type EntityKind, type SurviveRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -299,7 +299,7 @@ export function materializeSurvive(
   catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
   writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
 ): MaterializeResult {
-  const baseRules = recipe.defaults.rules as SurviveRules;
+  const baseRules = recipe.defaults.rules as SurviveRules & { bullets?: BulletRules };
   const steps: string[] = [];
   const counts: Record<EntityKind, number> = {
     player: 1,
@@ -315,12 +315,14 @@ export function materializeSurvive(
   if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
     throw new MaterializeError('E_SURVIVE_SECONDS', String(seconds));
   }
-  const rules: SurviveRules = {
+  const rules: (SurviveRules | (SurviveRules & { bullets: BulletRules })) = {
     survive: { seconds },
     guards: {
       speed: brief.speed ?? baseRules.guards.speed,
       detectRadius: brief.detectRadius ?? baseRules.guards.detectRadius,
     },
+    ...(recipe.runtimeVersion === 'survive-shooter@1' && baseRules.bullets !== undefined
+      ? { bullets: baseRules.bullets } : {}),
   };
   // 只允许与生存相关的写集（其余路径属于另一个玩法族）
   // counts.normal/high 允许出现在写集里，但只接受 0（生存模式没有奖励）
@@ -335,7 +337,7 @@ export function materializeSurvive(
   const { entities, layout } = placeScene(catalogue, recipe, counts, brief, steps);
   const document = assertDocument({
     formatVersion: catalogue.formatVersion,
-    runtimeVersion: 'survive@1',
+    runtimeVersion: recipe.runtimeVersion,
     catalogVersion: catalogue.catalogVersion,
     project: {
       projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
@@ -380,7 +382,7 @@ export function materialize(
   if (recipe === undefined) throw new MaterializeError('E_UNKNOWN_RECIPE', decision.recipeId);
   const writeSet = decision.writeSet ?? {};
   assertNoWriteConflict(writeSet);
-  if (recipe.runtimeVersion === 'survive@1') {
+  if (recipe.runtimeVersion !== 'collect-chase@1') {
     return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);
   }
 

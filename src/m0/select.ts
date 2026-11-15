@@ -46,7 +46,7 @@ function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
 }
 /** 被禁止的类别清零后，配方仍必须剩至少一个奖励（否则不可玩）。 */
 function rewardSourceSatisfied(recipe: Recipe, brief: Brief): boolean {
-  if (recipe.runtimeVersion === 'survive@1') return true; // 生存玩法本来就没有奖励
+  if (recipe.runtimeVersion !== 'collect-chase@1') return true; // 生存/开枪玩法本来就没有奖励
   const normal = brief.forbiddenKinds.includes('normal') ? 0 : (brief.counts.normal ?? recipe.defaults.counts.normal);
   const high = brief.forbiddenKinds.includes('high') ? 0 : (brief.counts.high ?? recipe.defaults.counts.high);
   return normal + high > 0;
@@ -103,8 +103,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   }
 
   // 玩法族：明确说"生存"就只选 survive 配方；其余情况只在 collect-chase 里选
-  const modeMatches = (recipe: Recipe): boolean =>
-    brief.mode === 'survive' ? recipe.runtimeVersion === 'survive@1' : recipe.runtimeVersion !== 'survive@1';
+    const modeMatches = (recipe: Recipe): boolean => {
+    if (brief.mode === 'shooter') return recipe.runtimeVersion === 'survive-shooter@1';
+    if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
+    return recipe.runtimeVersion === 'collect-chase@1';
+  };
   const surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
     && rewardSourceSatisfied(recipe, brief));

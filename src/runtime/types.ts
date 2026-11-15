@@ -33,9 +33,16 @@ export interface ContactWitness {
   readonly endpointCenterDistance: number;
   readonly contacted: boolean;
 }
+export interface Projectile {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly x: number; readonly y: number;
+  readonly vx: number; readonly vy: number;
+  readonly ttl: number;
+}
 export interface Terminal {
   /** survived：生存模式活够时间 */
-  readonly reason: 'caught' | 'timeout' | 'win' | 'survived';
+  readonly reason: 'caught' | 'timeout' | 'win' | 'survived' | 'hit';
   readonly caught: boolean; readonly timeout: boolean; readonly goalReached: boolean;
   readonly caughtByEntityIds: readonly string[]; readonly primaryGuardId: string | null;
 }
@@ -46,6 +53,8 @@ export type EventValues = {
   reward_collected: { rewardId: string; rewardKind: 'normal' | 'high'; value: number; firstCollection: true; contactWitnesses: readonly [ContactWitness] };
   score_changed: { rewardId: string; rewardKind: 'normal' | 'high'; value: number; scoreBefore: number; scoreAfter: number; delta: number };
   goal_checked: { score: number; targetScore: number; passed: boolean; contributionEventIds: readonly string[] };
+  projectile_fired: { bulletId: string; ownerId: string; speed: number; radius: number; intervalTicks: number; leadTicks: number; targetX: number; targetY: number };
+  projectile_hit: { bulletId: string; ownerId: string; bulletX: number; bulletY: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;
     goalReached: boolean; caught: boolean; timeout: boolean; caughtByEntityIds: readonly string[];
@@ -84,6 +93,8 @@ export interface RunState {
   readonly chasingGuardIds: ReadonlySet<string>;
   readonly score: number;
   readonly terminal: Terminal | null;
+  /** 守卫开枪玩法才有；其它玩法恒为空数组（保证状态形状统一） */
+  readonly projectiles: readonly Projectile[];
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;

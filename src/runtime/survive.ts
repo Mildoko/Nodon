@@ -1,24 +1,53 @@
 /**
- * 第二个玩法族：生存躲避（survive@1）。
+ * 生存族（survive@1 / survive-shooter@1）。
  *
- * 与 collect-chase 共用：实体/半径/间距、1/60 固定步长、守卫的"距离触发追逐"、
- * 相对线段接触判定、RunState 形状（positions/collectedIds/chasingGuardIds/terminal）。
- * 不同之处只有规则与终局：
- *   - 没有奖励、没有目标分；胜利 = 活够 survive.seconds 秒
- *   - 失败 = 被守卫接触（caught）
+ * 共用状态机：玩家移动 → 守卫按触发圈追逐 → 子弹（可选）→ 接触判定 → 终局。
+ * 两个版本的唯一差别是 `mechanics.bullets` 是否存在：
+ *   - survive@1          ：只有追逐，接触即被抓
+ *   - survive-shooter@1  ：守卫会朝玩家开枪；中弹即输（reason='hit'）
  *
- * 事件只发 run_started / round_ended（生存模式没有领取与得分事件）。
+ * 子弹是**确定性**的：发射时刻由 tick 与守卫顺序决定，瞄准点由位置（+可选提前量）算出，
+ * 没有随机数与墙钟。子弹用线段-圆接触判定，避免高速穿透。
  */
-import { assertDocument, DomainError, ENTITY_RADII, type SurviveDocument } from '../domain/index.js';
+import { assertDocument, DomainError, ENTITY_RADII, type BulletRules, type Document } from '../domain/index.js';
 import { asciiCompare, deepFreeze, FrozenMap, FrozenSet } from './immutable.js';
 import { finite, relativeSegmentContact, RuntimeFault } from './geometry.js';
-import type { ContactWitness, Direction, Point, RunContext, RunOptions, RunResult, RunState, RuntimeDiagnostic } from './types.js';
+import type {
+  ContactWitness, Direction, Point, Projectile, RunContext, RunOptions, RunResult, RunState, RuntimeDiagnostic,
+} from './types.js';
 
 export const SURVIVE_MAX_TICKS = 7200;
+const SURVIVE_PLAYER_SPEED = 160;
+const WORLD = { minX: 0, maxX: 960, minY: 0, maxY: 540 };
+
+interface Mechanics {
+  readonly seconds: number;
+  readonly speed: number;
+  readonly detectRadius: number;
+  readonly bullets: BulletRules | null;
+}
 
 function reject(code: string, message: string): never {
   throw new DomainError(code, [{ code, path: '', message }]);
 }
+export function isSurviveRuntime(document: Document): boolean {
+  return document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1';
+}
+export function mechanicsOf(document: Document): Mechanics {
+  if (!isSurviveRuntime(document)) reject('E_RUNTIME_UNSUPPORTED', 'not a survive runtime');
+  const rules = document.project.rules as {
+    survive: { seconds: number };
+    guards: { speed: number; detectRadius: number };
+    bullets?: BulletRules;
+  };
+  return {
+    seconds: rules.survive.seconds,
+    speed: rules.guards.speed,
+    detectRadius: rules.guards.detectRadius,
+    bullets: document.runtimeVersion === 'survive-shooter@1' ? (rules.bullets ?? null) : null,
+  };
+}
+
 function contextOf(input: RunContext): RunContext {
   const fields = ['runId', 'generation', 'buildHash', 'runtimeArtifactHash', 'environmentId', 'evidenceSource', 'inputSource', 'executionClass'];
   if (input === null || typeof input !== 'object' || Object.keys(input).length !== fields.length || fields.some(key => !Object.hasOwn(input, key))) {
@@ -38,6 +67,7 @@ function freezeState(state: RunState): RunState {
     collectedIds: new FrozenSet([...state.collectedIds].sort(asciiCompare)),
     chasingGuardIds: new FrozenSet([...state.chasingGuardIds].sort(asciiCompare)),
     terminal: state.terminal === null ? null : deepFreeze({ ...state.terminal, caughtByEntityIds: [...state.terminal.caughtByEntityIds] }),
+    projectiles: deepFreeze([...state.projectiles].map(projectile => ({ ...projectile }))),
   });
 }
 function result(state: RunState, events: GameplayEvent[] = [], diagnostics: RuntimeDiagnostic[] = []): RunResult {
@@ -45,8 +75,8 @@ function result(state: RunState, events: GameplayEvent[] = [], diagnostics: Runt
 }
 type GameplayEvent = RunResult['events'][number];
 
-function event(state: RunState, sequence: number, tick: number, kind: 'run_started' | 'round_ended',
-  values: Record<string, unknown>, ids: readonly string[], phase: 'before_move' | 'after_move'): GameplayEvent {
+function event(state: RunState, sequence: number, tick: number, kind: string, values: Record<string, unknown>,
+  ids: readonly string[], phase: 'before_move' | 'after_move', causeId: string | null = null): GameplayEvent {
   const project = state.document.project;
   const entityIds = [...new Set(ids)].sort(asciiCompare);
   const positions: Record<string, Point> = {};
@@ -58,35 +88,33 @@ function event(state: RunState, sequence: number, tick: number, kind: 'run_start
   return deepFreeze({
     eventId: `${state.context.runId}:e${sequence}`, runId: state.context.runId,
     projectId: project.projectId, revision: project.revision, semanticHash: project.semanticHash,
-    tick, kind, entityIds, causeId: null, actualValues: values, ruleId: kind === 'round_ended' ? 'rule.survive.timer@1' : null,
+    tick, kind, entityIds, causeId, actualValues: values,
+    ruleId: kind === 'round_ended' ? 'rule.survive.timer@1' : kind === 'projectile_fired' ? 'rule.bullet.fire@1' : null,
     positions, observationPhase: phase,
   }) as unknown as GameplayEvent;
 }
 
-const SURVIVE_RULES = (document: RunState['document']): { seconds: number; speed: number; detectRadius: number } => {
-  const rules = (document.project.rules as { survive: { seconds: number }; guards: { speed: number; detectRadius: number } });
-  return { seconds: rules.survive.seconds, speed: rules.guards.speed, detectRadius: rules.guards.detectRadius };
-};
-
 export function createSurviveRun(input: unknown, inputContext: RunContext, inputOptions?: RunOptions): RunResult {
   const document = deepFreeze(assertDocument(input));
-  if (document.runtimeVersion !== 'survive@1') {
-    throw new DomainError('E_RUNTIME_UNSUPPORTED', [{ code: 'E_RUNTIME_UNSUPPORTED', path: '/runtimeVersion', message: 'createSurviveRun 只处理 survive' }]);
+  if (!isSurviveRuntime(document)) {
+    throw new DomainError('E_RUNTIME_UNSUPPORTED', [{ code: 'E_RUNTIME_UNSUPPORTED', path: '/runtimeVersion', message: 'createSurviveRun 只处理 survive 族' }]);
   }
   const context = contextOf(inputContext), options = optionsOf(inputOptions);
+  const mechanics = mechanicsOf(document);
   const entities = document.project.scene.entities;
   const guards = entities.filter(entity => entity.kind === 'guard');
   if (guards.length === 0) throw new DomainError('E_NO_THREAT', [{ code: 'E_NO_THREAT', path: '/project/scene/entities', message: 'survive 需要至少一个守卫' }]);
   const state = freezeState({
     document, context, options, tick: 0, status: 'running',
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
-    collectedIds: new Set(), chasingGuardIds: new Set(), score: 0, terminal: null,
+    collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [],
+    score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
-  const rules = SURVIVE_RULES(document);
-  const started = event(state, 1, 0, 'run_started',
-    { seconds: rules.seconds, guardCount: guards.length, speed: rules.speed, detectRadius: rules.detectRadius },
-    entities.map(entity => entity.id), 'before_move');
+  const started = event(state, 1, 0, 'run_started', {
+    seconds: mechanics.seconds, guardCount: guards.length, speed: mechanics.speed,
+    detectRadius: mechanics.detectRadius, bullets: mechanics.bullets,
+  }, entities.map(entity => entity.id), 'before_move');
   return result(state, [started]);
 }
 
@@ -101,13 +129,17 @@ function at(positions: ReadonlyMap<string, Point>, id: string): Point {
   finite(point.x, point.y);
   return point;
 }
+function outside(point: Point, margin: number): boolean {
+  return point.x < WORLD.minX - margin || point.x > WORLD.maxX + margin
+    || point.y < WORLD.minY - margin || point.y > WORLD.maxY + margin;
+}
 
-/** 单 tick：玩家动 → 守卫按触发圈追逐 → 接触判定 → 终局（caught / survived）。 */
 export function stepSurvive(state: RunState, input: Direction): RunResult {
   if (state.status !== 'running' || state.budgetExhausted) return result(state);
   const tick = state.tick + 1;
-  const rules = SURVIVE_RULES(state.document);
-  const limitTicks = rules.seconds * 60;
+  const mechanics = mechanicsOf(state.document);
+  const limitTicks = mechanics.seconds * 60;
+  const bullets = mechanics.bullets;
   try {
     if (input === null || typeof input !== 'object' || Object.keys(input).length !== 2
       || !Object.hasOwn(input, 'x') || !Object.hasOwn(input, 'y')
@@ -120,35 +152,105 @@ export function stepSurvive(state: RunState, input: Direction): RunResult {
     const guards = entities.filter(entity => entity.kind === 'guard');
     const before = state.positions, positions = new Map(before), chasing = new Set<string>();
     const events: GameplayEvent[] = [];
+    const emit = (kind: string, values: Record<string, unknown>, ids: readonly string[], phase: 'before_move' | 'after_move', causeId: string | null = null): string => {
+      const created = event(state, state.lastEventSequence + events.length + 1, tick, kind, values, ids, phase, causeId);
+      events.push(created);
+      if (events.length > state.options.eventBudget) throw new RuntimeFault('E_TICK_EVENT_BUDGET', 'Per-tick event budget exceeded');
+      return created.eventId;
+    };
+
+    // 1) 玩家移动
     const playerStart = at(before, player.id), norm = Math.sqrt(input.x * input.x + input.y * input.y);
-    positions.set(player.id, moved(playerStart, norm === 0 ? 0 : input.x / norm * 160 / 60, norm === 0 ? 0 : input.y / norm * 160 / 60));
+    const playerStep = { x: norm === 0 ? 0 : input.x / norm * SURVIVE_PLAYER_SPEED / 60, y: norm === 0 ? 0 : input.y / norm * SURVIVE_PLAYER_SPEED / 60 };
+    positions.set(player.id, moved(playerStart, playerStep.x, playerStep.y));
+    const playerNow = at(positions, player.id);
+
+    // 2) 守卫追逐
     for (const guard of guards) {
       const guardStart = at(before, guard.id), dx = playerStart.x - guardStart.x, dy = playerStart.y - guardStart.y;
-      const distanceSquared = dx * dx + dy * dy, detectSquared = rules.detectRadius ** 2;
+      const distanceSquared = dx * dx + dy * dy, detectSquared = mechanics.detectRadius ** 2;
       finite(dx, dy, distanceSquared, detectSquared);
       const isChasing = distanceSquared <= detectSquared, distance = Math.sqrt(distanceSquared);
       if (isChasing) chasing.add(guard.id);
-      positions.set(guard.id, isChasing && distance !== 0 ? moved(guardStart, dx / distance * rules.speed / 60, dy / distance * rules.speed / 60) : { ...guardStart });
+      positions.set(guard.id, isChasing && distance !== 0 ? moved(guardStart, dx / distance * mechanics.speed / 60, dy / distance * mechanics.speed / 60) : { ...guardStart });
     }
+
+    // 3) 开枪：发射时刻由 tick 与守卫顺序决定（无随机）；瞄准点可带提前量
+    let projectiles: Projectile[] = [...state.projectiles];
+    if (bullets !== null) {
+      const stagger = Math.max(1, Math.floor(bullets.intervalTicks / Math.max(1, guards.length)));
+      for (const [guardIndex, guard] of guards.entries()) {
+        const shouldFire = (tick - guardIndex * stagger) % bullets.intervalTicks === 0 && tick > 0;
+        if (!shouldFire) continue;
+        const aliveForGuard = projectiles.filter(projectile => projectile.ownerId === guard.id).length;
+        if (aliveForGuard >= bullets.maxAlive) continue;
+        const from = at(positions, guard.id);
+        const leadSeconds = bullets.leadTicks / 60;
+        const targetX = playerNow.x + playerStep.x * (bullets.leadTicks === 0 ? 0 : leadSeconds * 60);
+        const targetY = playerNow.y + playerStep.y * (bullets.leadTicks === 0 ? 0 : leadSeconds * 60);
+        const dx = targetX - from.x, dy = targetY - from.y, length = Math.sqrt(dx * dx + dy * dy);
+        if (length === 0) continue;
+        const shotIndex = Math.floor(tick / bullets.intervalTicks);
+        const bulletId = `${guard.id}:b${shotIndex}`;
+        projectiles.push({
+          id: bulletId, ownerId: guard.id, x: from.x, y: from.y,
+          vx: dx / length * bullets.speed, vy: dy / length * bullets.speed,
+          ttl: Math.ceil((1200 / bullets.speed) * 60),
+        });
+        emit('projectile_fired', {
+          bulletId, ownerId: guard.id, speed: bullets.speed, radius: bullets.radius,
+          intervalTicks: bullets.intervalTicks, leadTicks: bullets.leadTicks, targetX, targetY,
+        }, [guard.id, player.id], 'after_move');
+      }
+    }
+
+    // 4) 子弹推进 + 命中判定（线段-圆，避免高速穿透）
+    let hit: { bullet: Projectile; witness: ContactWitness } | null = null;
+    const survivors: Projectile[] = [];
+    for (const projectile of projectiles) {
+      const next = { ...projectile, x: projectile.x + projectile.vx / 60, y: projectile.y + projectile.vy / 60, ttl: projectile.ttl - 1 };
+      const threshold = (bullets?.radius ?? 4) + ENTITY_RADII.player;
+      const witness = relativeSegmentContact(projectile.id, player.id,
+        { x: projectile.x, y: projectile.y }, { x: next.x, y: next.y }, playerStart, playerNow, threshold);
+      if (witness.contacted && hit === null) { hit = { bullet: next, witness }; }
+      if (!witness.contacted && next.ttl > 0 && !outside(next, 40)) survivors.push(next);
+      positions.set(projectile.id, { x: next.x, y: next.y });
+    }
+    projectiles = survivors;
+
+    // 5) 守卫接触
     const contacts = guards.map(guard => relativeSegmentContact(
-      player.id, guard.id, playerStart, at(positions, player.id),
-      at(before, guard.id), at(positions, guard.id),
+      player.id, guard.id, playerStart, playerNow, at(before, guard.id), at(positions, guard.id),
       ENTITY_RADII.player + ENTITY_RADII.guard,
     )).filter((contact: ContactWitness) => contact.contacted);
     const caughtByEntityIds = contacts.map((contact: ContactWitness) => contact.entityIds[1]);
     const caught = caughtByEntityIds.length > 0;
-    const survived = !caught && tick >= limitTicks;
+    const survived = !caught && hit === null && tick >= limitTicks;
+
     let terminal: RunState['terminal'] = null;
-    if (caught || survived) {
-      const reason = caught ? 'caught' : 'survived';
-      terminal = { reason, caught, timeout: false, goalReached: survived, caughtByEntityIds, primaryGuardId: caughtByEntityIds[0] ?? null };
-      events.push(event(state, state.lastEventSequence + events.length + 1, tick, 'round_ended',
-        { ...terminal, seconds: rules.seconds, elapsedTicks: tick, contactWitnesses: contacts }, [player.id, ...caughtByEntityIds], 'after_move'));
+    if (hit !== null) {
+      emit('projectile_hit', {
+        bulletId: hit.bullet.id, ownerId: hit.bullet.ownerId, bulletX: hit.bullet.x, bulletY: hit.bullet.y,
+      }, [player.id, hit.bullet.ownerId], 'after_move');
+      terminal = { reason: 'hit', caught: false, timeout: false, goalReached: false, caughtByEntityIds: [hit.bullet.ownerId], primaryGuardId: hit.bullet.ownerId };
+    } else if (caught) {
+      terminal = { reason: 'caught', caught: true, timeout: false, goalReached: false, caughtByEntityIds, primaryGuardId: caughtByEntityIds[0] ?? null };
+    } else if (survived) {
+      terminal = { reason: 'survived', caught: false, timeout: false, goalReached: true, caughtByEntityIds: [], primaryGuardId: null };
     }
+    if (terminal !== null) {
+      emit('round_ended', {
+        ...terminal, seconds: mechanics.seconds, elapsedTicks: tick,
+        contactWitnesses: hit !== null ? [hit.witness] : contacts,
+        bulletsAlive: projectiles.length,
+      }, [player.id, ...terminal.caughtByEntityIds], 'after_move');
+    }
+
     const budgetExhausted = terminal === null && tick === state.options.maxTicks;
     const next = freezeState({
       ...state, tick, status: terminal === null ? 'running' : 'ended', positions,
-      chasingGuardIds: chasing, terminal, lastEventSequence: state.lastEventSequence + events.length,
+      chasingGuardIds: chasing, projectiles, terminal,
+      lastEventSequence: state.lastEventSequence + events.length,
       budgetExhausted, lastDiagnosticSequence: state.lastDiagnosticSequence + (budgetExhausted ? 1 : 0),
     });
     if (budgetExhausted) {

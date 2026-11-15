@@ -56,6 +56,7 @@ const layouts = [
 
 const CHASE = 'collect-chase@1';
 const SURVIVE = 'survive@1';
+const SHOOTER = 'survive-shooter@1';
 
 const recipes = [
   {
@@ -127,6 +128,32 @@ const recipes = [
       layoutStrategyId: 'LP-DODGE-SPLIT',
     },
   },
+  {
+    recipeId: 'RCP-SHOOTER', name: '躲避子弹', stableOrder: 7, runtimeVersion: SHOOTER,
+    signature: { guards: { min: 1, max: 2 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 1, normal: 0, high: 0 },
+      rules: {
+        survive: { seconds: 20 },
+        guards: { speed: 90, detectRadius: 300 },
+        bullets: { speed: 240, radius: 5, intervalTicks: 90, maxAlive: 3, leadTicks: 0 },
+      },
+      layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
+  {
+    recipeId: 'RCP-SHOOTER-HARD', name: '弹幕躲避', stableOrder: 8, runtimeVersion: SHOOTER,
+    signature: { guards: { min: 2, max: 2 }, timer: true },
+    defaults: {
+      counts: { player: 1, guard: 2, normal: 0, high: 0 },
+      rules: {
+        survive: { seconds: 30 },
+        guards: { speed: 100, detectRadius: 300 },
+        bullets: { speed: 280, radius: 5, intervalTicks: 60, maxAlive: 4, leadTicks: 6 },
+      },
+      layoutStrategyId: 'LP-DODGE-SPLIT',
+    },
+  },
 ];
 
 const modifiers = [
@@ -147,6 +174,17 @@ const softWeights = {
   rhythm: { 'RCP-EXPLORE': 0, 'RCP-RISK': 0, 'RCP-TIMED': 4, 'RCP-TIMED-RISK': 2, 'RCP-DODGE-COLLECT': 0, 'RCP-SURVIVE': 3, 'RCP-SURVIVE-HARD': 5 },
   open_route: { 'RCP-EXPLORE': 3, 'RCP-RISK': 0, 'RCP-TIMED': 2, 'RCP-TIMED-RISK': 0, 'RCP-DODGE-COLLECT': 0, 'RCP-SURVIVE': 1, 'RCP-SURVIVE-HARD': 0 },
 };
+// 新配方自动补 0，再显式给开枪玩法填权重（避免每加一个配方都要手改六行）
+const EXTRA_WEIGHTS = {
+  'RCP-SHOOTER': { adventure: 7, relaxed: 1, dodge: 9, high_rewards: 0, rhythm: 4, open_route: 0 },
+  'RCP-SHOOTER-HARD': { adventure: 10, relaxed: 0, dodge: 10, high_rewards: 0, rhythm: 6, open_route: 0 },
+};
+for (const tag of Object.keys(softWeights)) {
+  for (const r of recipes) if (softWeights[tag][r.recipeId] === undefined) softWeights[tag][r.recipeId] = 0;
+}
+for (const [recipeId, weights] of Object.entries(EXTRA_WEIGHTS)) {
+  for (const [tag, value] of Object.entries(weights)) softWeights[tag][recipeId] = value;
+}
 
 const T = (text, expect, extra = {}) => ({ input: { type: 'text', text }, expect, ...extra });
 const C = (choice, expect, extra = {}) => ({ input: { type: 'choice', choice }, expect, ...extra });
@@ -243,7 +281,7 @@ for (const recipe of recipes) {
     if (kind === 'player' || !layout) continue;
     if (layout.anchors[kind].length < count) problems.push(`${recipe.recipeId} ${kind} 锚点不足 (${layout.anchors[kind].length} < ${count})`);
   }
-  if (recipe.runtimeVersion === 'survive@1') {
+  if (recipe.runtimeVersion !== 'collect-chase@1') {
     const seconds = recipe.defaults.rules.survive && recipe.defaults.rules.survive.seconds;
     if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
       problems.push(`${recipe.recipeId} survive.seconds 非法 ${String(seconds)}`);

@@ -41,7 +41,7 @@ export function validateDocument(input: unknown): DocumentValidation {
     if (rules.goal.targetScore > rules.rewards.highValue * counts.high + rules.rewards.normalValue * counts.normal && counts.normal + counts.high === 0) {
       // 无奖励时目标分必然不可达，交给 playability 报 E_NO_REWARD
     }
-  } else if (doc.runtimeVersion === 'survive@1') {
+  } else if (doc.runtimeVersion === 'survive@1' || doc.runtimeVersion === 'survive-shooter@1') {
     // 生存模式：必须有威胁，否则"活下来"没有意义
     if (counts.guard < 1) add('E_NO_THREAT', '/project/scene/entities', 'survive 模式至少需要 1 个守卫');
     if (counts.normal + counts.high > 0) add('E_SURVIVE_NO_REWARD', '/project/scene/entities', 'survive 模式不领取奖励');
@@ -62,7 +62,7 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
   const { entities } = valid.document.project.scene;
   const errors: ValidationError[] = [];
   let totalScore = 0, rewardCount = 0;
-  if (valid.document.runtimeVersion === 'survive@1') {
+  if (valid.document.runtimeVersion === 'survive@1' || valid.document.runtimeVersion === 'survive-shooter@1') {
     // 生存模式的可玩性 = 有威胁（守卫数量已由结构校验保证）
     return { playable: true, totalScore: 0, rewardCount: 0, errors };
   }

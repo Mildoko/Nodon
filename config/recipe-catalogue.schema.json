@@ -550,7 +550,8 @@
             "runtimeVersion": {
               "enum": [
                 "collect-chase@1",
-                "survive@1"
+                "survive@1",
+                "survive-shooter@1"
               ]
             },
             "presentation": {
@@ -663,6 +664,9 @@
                 },
                 {
                   "$ref": "#/definitions/surviveRules"
+                },
+                {
+                  "$ref": "#/definitions/shooterRules"
                 }
               ]
             },
@@ -714,7 +718,8 @@
         "runtimeVersion": {
           "enum": [
             "collect-chase@1",
-            "survive@1"
+            "survive@1",
+            "survive-shooter@1"
           ]
         }
       }
@@ -981,6 +986,90 @@
               "type": "integer",
               "minimum": 60,
               "maximum": 300
+            }
+          }
+        }
+      }
+    },
+    "shooterRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "survive",
+        "guards",
+        "bullets"
+      ],
+      "properties": {
+        "survive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "seconds": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 300,
+              "multipleOf": 5
+            }
+          }
+        },
+        "guards": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "speed",
+            "detectRadius"
+          ],
+          "properties": {
+            "speed": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 180
+            },
+            "detectRadius": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 300
+            }
+          }
+        },
+        "bullets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "speed",
+            "radius",
+            "intervalTicks",
+            "maxAlive",
+            "leadTicks"
+          ],
+          "properties": {
+            "speed": {
+              "type": "integer",
+              "minimum": 80,
+              "maximum": 600
+            },
+            "radius": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12
+            },
+            "intervalTicks": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 300
+            },
+            "maxAlive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "leadTicks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60
             }
           }
         }

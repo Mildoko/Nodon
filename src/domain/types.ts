@@ -1,7 +1,7 @@
 export type EntityKind = 'player' | 'guard' | 'normal' | 'high';
 export interface Entity { id: string; kind: EntityKind; x: number; y: number }
 export interface Scene { worldId: 'rect_960_540'; width: 960; height: 540; entities: Entity[] }
-export type RuntimeVersion = 'collect-chase@1' | 'survive@1';
+export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1';
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
@@ -17,7 +17,20 @@ export interface SurviveRules {
 }
 /** 兼容别名：现存的 AI 补丁/试验链只作用于 collect-chase */
 export type Rules = CollectChaseRules;
-export type AnyRules = CollectChaseRules | SurviveRules;
+/** 守卫开枪（survive-shooter@1）：子弹参数 */
+export interface BulletRules {
+  speed: number;          // 像素/秒
+  radius: number;         // 子弹半径
+  intervalTicks: number;  // 每多少 tick 发一发
+  maxAlive: number;       // 同一守卫同时在场的子弹上限
+  leadTicks: number;      // 提前量：0=瞄准当前位置，>0=按玩家速度预判
+}
+export interface ShooterRules {
+  survive: { seconds: number };
+  guards: { speed: number; detectRadius: number };
+  bullets: BulletRules;
+}
+export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules;
 export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
@@ -32,12 +45,21 @@ export interface SurviveDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'survive@1'; catalogVersion: 'workshop-core@1';
   project: ProjectBase & { rules: SurviveRules };
 }
+export interface ShooterDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'survive-shooter@1'; catalogVersion: 'workshop-core@1';
+  project: ProjectBase & { rules: ShooterRules };
+}
 /** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
-export type Document = CollectChaseDocument | SurviveDocument;
+export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument;
 export const isCollectChase = (document: Document): document is CollectChaseDocument =>
   document.runtimeVersion === 'collect-chase@1';
 export const isSurvive = (document: Document): document is SurviveDocument =>
   document.runtimeVersion === 'survive@1';
+export const isShooter = (document: Document): document is ShooterDocument =>
+  document.runtimeVersion === 'survive-shooter@1';
+/** 生存族（含开枪版）共用同一套状态机 */
+export const isSurviveFamily = (document: Document): boolean =>
+  document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1';
 export interface ValidationError { code: string; path: string; message: string }
 export class DomainError extends Error {
   readonly code: string;

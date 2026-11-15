@@ -17,7 +17,7 @@ export interface Brief {
   readonly text: string;
   readonly authorized: boolean;
   /** 玩法族：collect=收集追逐，survive=生存躲避 */
-  readonly mode: 'collect' | 'survive' | 'unknown';
+  readonly mode: 'collect' | 'survive' | 'shooter' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
   readonly goal?: number;
@@ -340,7 +340,8 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   const surviveSecondsMatch = text.match(new RegExp(String.raw`(?:坚持|活够|活|生存|撑住|躲|逃)[^0-9一二两三四五六七八九十]{0,4}${NUM}\s*秒`));
   const surviveSecondsValue = surviveSecondsMatch === null ? null : toInt(surviveSecondsMatch[1]);
   const surviveSeconds = surviveSecondsValue === null ? undefined : surviveSecondsValue;
-  const mode: Brief['mode'] = surviveIntent ? 'survive' : 'unknown';
+  const shooterIntent = /(子弹|开枪|射击|发射|弹幕|扫射|打枪)/.test(text);
+  const mode: Brief['mode'] = shooterIntent ? 'shooter' : surviveIntent ? 'survive' : 'unknown';
 
   // ---- 软偏好（逐句、跳过否定） ----
   const softTags: SoftTag[] = [];

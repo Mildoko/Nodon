@@ -79,8 +79,9 @@ const KIND_DRAW_ORDER = ['normal', 'high', 'guard', 'player'];
 const STEP = 1 / 60;
 const TAU = Math.PI * 2;
 // 玩法族：按文档选择 tick 实现（新增玩法只在这里加分支）
-const SURVIVE = DOC.runtimeVersion === 'survive@1';
+const SURVIVE = DOC.runtimeVersion === 'survive@1' || DOC.runtimeVersion === 'survive-shooter@1';
 const SURVIVE_SECONDS = SURVIVE ? DOC.project.rules.survive.seconds : 0;
+const SHOOTER = DOC.runtimeVersion === 'survive-shooter@1';
 const stepTick = SURVIVE ? stepSurvive : stepRun;
 const ZOOM = 2;
 const WORLD_W = DOC.project.scene.width;
@@ -92,7 +93,7 @@ function rehydrate(snapshot) {
   return {
     document: DOC, context: snapshot.context, options: snapshot.options, tick: snapshot.tick, status: snapshot.status,
     positions, collectedIds: new Set(snapshot.collectedIds), chasingGuardIds: new Set(snapshot.chasingGuardIds),
-    score: snapshot.score, terminal: snapshot.terminal, lastEventSequence: snapshot.lastEventSequence,
+    score: snapshot.score, terminal: snapshot.terminal, projectiles: snapshot.projectiles || [], lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
 }
@@ -152,6 +153,8 @@ function blip(fromHz, toHz, seconds, type, volume) {
 }
 function playEventSound(event) {
   if (event.kind === 'reward_collected') { blip(660, 990, 0.09, 'sine', 0.16); return; }
+  if (event.kind === 'projectile_fired') { blip(880, 620, 0.05, 'square', 0.08); return; }
+  if (event.kind === 'projectile_hit') { blip(320, 90, 0.32, 'sawtooth', 0.18); return; }
   if (event.kind !== 'round_ended') return;
   const reason = event.actualValues ? event.actualValues.reason : null;
   if (reason === 'win' || reason === 'survived') { blip(523, 784, 0.18, 'triangle', 0.18); }
@@ -283,6 +286,15 @@ function draw() {
         ctx.beginPath(); ctx.arc(point.x, point.y, radius * 1.7, 0, TAU); ctx.stroke();
       }
     }
+  }
+  // 子弹：小圆 + 淡拖尾（颜色取自调色板，不引入外部资源）
+  const bulletRadius = (SHOOTER && DOC.project.rules.bullets) ? DOC.project.rules.bullets.radius : 4;
+  for (const projectile of state.projectiles) {
+    ctx.fillStyle = COLORS_ART.seed || '#1F2937';
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath(); ctx.arc(projectile.x - projectile.vx / 240, projectile.y - projectile.vy / 240, bulletRadius * 0.8, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(projectile.x, projectile.y, bulletRadius, 0, TAU); ctx.fill();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const elapsed = state.tick / 60;

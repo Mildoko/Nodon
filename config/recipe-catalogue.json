@@ -67,7 +67,9 @@
       "RCP-TIMED-RISK": 8,
       "RCP-DODGE-COLLECT": 3,
       "RCP-SURVIVE": 6,
-      "RCP-SURVIVE-HARD": 9
+      "RCP-SURVIVE-HARD": 9,
+      "RCP-SHOOTER": 7,
+      "RCP-SHOOTER-HARD": 10
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -76,7 +78,9 @@
       "RCP-TIMED-RISK": 0,
       "RCP-DODGE-COLLECT": 2,
       "RCP-SURVIVE": 3,
-      "RCP-SURVIVE-HARD": 0
+      "RCP-SURVIVE-HARD": 0,
+      "RCP-SHOOTER": 1,
+      "RCP-SHOOTER-HARD": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -85,7 +89,9 @@
       "RCP-TIMED-RISK": 3,
       "RCP-DODGE-COLLECT": 10,
       "RCP-SURVIVE": 8,
-      "RCP-SURVIVE-HARD": 8
+      "RCP-SURVIVE-HARD": 8,
+      "RCP-SHOOTER": 9,
+      "RCP-SHOOTER-HARD": 10
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -94,7 +100,9 @@
       "RCP-TIMED-RISK": 5,
       "RCP-DODGE-COLLECT": 1,
       "RCP-SURVIVE": 0,
-      "RCP-SURVIVE-HARD": 0
+      "RCP-SURVIVE-HARD": 0,
+      "RCP-SHOOTER": 0,
+      "RCP-SHOOTER-HARD": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -103,7 +111,9 @@
       "RCP-TIMED-RISK": 2,
       "RCP-DODGE-COLLECT": 0,
       "RCP-SURVIVE": 3,
-      "RCP-SURVIVE-HARD": 5
+      "RCP-SURVIVE-HARD": 5,
+      "RCP-SHOOTER": 4,
+      "RCP-SHOOTER-HARD": 6
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -112,7 +122,9 @@
       "RCP-TIMED-RISK": 0,
       "RCP-DODGE-COLLECT": 0,
       "RCP-SURVIVE": 1,
-      "RCP-SURVIVE-HARD": 0
+      "RCP-SURVIVE-HARD": 0,
+      "RCP-SHOOTER": 0,
+      "RCP-SHOOTER-HARD": 0
     }
   },
   "tieBreak": [
@@ -1116,6 +1128,136 @@
           "guards": {
             "speed": 110,
             "detectRadius": 160
+          }
+        },
+        "layoutStrategyId": "LP-DODGE-SPLIT",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          },
+          {
+            "id": "g2",
+            "kind": "guard",
+            "x": 700,
+            "y": 120
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-SHOOTER",
+      "name": "躲避子弹",
+      "stableOrder": 7,
+      "runtimeVersion": "survive-shooter@1",
+      "signature": {
+        "guards": {
+          "min": 1,
+          "max": 2
+        },
+        "timer": true
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "survive-shooter@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 1,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "survive": {
+            "seconds": 20
+          },
+          "guards": {
+            "speed": 90,
+            "detectRadius": 300
+          },
+          "bullets": {
+            "speed": 240,
+            "radius": 5,
+            "intervalTicks": 90,
+            "maxAlive": 3,
+            "leadTicks": 0
+          }
+        },
+        "layoutStrategyId": "LP-DODGE-SPLIT",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "g1",
+            "kind": "guard",
+            "x": 700,
+            "y": 270
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-SHOOTER-HARD",
+      "name": "弹幕躲避",
+      "stableOrder": 8,
+      "runtimeVersion": "survive-shooter@1",
+      "signature": {
+        "guards": {
+          "min": 2,
+          "max": 2
+        },
+        "timer": true
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "survive-shooter@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 2,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "survive": {
+            "seconds": 30
+          },
+          "guards": {
+            "speed": 100,
+            "detectRadius": 300
+          },
+          "bullets": {
+            "speed": 280,
+            "radius": 5,
+            "intervalTicks": 60,
+            "maxAlive": 4,
+            "leadTicks": 6
           }
         },
         "layoutStrategyId": "LP-DODGE-SPLIT",

@@ -65,8 +65,9 @@ export function runDemo(text: string, options: {
   if ((decision.unsatisfied ?? []).length > 0) summary.push(`未满足的偏好：${(decision.unsatisfied ?? []).join('、')}`);
   const counts = { player: 0, guard: 0, normal: 0, high: 0 } as Record<string, number>;
   for (const entity of document.project.scene.entities) counts[entity.kind] = (counts[entity.kind] ?? 0) + 1;
-  if (document.runtimeVersion === 'survive@1') {
-    summary.push(`成品：${counts.guard ?? 0} 守卫 · 目标：坚持 ${document.project.rules.survive.seconds} 秒不被抓`);
+  if (document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1') {
+    summary.push(`成品：${counts.guard ?? 0} 守卫 · 目标：坚持 ${document.project.rules.survive.seconds} 秒不被抓` +
+      (document.runtimeVersion === 'survive-shooter@1' ? ` · 守卫会开枪（每 ${document.project.rules.bullets.intervalTicks} tick 一发）` : ''));
   } else {
     summary.push(`成品：${counts.normal ?? 0} 普通 / ${counts.high ?? 0} 特别 / ${counts.guard ?? 0} 守卫，` +
       `目标 ${document.project.rules.goal.targetScore} 分，` +

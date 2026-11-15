@@ -23,15 +23,16 @@ test('T1-01 目录形状与版本冻结', () => {
   assertCatalogueShape(catalogue);
   assert.equal(catalogue.catalogueVersion, 'collect-chase-recipes@1-m0');
   assert.equal(catalogue.runtimeVersion, 'collect-chase@1');
-  assert.equal(catalogue.recipes.length, 7, '5 个收集 + 2 个生存');
+  assert.equal(catalogue.recipes.length, 9, '5 个收集 + 2 个生存 + 2 个开枪');
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'collect-chase@1').length, 5);
   assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive@1').length, 2);
+  assert.equal(catalogue.recipes.filter(recipe => recipe.runtimeVersion === 'survive-shooter@1').length, 2);
   assert.equal(catalogue.modifiers.length, 7);
   assert.equal(catalogue.layouts.length, 4);
   assert.equal(catalogue.cases.length, 53);
   assert.deepEqual(catalogue.recipes.map(r => r.recipeId),
-    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD']);
-  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6]);
+    ['RCP-EXPLORE', 'RCP-RISK', 'RCP-TIMED', 'RCP-TIMED-RISK', 'RCP-DODGE-COLLECT', 'RCP-SURVIVE', 'RCP-SURVIVE-HARD', 'RCP-SHOOTER', 'RCP-SHOOTER-HARD']);
+  assert.deepEqual(catalogue.recipes.map(r => r.stableOrder), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
 test('T1-02 目录半径/世界与 domain 实际实现一致（防漂移）', () => {
