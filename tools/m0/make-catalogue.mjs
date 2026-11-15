@@ -283,7 +283,7 @@ const recipes = [
     signature: { guards: { min: 0, max: 0 }, timer: false },
     defaults: {
       counts: { player: 1, guard: 0, normal: 0, high: 0 },
-      rules: { sokoban: { moveTicks: 12, moveLimit: 0 } },
+      rules: { sokoban: { moveTicks: 10, moveLimit: 0 } },
       sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-EASY']),
       layoutStrategyId: 'LP-OPEN',
     },
@@ -293,7 +293,7 @@ const recipes = [
     signature: { guards: { min: 0, max: 0 }, timer: false },
     defaults: {
       counts: { player: 1, guard: 0, normal: 0, high: 0 },
-      rules: { sokoban: { moveTicks: 10, moveLimit: 60 } },
+      rules: { sokoban: { moveTicks: 8, moveLimit: 60 } },
       sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-HARD']),
       layoutStrategyId: 'LP-OPEN',
     },

@@ -1688,7 +1688,7 @@
         },
         "rules": {
           "sokoban": {
-            "moveTicks": 12,
+            "moveTicks": 10,
             "moveLimit": 0
           }
         },
@@ -1821,7 +1821,7 @@
         },
         "rules": {
           "sokoban": {
-            "moveTicks": 10,
+            "moveTicks": 8,
             "moveLimit": 60
           }
         },

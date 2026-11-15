@@ -97,7 +97,7 @@ export function createRun(input: unknown, inputContext: RunContext, inputOptions
   const state = freezeState({ document, context, options, tick: 0, status: 'running',
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
     collectedIds: new Set(), chasingGuardIds: new Set(), score: 0, terminal: null, projectiles: [], velocityY: 0, onGround: true, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
-    boxes: [], moves: 0, pushes: 0,
+    boxes: [], moves: 0, pushes: 0, lastStepTick: 0,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
   const event = makeEvent(state, 1, 0, 'run_started', { score: 0, targetScore: document.project.rules.goal.targetScore,
@@ -247,7 +247,8 @@ export function snapshotRun(state: RunState) {
     velocityY: state.velocityY, onGround: state.onGround,
     hp: state.hp, wave: state.wave, enemies: state.enemies, towerCooldowns: state.towerCooldowns,
     killedEnemies: state.killedEnemies, spawnedEnemies: 0, shotsFired: state.shotsFired,
-    boxes: state.boxes, moves: state.moves, pushes: state.pushes, lastEventSequence: state.lastEventSequence,
+    boxes: state.boxes, moves: state.moves, pushes: state.pushes, lastStepTick: state.lastStepTick,
+    lastEventSequence: state.lastEventSequence,
     lastDiagnosticSequence: state.lastDiagnosticSequence, budgetExhausted: state.budgetExhausted,
   });
 }

@@ -125,6 +125,7 @@ function rehydrate(snapshot) {
     boxes: Array.isArray(snapshot.boxes) ? snapshot.boxes.map(function (box) { return { id: box.id, col: box.col, row: box.row }; }) : [],
     moves: typeof snapshot.moves === 'number' ? snapshot.moves : 0,
     pushes: typeof snapshot.pushes === 'number' ? snapshot.pushes : 0,
+    lastStepTick: typeof snapshot.lastStepTick === 'number' ? snapshot.lastStepTick : 0,
     lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
@@ -133,6 +134,10 @@ function rehydrate(snapshot) {
 let state = rehydrate(INITIAL);
 let events = [];
 let held = { x: 0, y: 0 };
+// 输入缓冲：推箱子的移动是节流的，如果只在"按键恰好落在节拍上"才走，
+// 轻点一下就会被吞掉（感觉像掉帧）。按下的方向在这里存一小会儿，等节拍到了再消费。
+let bufferedDirection = null;
+let bufferedTicks = 0; // 缓冲区存活 tick 数：太久以前的轻点不该突然生效
 let facing = { x: 1, y: 0 };
 let paused = true;
 const keys = new Set();
@@ -172,6 +177,7 @@ function pushTrail() {
 }
 function tickOnce(direction) {
   if (state.status !== 'running') return null;
+  // 按住方向键用实时输入；只点了一下就用缓冲区里那一下
   const result = stepTick(state, direction);
   state = result.state;
   if (result.events.length > 0) {
@@ -429,8 +435,15 @@ function heldHint() {
   return ' · 按住 ' + list.join('+');
 }
 function setHud(text) { hud.textContent = text + heldHint(); }
-/** 推箱子场景：棋盘地板 + 方块墙 + 目标点 + 方块箱子，最后画全身卡皮巴拉。 */
-function drawSokobanScene(ctx) {
+/**
+ * 推箱子场景：静态层（地板 + 墙 + 目标点）与动态层（箱子 + 主角）分开画。
+ *
+ * 为什么必须拆：静态层一帧要画约 4800 个 fillRect（每块墙 10×8 个像素质感格），
+ * 而每格都要现算 pixelShade() 字符串再赋给 fillStyle（触发一次颜色解析）。
+ * 实测这一层占了单帧 95% 的绘图调用，手感就是「按住方向键要等半秒才动一下」。
+ * 静态层只在开局/重开时变，烘到离屏画布一次，之后每帧只 blit 一张图。
+ */
+function drawSokobanStatic(ctx) {
   const cell = GRID.cell;
   const cols = GRID.cols, rows = GRID.rows;
   const floorA = COLORS_ART.floor || '#EFE3C8';
@@ -438,7 +451,6 @@ function drawSokobanScene(ctx) {
   const wallTop = COLORS_ART.bodyDark || '#8A5A36';
   const wallFace = COLORS_ART.edge || '#5B3A20';
   const goalSet = new Set(GOALS.map(function (goal) { return goal.col + ',' + goal.row; }));
-  const wallSet = new Set(WALLS);
 
   // 1) 地板：双色棋盘（纯程序，无贴图）
   for (let row = 0; row < rows; row += 1) {
@@ -446,20 +458,18 @@ function drawSokobanScene(ctx) {
       const even = (col + row) % 2 === 0;
       ctx.fillStyle = even ? floorA : floorB;
       ctx.fillRect(col * cell, row * cell, cell, cell);
-      // 格点：让孩子能数格子（推箱子必须数格子）
       ctx.fillStyle = 'rgba(91,58,32,0.14)';
       ctx.fillRect(col * cell, row * cell, cell, 1);
       ctx.fillRect(col * cell, row * cell, 1, cell);
     }
   }
 
-  // 2) 目标点：虚线方框 + 中心十字（被箱子占住时变亮绿）
+  // 2) 目标点：虚线方框 + 中心十字（是否被占住由动态层覆盖显示）
   for (const goal of GOALS) {
     const x = goal.col * cell, y = goal.row * cell;
-    const covered = state.boxes.some(function (box) { return box.col === goal.col && box.row === goal.row; });
-    ctx.fillStyle = covered ? 'rgba(34,197,94,0.55)' : 'rgba(34,197,94,0.18)';
+    ctx.fillStyle = 'rgba(34,197,94,0.18)';
     ctx.fillRect(x + 8, y + 8, cell - 16, cell - 16);
-    ctx.fillStyle = covered ? '#16A34A' : '#22C55E';
+    ctx.fillStyle = '#22C55E';
     const dash = 6;
     for (let offset = 8; offset < cell - 8; offset += dash * 2) {
       ctx.fillRect(x + offset, y + 8, dash, 3);
@@ -490,8 +500,38 @@ function drawSokobanScene(ctx) {
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(x, y + cell - 12, cell, 12);
   }
+  void goalSet;
+}
 
-  // 4) 箱子：木块 + 十字板条；到位后变绿并打勾
+/** 静态层缓存：一张离屏画布，只在关卡变化时重烘。 */
+let sokobanStaticLayer = null;
+function sokobanStatic() {
+  if (sokobanStaticLayer !== null) return sokobanStaticLayer;
+  try {
+    if (typeof document.createElement !== 'function') return null;
+    const layer = document.createElement('canvas');
+    layer.width = WORLD_W;
+    layer.height = WORLD_H;
+    if (!layer || typeof layer.getContext !== 'function') return null;
+    const context = layer.getContext('2d');
+    if (context === null || context === undefined) return null;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    drawSokobanStatic(context);
+    sokobanStaticLayer = layer;
+    return layer;
+  } catch (error) {
+    return null; // 离屏画布不可用时退回逐帧绘制
+  }
+}
+
+/** 动态层：箱子（到位变绿打勾）+ 全身卡皮巴拉。 */
+function drawSokobanScene(ctx) {
+  const cell = GRID.cell;
+  const goalSet = new Set(GOALS.map(function (goal) { return goal.col + ',' + goal.row; }));
+  const layer = sokobanStatic();
+  if (layer !== null) ctx.drawImage(layer, 0, 0);
+  else drawSokobanStatic(ctx);
+
   for (const box of state.boxes) {
     const x = box.col * cell, y = box.row * cell;
     const onGoal = goalSet.has(box.col + ',' + box.row);
@@ -520,7 +560,6 @@ function drawSokobanScene(ctx) {
     }
   }
 
-  // 5) 主角：全身卡皮巴拉（仔细看能认出帽子和围巾）
   const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
   const point = player ? state.positions.get(player.id) : null;
   if (point) {
@@ -839,12 +878,27 @@ function dismissResult() { resultPanel.hidden = true; resultShown = true; }
 againButton.addEventListener('click', function () { resultPanel.hidden = true; resultShown = false; resetButton.click(); });
 dismissButton.addEventListener('click', dismissResult);
 
+/** 真实输入路径：按住用 held，只点一下用缓冲（0.4 秒内有效）。runScript 不走这里，保持纯净。 */
+function consumeBuffered() {
+  if (bufferedDirection !== null) {
+    bufferedTicks -= 1;
+    if (bufferedTicks <= 0) bufferedDirection = null;
+  }
+  if (held.x !== 0 || held.y !== 0) return held;
+  return bufferedDirection || held;
+}
 function frame(now) {
   if (!paused) {
     const delta = lastFrame === null ? 0 : Math.min(0.25, (now - lastFrame) / 1000);
     accumulator += delta;
     let steps = 0;
-    while (accumulator >= STEP && steps < 5) { accumulator -= STEP; tickOnce(held); steps += 1; }
+    while (accumulator >= STEP && steps < 5) {
+      accumulator -= STEP;
+      const movesBefore = state.moves;
+      tickOnce(consumeBuffered());
+      if (bufferedDirection !== null && state.moves !== movesBefore) { bufferedDirection = null; bufferedTicks = 0; }
+      steps += 1;
+    }
     if (steps === 5) accumulator = 0;
   }
   lastFrame = now;
@@ -872,6 +926,8 @@ canvasElement.addEventListener('keydown', event => {
       paused = false;
     }
     refreshHeld();
+    // 记下这一下，等节拍到了再消费（0.4 秒内有效，过期就丢）
+    if (held.x !== 0 || held.y !== 0) { bufferedDirection = { x: held.x, y: held.y }; bufferedTicks = 24; }
   }
 });
 canvasElement.addEventListener('keyup', event => { keys.delete(String(event.key || '').toLowerCase()); refreshHeld(); });

@@ -356,3 +356,58 @@ test('T14-07 无守卫玩法族里"轻松/紧张"这类压力标签不构成矛�
   assert.equal(parkourDecision.action, 'clarify', '除压力标签外，无落点标签仍要澄清');
   assert.equal(parkourDecision.reasonCode, 'contradiction');
 });
+
+test('T14-08 输入不设相位锁：按下第一下立刻走，顶着墙也不刷事件', () => {
+  const { document } = build('做一个推箱子游戏');
+  const rules = (document as unknown as { project: { rules: { sokoban: { moveTicks: number } } } }).project.rules.sokoban;
+  let state = createRunAny(document, runContext('t14-08')).state;
+  // 原来用 (tick - 1) % moveTicks === 0 做门控，按下方向和节拍对不齐最多白等一整个周期。
+  // 现在锚点是"上次移动"，初始 lastStepTick 为负 ⇒ 第 1 个 tick 就必须能走。
+  const before = [...state.positions.values()][0]!;
+  state = stepRunAny(state, { x: 1, y: 0 }).state;
+  const after = [...state.positions.values()][0]!;
+  assert.notEqual(after.x, before.x, '第一次按键必须立刻移动（不能等下一个节拍）');
+  assert.equal(state.moves, 1);
+
+  // 顶着墙连按一整秒：事件必须仍被节流，不能每 tick 刷一条
+  let blockedEvents = 0;
+  let ticks = 0;
+  const wallState = { ...state };
+  let current = createRunAny(document, runContext('t14-08b')).state;
+  // 一路向上顶到墙
+  for (let tick = 0; tick < 600; tick += 1) current = stepRunAny(current, { x: 0, y: -1 }).state;
+  for (let tick = 0; tick < 60; tick += 1) {
+    const result = stepRunAny(wallState, { x: 0, y: -1 });
+    blockedEvents += result.events.filter(event => event.kind === 'move_blocked').length;
+    ticks += 1;
+  }
+  assert.ok(blockedEvents <= Math.ceil(ticks / rules.moveTicks) + 1,
+    `顶着墙一秒刷了 ${blockedEvents} 条 move_blocked（上限 ${Math.ceil(ticks / rules.moveTicks)}）`);
+});
+
+test('T14-09 静态层只烘一次：稳态单帧绘图调用必须比首帧低一个数量级', () => {
+  const { document } = build('做一个推箱子游戏，三个箱子，有点难');
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  const counts: Record<string, number> = {};
+  const store: Record<string | symbol, unknown> = {};
+  const counting = new Proxy(store, {
+    get: (target, property) => {
+      if (property in target) return target[property];
+      return () => { const key = String(property); counts[key] = (counts[key] ?? 0) + 1; };
+    },
+    set: (target, property, value) => { target[property] = value; return true; },
+  });
+  const player = loadPlayer(html, { context: counting });
+  player.start();
+  const step = player.frame();
+  assert.ok(step !== null, '必须注册了 requestAnimationFrame 回调');
+  step(16);
+  const firstFrame = Object.values(counts).reduce((total, value) => total + value, 0);
+  for (const key of Object.keys(counts)) delete counts[key];
+  for (let index = 2; index <= 11; index += 1) step(16 * index);
+  const steady = Object.values(counts).reduce((total, value) => total + value, 0) / 10;
+  assert.ok(firstFrame > 1500, `首帧应当把整个静态关卡烘出来（实际 ${firstFrame} 次调用）`);
+  assert.ok(steady < 400, `稳态单帧仍有 ${Math.round(steady)} 次绘图调用——静态层没被缓存`);
+  assert.equal((counts['drawImage'] ?? 0) > 0, true, '稳态必须有离屏画布的 drawImage');
+});

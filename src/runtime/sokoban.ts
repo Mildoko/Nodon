@@ -105,6 +105,8 @@ export function createSokobanRun(input: unknown, inputContext: RunContext, input
     collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [],
     velocityY: 0, onGround: true, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
     boxes: level.boxes, moves: 0, pushes: 0,
+    // 负数 = 已经"冷却完毕"：按下第一下必须立刻走一格，而不是等下一个节拍
+    lastStepTick: -mechanics.moveTicks,
     score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });
@@ -145,8 +147,10 @@ export function stepSokoban(state: RunState, input: Direction): RunResult {
     };
     const diagonal = input.x !== 0 && input.y !== 0;
     const wantsMove = !diagonal && (input.x !== 0 || input.y !== 0);
-    // 网格移动节奏：只有到点的 tick 才真的走一格，其余 tick 原样推进（保证按住方向键不会一帧跑好几格）
-    const ready = wantsMove && (tick - 1) % mechanics.moveTicks === 0;
+    // 网格移动节奏：距上次移动满 moveTicks 才走一格。
+    // 关键在于锚点是"上次移动"而不是全局 tick 网格——原来用 (tick-1) % moveTicks，
+    // 玩家按下方向和节拍对不齐时最多白等一整个周期（166ms），手感就是"卡"。
+    const ready = wantsMove && tick - state.lastStepTick >= mechanics.moveTicks;
     if (!ready) {
       // 步数上限：到点但还没走完全部箱子，也要能在"步数用完"时结束
       const expired = mechanics.moveLimit > 0 && state.moves >= mechanics.moveLimit;
@@ -160,6 +164,7 @@ export function stepSokoban(state: RunState, input: Direction): RunResult {
       }), events);
     }
 
+    const lastStepTick = tick;
     const targetCol = from.col + input.x;
     const targetRow = from.row + input.y;
     const positions = new Map(state.positions);
@@ -210,7 +215,7 @@ export function stepSokoban(state: RunState, input: Direction): RunResult {
 
     const budgetExhausted = terminal === null && tick === state.options.maxTicks;
     const next = sokobanFreezeState({
-      ...state, tick, status: terminal === null ? 'running' : 'ended', positions, boxes, moves, pushes, terminal,
+      ...state, tick, status: terminal === null ? 'running' : 'ended', positions, boxes, moves, pushes, terminal, lastStepTick,
       score: onGoal,
       lastEventSequence: state.lastEventSequence + events.length,
       budgetExhausted, lastDiagnosticSequence: state.lastDiagnosticSequence + (budgetExhausted ? 1 : 0),

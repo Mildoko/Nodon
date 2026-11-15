@@ -104,6 +104,11 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
       addEventListener: (type: string, handler: (event: unknown) => void) => {
         documentListeners.set(type, [...(documentListeners.get(type) ?? []), handler]);
       },
+      // 离屏画布（静态层缓存）：给一个可用的 canvas 桩，让缓存路径也被测试覆盖
+      createElement: () => ({ width: 0, height: 0, getContext: () => options.context ?? new Proxy({} as Record<string | symbol, unknown>, {
+        get: (target, property) => (property in target ? target[property] : () => undefined),
+        set: (target, property, value) => { target[property] = value; return true; },
+      }) }),
       hidden: false,
     },
     requestAnimationFrame: (callback: (now: number) => void) => { frameCallback = callback; return 0; },

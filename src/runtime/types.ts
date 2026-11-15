@@ -128,6 +128,8 @@ export interface RunState {
   readonly boxes: readonly SokobanBoxState[];
   readonly moves: number;
   readonly pushes: number;
+  /** 推箱子：上一次真正尝试移动的 tick（用于节流；初值为负，保证第一次按键立刻响应） */
+  readonly lastStepTick: number;
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;
