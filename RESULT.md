@@ -277,6 +277,26 @@ npm run m1:demo -- "放几个炮塔守住，敌人来五波" out/defense.html
 4. **文本是权威**：`unsupported` 主张必须有原文证据（模型先填 `other`、移除后又改填 `walls`）；
    反过来原文有证据而模型漏了，由程序补上（记录在 `restated`）
 
+## T12 · 产品外壳（方块像素主页）+ 8 个模板
+
+**风格**：等距方块 + 三面明暗 + 程序化像素纹理（`hash2(x,y,salt)` 生成，无 `Math.random`、无贴图文件）。
+不叫 Minecraft、不用其贴图——是"方块像素风格"。
+
+**页面（`out/index.html`，19 KB 自包含）**：
+1. 顶部 hero：程序绘制的天空 + 草地地形 + 4 个角色方块
+2. **8 个模板卡**（收集/冒险/限时/生存/躲子弹/跑酷/断桥/守卫战），点击把句子填进输入框
+3. **一句话生成**：输入 → `POST /generate` → 本机模型解析 → 程序校验/材料化 → 打开新游戏
+4. **作品库**：扫描 `out/*.html`，每个游戏一张方块像素缩略图（按玩法族配色）
+
+**本机服务**（`npm run shell` → `http://127.0.0.1:7788/`）：
+- 静态托管 `out/`，`POST /generate` 串起 M1 模型 + 程序流水线
+- 自动选模型：本地 ollama（`gemma4:e4b-it-qat`）优先，否则用 `NODON_MODEL_*` 远端
+- 生成失败给出可读原因（`clarify/low_information（模型判定：unknown）`），不静默
+
+**踩到的坑**：`/generate` 最初用 `body += chunk` 拼 Buffer，跨块的中文字符会被切坏
+→ 模型收到乱码、一律判 `unknown`。改成 `Buffer.concat(chunks).toString('utf8')`。
+（另外 Windows 下 `curl -d "中文"` 会发 GBK 字节，测试要用 UTF-8 文件 + `--data-binary @file`。）
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。

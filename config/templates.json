@@ -1,0 +1,22 @@
+{
+  "version": "nodon-templates@1",
+  "note": "面向孩子的模板：一句话就能开始。phrase 会填进生成框，mode 是期望的玩法族（用于自检）。",
+  "templates": [
+    { "id": "T-EXPLORE", "name": "轻松收集", "icon": "orange", "color": "#ECA424", "mode": "collect",
+      "blurb": "没有守卫，慢慢捡满目标分", "phrase": "做一个轻松的收集游戏，不要守卫，不计时" },
+    { "id": "T-RISK", "name": "冒险争分", "icon": "gem", "color": "#8B5CF6", "mode": "collect",
+      "blurb": "有守卫追，但高分奖励值得冒险", "phrase": "想冒险拿高分，不要限时" },
+    { "id": "T-TIMED", "name": "限时收集", "icon": "clock", "color": "#0EA5E9", "mode": "collect",
+      "blurb": "30 秒内捡够分数", "phrase": "限时30秒的收集游戏，不要守卫" },
+    { "id": "T-SURVIVE", "name": "躲满 20 秒", "icon": "shield", "color": "#22C55E", "mode": "survive",
+      "blurb": "没有奖励，活下来就赢", "phrase": "生存模式，坚持20秒不被抓" },
+    { "id": "T-SHOOTER", "name": "躲子弹", "icon": "bullet", "color": "#EF4444", "mode": "shooter",
+      "blurb": "守卫会开枪，边跑边躲", "phrase": "守卫会开枪，我要活20秒" },
+    { "id": "T-PARKOUR", "name": "跳平台", "icon": "stairs", "color": "#F59E0B", "mode": "parkour",
+      "blurb": "跳过断桥跑到终点", "phrase": "跳平台跑到终点" },
+    { "id": "T-PARKOUR-HARD", "name": "断桥挑战", "icon": "stairs", "color": "#DC2626", "mode": "parkour",
+      "blurb": "更险的跳跃，还有时限", "phrase": "断桥桥，跳过去，越难越好" },
+    { "id": "T-DEFENSE", "name": "守卫战", "icon": "tower", "color": "#64748B", "mode": "defense",
+      "blurb": "摆炮塔，活过五波敌人", "phrase": "放几个炮塔守住，敌人来五波" }
+  ]
+}
