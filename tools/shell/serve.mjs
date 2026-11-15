@@ -37,7 +37,6 @@ if (transport === null) {
 }
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
-const bundle = buildBrowserBundle();
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
@@ -64,6 +63,7 @@ const server = createServer(async (request, response) => {
         return reply(200, { ok: false, reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）` });
       }
       const { document, record } = materialize(catalogue, brief, decision);
+      const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
       const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
       const slug = 'gen-' + Date.now().toString(36) + '-' + Math.abs(hash(text)).toString(36);
       writeFileSync(join(ROOT, slug + '.html'), html, 'utf8');

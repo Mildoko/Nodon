@@ -2,6 +2,8 @@ import { assertDocument, DomainError, ENTITY_RADII, validatePlayability, type Co
 import type { Entity } from '../domain/types.js';
 import { asciiCompare, deepFreeze, FrozenMap, FrozenSet } from './immutable.js';
 import { finite, relativeSegmentContact, RuntimeFault } from './geometry.js';
+import { positionsRecord } from './snapshot.js';
+export { snapshotRun } from './snapshot.js';
 import type {
   ContactWitness, Direction, EventKind, EventValues, GameplayEvent, Point, ResolvedRunOptions,
   RunContext, RunOptions, RunResult, RunState, RuntimeDiagnostic, Terminal,
@@ -43,15 +45,6 @@ function resolveOptions(input: RunOptions = {}): ResolvedRunOptions {
       (failAfterEvents !== null && (!Number.isSafeInteger(failAfterEvents) || failAfterEvents < 1 || failAfterEvents > PRODUCTION_EVENT_BUDGET))) reject('E_RUN_OPTIONS', 'Runtime budgets must be within production ceilings');
   if ((eventBudget !== PRODUCTION_EVENT_BUDGET || maxTicks !== PRODUCTION_MAX_TICKS || failAfterEvents !== null) && !faultInjection) reject('E_FAULT_INJECTION_REQUIRED', 'Non-default budgets or assertion faults require explicit faultInjection=true');
   return deepFreeze({ eventBudget, maxTicks, faultInjection, failAfterEvents });
-}
-function positionsRecord(positions: ReadonlyMap<string, Point>, ids: readonly string[] = [...positions.keys()].sort(asciiCompare)): Readonly<Record<string, Point>> {
-  const output: Record<string, Point> = {};
-  for (const id of ids) {
-    const point = positions.get(id);
-    if (!point) throw new RuntimeFault('E_RUNTIME_STATE', 'Missing entity position');
-    Object.defineProperty(output, id, { value: { x: point.x, y: point.y }, enumerable: true, writable: true, configurable: true });
-  }
-  return deepFreeze(output);
 }
 function freezeState(state: RunState): RunState {
   return Object.freeze({ ...state,
@@ -238,17 +231,3 @@ export function invalidateRun(state: RunState): RunState {
   return state.status === 'invalidated' ? state : freezeState({ ...state, status: 'invalidated' });
 }
 
-/** Explicit JSON projection for host snapshots and T03 export. No dynamic Map/Set is lost. */
-export function snapshotRun(state: RunState) {
-  return deepFreeze({ document: state.document, context: state.context, options: state.options,
-    tick: state.tick, status: state.status, positions: positionsRecord(state.positions),
-    collectedIds: [...state.collectedIds].sort(asciiCompare), chasingGuardIds: [...state.chasingGuardIds].sort(asciiCompare),
-    score: state.score, terminal: state.terminal, projectiles: state.projectiles,
-    velocityY: state.velocityY, onGround: state.onGround,
-    hp: state.hp, wave: state.wave, enemies: state.enemies, towerCooldowns: state.towerCooldowns,
-    killedEnemies: state.killedEnemies, spawnedEnemies: 0, shotsFired: state.shotsFired,
-    boxes: state.boxes, moves: state.moves, pushes: state.pushes, lastStepTick: state.lastStepTick,
-    lastEventSequence: state.lastEventSequence,
-    lastDiagnosticSequence: state.lastDiagnosticSequence, budgetExhausted: state.budgetExhausted,
-  });
-}

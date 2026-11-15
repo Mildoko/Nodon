@@ -9,6 +9,7 @@
 import { canonicalJson, type Document } from '../domain/index.js';
 import { loadThemePalettes, type ThemePalette } from './catalogue.js';
 import { loadAssetRegistry, paletteFor, packById, type ArtPack } from './asset.js';
+import { buildBrowserBundle } from './bundle.js';
 
 /** 内联进 HTML 的素材视图：只带默认包，减少体积。 */
 export interface EmbeddedArt {
@@ -105,8 +106,7 @@ const WALLS = LEVEL ? LEVEL.walls : [];
 const GOALS = LEVEL && LEVEL.goals ? LEVEL.goals : [];
 const EXIT_CELL = MAZE ? DOC.project.scene.exitCell : null;
 const MAZE_KEYS = MAZE ? (DOC.project.scene.keys || []) : [];
-const stepTick = SOKOBAN ? stepSokoban : MAZE ? stepMaze : BREAKOUT ? stepBreakout
-  : DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
+const stepTick = ${STEP_FUNCTION[document.runtimeVersion]};
 // 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
 // 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
 const ZOOM = (SOKOBAN || MAZE || BREAKOUT) ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
@@ -1265,9 +1265,21 @@ draw();
 requestAnimationFrame(frame);
 `;
 
+/** 玩法族 → 浏览器侧的步进函数名。裁剪后每个包里只有其中一个，所以不能写成三元链。 */
+const STEP_FUNCTION: Readonly<Record<Document['runtimeVersion'], string>> = {
+  'collect-chase@1': 'stepRun',
+  'survive@1': 'stepSurvive',
+  'survive-shooter@1': 'stepSurvive',
+  'parkour@1': 'stepParkour',
+  'defense@1': 'stepDefense',
+  'sokoban@1': 'stepSokoban',
+  'breakout@1': 'stepBreakout',
+  'maze@1': 'stepMaze',
+};
 export interface RenderOptions {
   readonly document: Document;
-  readonly bundle: BrowserBundle;
+  /** 省略时按文档的 runtimeVersion 只内联它需要的那个引擎（体积减半） */
+  readonly bundle?: BrowserBundle;
   readonly playable: PlayableRun;
   readonly title?: string;
   readonly palettes?: readonly ThemePalette[];
@@ -1275,7 +1287,8 @@ export interface RenderOptions {
 }
 /** 生成自包含 HTML。内容只取决于入参，不含时间戳/随机数。 */
 export function renderHtml(options: RenderOptions): string {
-  const { document, bundle, playable } = options;
+  const { document, playable } = options;
+  const bundle = options.bundle ?? buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
   const recipeTitle = document.project.title;
   const title = options.title ?? `Nodon M0 · ${recipeTitle}`;
   const canonical = { doc: canonicalJson(document), initial: canonicalJson(playable.initial) };

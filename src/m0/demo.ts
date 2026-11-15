@@ -36,11 +36,12 @@ export function runDemo(text: string, options: {
   readonly bundle?: BrowserBundle;
 } = {}): DemoResult {
   const catalogue = options.catalogue ?? loadCatalogue('config/recipe-catalogue.json');
-  const bundle = options.bundle ?? buildBrowserBundle();
   const brief = parseBrief(text);
   const decision = select(catalogue, brief);
   if (decision.action !== 'proceed' || decision.recipeId === undefined) throw new DemoRefused(text, decision);
   const { document, record } = materialize(catalogue, brief, decision);
+  // 按文档裁剪：一个游戏只需要它自己那个引擎（8 个全内联是 196KB，裁剪后 ~100KB）
+  const bundle = options.bundle ?? buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
   const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
 
   const recipe = catalogue.recipes.find(item => item.recipeId === decision.recipeId);

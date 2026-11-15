@@ -6,7 +6,8 @@ export { createSokobanRun, stepSokoban, SOKOBAN_MAX_TICKS, sokobanMechanics, sok
 export { createBreakoutRun, stepBreakout, BREAKOUT_MAX_TICKS, breakoutMechanics, breakoutBricks, paddleRect, ballOf } from './breakout.js';
 export { createMazeRun, stepMaze, MAZE_MAX_TICKS, mazeMechanics, mazeLevel } from './maze.js';
 export { relativeSegmentContact, RuntimeFault } from './geometry.js';
-export { createRun, stepRun, pauseRun, resumeRun, invalidateRun, snapshotRun,
+export { snapshotRun, positionsRecord } from './snapshot.js';
+export { createRun, stepRun, pauseRun, resumeRun, invalidateRun,
   FIXED_DT, PLAYER_SPEED, PRODUCTION_EVENT_BUDGET, PRODUCTION_MAX_TICKS, RUNTIME_VERSIONS } from './runtime.js';
 
 import { createRun, stepRun } from './runtime.js';

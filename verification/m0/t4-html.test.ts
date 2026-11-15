@@ -322,7 +322,7 @@ test('T4-13 结算面板真的会弹出：终局后 hidden 取消、title/line �
   assert.equal(harness.snapshot()['tick'], 0, '重开后 tick 归零');
 });
 
-test('T4-14 打包清单必须包含全部内联文件（漏列会让重名检查失效）', () => {
+test('T4-14 不指定玩法族时的全量包必须列出全部内联文件（漏列会让重名检查失效；裁剪见 T17）', () => {
   const bundle = buildBrowserBundle();
   const paths = bundle.sourceFiles.map(file => file.path).join(' ');
   for (const name of ['runtime.js', 'survive.js', 'parkour.js', 'defense.js', 'sokoban.js', 'domain/json.js', 'domain/types.js']) {

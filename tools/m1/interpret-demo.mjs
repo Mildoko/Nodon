@@ -33,7 +33,7 @@ try {
     process.exit(1);
   }
   const { document, record } = materialize(catalogue, brief, decision);
-  const bundle = buildBrowserBundle();
+  const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
   const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, html, 'utf8');

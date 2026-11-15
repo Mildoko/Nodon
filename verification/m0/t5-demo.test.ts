@@ -70,12 +70,16 @@ test('T5-02 每条产出都是单文件、可复现、与渲染管线完全一�
     const second = runDemo(item.text);
     assert.equal(first.html, second.html, `${item.text}: 两次生成必须完全相同`);
     // 与 T4 已验证的渲染管线逐字节一致（证明 demo 没有走另一条路）
-    const direct = renderHtml({ document: first.document, bundle, playable: preparePlayableRun(first.document, bundle) });
+    // 注意：demo 现在按文档裁剪引擎，所以对照侧也必须用同一份裁剪包
+    const trimmed = buildBrowserBundle({ runtimeVersion: first.document.runtimeVersion });
+    const direct = renderHtml({ document: first.document, bundle: trimmed, playable: preparePlayableRun(first.document, trimmed) });
     assert.equal(first.html, direct, `${item.text}: demo 必须复用同一渲染管线`);
     for (const pattern of [/https?:\/\//, /<script[^>]+\bsrc=/, /<link\b/i, /\bfetch\s*\(/, /XMLHttpRequest/]) {
       assert.equal(pattern.test(first.html), false, `${item.text}: 命中 ${String(pattern)}`);
     }
-    assert.equal(first.html.includes('function stepRun'), true, `${item.text}: 必须内联 runtime`);
+    // 裁剪后只内联该玩法族的引擎：收集类有 stepRun，其它族没有
+    assert.equal(first.html.includes('function stepRun'), first.document.runtimeVersion === 'collect-chase@1',
+      `${item.text}: 只应内联本文档需要的引擎`);
     assert.ok(first.html.length > 20_000, `${item.text}: 产物过小`);
   }
 });

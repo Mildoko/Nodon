@@ -11,6 +11,7 @@
  * - 打包不做通用解析：只处理这三个文件的实际 import/export 形态，并在缺失符号时立刻失败。
  */
 import { readFileSync } from 'node:fs';
+import type { RuntimeVersion } from '../domain/types.js';
 import { createHash } from 'node:crypto';
 
 export interface BrowserBundle {
@@ -20,6 +21,58 @@ export interface BrowserBundle {
 export interface BundleInput {
   /** dist-m0 根目录（含 src/runtime/*.js） */
   readonly distRoot?: string;
+  /** 只内联这个玩法族需要的引擎。省略 = 全部内联（预览/画板等与玩法无关的页面用） */
+  readonly runtimeVersion?: RuntimeVersion;
+}
+
+/**
+ * 引擎依赖表：一个文档只需要它自己的那个引擎。
+ *
+ * 为什么值得裁：8 个引擎全内联时单文件 196KB，而每个游戏只用到其中一个（约 12-20KB）。
+ * 裁剪后单文件降到 100KB 以内，同时文件里不再躺着 7 个用不到的引擎。
+ * 依赖关系必须显式写下来，不能靠推断——漏一个引擎在浏览器里就是 ReferenceError。
+ */
+const MODULE_ORDER = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot', 'runtime', 'survive', 'parkour', 'defense', 'sokoban', 'breakout', 'maze'] as const;
+type ModuleName = typeof MODULE_ORDER[number];
+/** 所有玩法都要的最小集（Document 形状、冻结容器、几何工具） */
+// snapshot 必须永远在里面：播放器每次存档/重置都要 snapshotRun，
+// 而它原来住在 runtime.js（collect-chase 的引擎）里，裁剪后就跟着没了（T17-06 抓到）。
+const ALWAYS_INCLUDED: readonly ModuleName[] = ['domainTypes', 'domainJson', 'immutable', 'geometry', 'snapshot'];
+const ENGINE_MODULES: Readonly<Record<RuntimeVersion, readonly ModuleName[]>> = {
+  'collect-chase@1': ['runtime'],
+  'survive@1': ['survive'],
+  'survive-shooter@1': ['survive'],
+  'parkour@1': ['parkour'],
+  'defense@1': ['defense'],
+  'sokoban@1': ['sokoban'],
+  // 迷宫复用推箱子的 cellCenter/cellOf：必须一起内联
+  'maze@1': ['sokoban', 'maze'],
+  'breakout@1': ['breakout'],
+};
+/** 每个模块必须真的提供了这些符号，否则打包立刻失败（防止"裁掉了却被引用"） */
+const REQUIRED_SYMBOLS: Readonly<Record<ModuleName, readonly string[]>> = {
+  domainTypes: ['ENTITY_RADII'],
+  domainJson: ['canonicalJson'],
+  immutable: ['FrozenMap', 'FrozenSet', 'deepFreeze', 'asciiCompare'],
+  geometry: ['RuntimeFault', 'relativeSegmentContact', 'finite'],
+  snapshot: ['snapshotRun', 'positionsRecord'],
+  runtime: ['createRun', 'stepRun'],
+  survive: ['createSurviveRun', 'stepSurvive'],
+  parkour: ['createParkourRun', 'stepParkour'],
+  defense: ['createDefenseRun', 'stepDefense'],
+  sokoban: ['createSokobanRun', 'stepSokoban', 'cellCenter', 'cellOf'],
+  breakout: ['createBreakoutRun', 'stepBreakout'],
+  maze: ['createMazeRun', 'stepMaze'],
+};
+/** 某个玩法族需要的模块列表（按固定顺序，保证字节可复现） */
+export function bundleModules(runtimeVersion?: RuntimeVersion): readonly ModuleName[] {
+  const needed = new Set<ModuleName>(ALWAYS_INCLUDED);
+  const engines = runtimeVersion === undefined ? MODULE_ORDER : ENGINE_MODULES[runtimeVersion];
+  if (runtimeVersion !== undefined && engines === undefined) {
+    throw new Error(`E_BUNDLE_UNKNOWN_RUNTIME ${String(runtimeVersion)}`);
+  }
+  for (const name of engines) needed.add(name);
+  return MODULE_ORDER.filter(name => needed.has(name));
 }
 
 const DOMAIN_SHIM = [
@@ -37,7 +90,7 @@ function stripModuleSyntax(source: string, file: string): string {
     if (/^import\s/.test(line)) continue;
     output.push(line.replace(/^\/\/# sourceMappingURL=.*$/, '')
       .replace(/^export\s+(const|let|function|class|async function)/, '$1')
-      .replace(/^export\s+\{[^}]*\};?\s*$/, '')
+      .replace(/^export\s+\{[^}]*\}(\s*from\s*'[^']*')?;?\s*$/, '')
       .replace(/^export\s+default\s+/, ''));
   }
   const result = output.join('\n');
@@ -48,7 +101,7 @@ function stripModuleSyntax(source: string, file: string): string {
 }
 function sha256(text: string): string { return createHash('sha256').update(text, 'utf8').digest('hex'); }
 
-/** 生成浏览器脚本：immutable → geometry → runtime（顺序固定，保证字节级确定性）。 */
+/** 生成浏览器脚本：只内联目标玩法族需要的引擎（顺序固定，保证字节级确定性）。 */
 export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
   const distRoot = input.distRoot ?? 'dist-m0';
   const read = (relative: string): { path: string; text: string; sha256: string } => {
@@ -56,45 +109,42 @@ export function buildBrowserBundle(input: BundleInput = {}): BrowserBundle {
     const text = readFileSync(path, 'utf8');
     return { path, text, sha256: sha256(text) };
   };
-  const immutable = read('immutable.js');
-  const geometry = read('geometry.js');
-  const runtime = read('runtime.js');
-  const survive = read('survive.js');
-  const parkour = read('parkour.js');
-  const defense = read('defense.js');
-  const sokoban = read('sokoban.js');
-  const breakout = read('breakout.js');
-  const maze = read('maze.js');
-  const domainTypes = { path: `${distRoot}/src/domain/types.js`, text: readFileSync(`${distRoot}/src/domain/types.js`, 'utf8') };
-  const domainJson = { path: `${distRoot}/src/domain/json.js`, text: readFileSync(`${distRoot}/src/domain/json.js`, 'utf8') };
-
-  const parts = [
-    '// Nodon M0 单文件播放器：runtime 与 Node 侧为同一份编译产物',
+  const modules = bundleModules(input.runtimeVersion);
+  const files: Record<ModuleName, { path: string; text: string; sha256: string }> = {
+    domainTypes: { path: `${distRoot}/src/domain/types.js`, text: readFileSync(`${distRoot}/src/domain/types.js`, 'utf8'), sha256: '' },
+    domainJson: { path: `${distRoot}/src/domain/json.js`, text: readFileSync(`${distRoot}/src/domain/json.js`, 'utf8'), sha256: '' },
+    immutable: read('immutable.js'),
+    geometry: read('geometry.js'),
+    snapshot: read('snapshot.js'),
+    runtime: read('runtime.js'),
+    survive: read('survive.js'),
+    parkour: read('parkour.js'),
+    defense: read('defense.js'),
+    sokoban: read('sokoban.js'),
+    breakout: read('breakout.js'),
+    maze: read('maze.js'),
+  };
+  const parts: string[] = [
+    `// Nodon M0 单文件播放器：运行时为同一份编译产物（本次内联 ${modules.join(' + ')}）`,
     "'use strict';",
-    stripModuleSyntax(domainTypes.text, domainTypes.path),
-    stripModuleSyntax(domainJson.text, domainJson.path),
-    DOMAIN_SHIM,
-    stripModuleSyntax(immutable.text, immutable.path),
-    stripModuleSyntax(geometry.text, geometry.path),
-    stripModuleSyntax(runtime.text, runtime.path),
-    stripModuleSyntax(survive.text, survive.path),
-    stripModuleSyntax(parkour.text, parkour.path),
-    stripModuleSyntax(defense.text, defense.path),
-    stripModuleSyntax(sokoban.text, sokoban.path),
-    stripModuleSyntax(breakout.text, breakout.path),
-    stripModuleSyntax(maze.text, maze.path),
   ];
-  for (const symbol of ['createRun', 'stepRun', 'createSurviveRun', 'stepSurvive', 'createParkourRun', 'stepParkour', 'createDefenseRun', 'stepDefense', 'createSokobanRun', 'stepSokoban', 'createBreakoutRun', 'stepBreakout', 'createMazeRun', 'stepMaze', 'snapshotRun', 'pauseRun', 'resumeRun', 'invalidateRun',
-    'FrozenMap', 'FrozenSet', 'deepFreeze', 'RuntimeFault', 'relativeSegmentContact']) {
-    if (!new RegExp(`(function|class|const)\\s+${symbol}\\b`).test(parts.join('\n'))) {
-      throw new Error(`E_BUNDLE_SYMBOL ${symbol}`);
+  for (const name of modules) {
+    if (name === 'domainTypes') { parts.push(stripModuleSyntax(files.domainTypes.text, files.domainTypes.path)); continue; }
+    if (name === 'domainJson') { parts.push(stripModuleSyntax(files.domainJson.text, files.domainJson.path), DOMAIN_SHIM); continue; }
+    parts.push(stripModuleSyntax(files[name].text, files[name].path));
+  }
+  const joined = parts.join(String.fromCharCode(10));
+  for (const name of modules) {
+    for (const symbol of REQUIRED_SYMBOLS[name]) {
+      if (!new RegExp('(function|class|const)\\s+' + symbol + '\\b').test(joined)) {
+        throw new Error(`E_BUNDLE_SYMBOL ${name}.${symbol}`);
+      }
     }
   }
   return {
-    script: parts.join('\n'),
-    // 注意：必须列出**全部**被内联的文件——T4-11 靠它扫描重名，漏列就会漏检
-    sourceFiles: [domainTypes, domainJson, immutable, geometry, runtime, survive, parkour, defense, sokoban, breakout, maze]
-      .map(file => ({ path: file.path, sha256: `sha256:${sha256(file.text)}` })),
+    script: joined,
+    // 只列出**真正内联**的文件：T4-14 用它核对裁剪结果，漏列/多列都会红
+    sourceFiles: modules.map(name => ({ path: files[name].path, sha256: `sha256:${sha256(files[name].text)}` })),
   };
 }
 

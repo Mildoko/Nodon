@@ -30,7 +30,9 @@ function documentFor(text: string) {
 }
 function htmlFor(text: string) {
   const document = documentFor(text);
-  return { document, html: renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) }) };
+  // 与产品一致：按文档裁剪引擎（T17 覆盖裁剪本身）
+  const trimmed = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
+  return { document, html: renderHtml({ document, bundle: trimmed, playable: preparePlayableRun(document, trimmed) }) };
 }
 
 test('L0-01 角色是数据驱动的绘图指令，不是图片文件', () => {
@@ -114,10 +116,9 @@ test('L0-05 体积仍在"能发微信"的预算内，且字节可复现', () => 
     const second = htmlFor(text).html;
     assert.equal(first, second, `${text}: 两次生成必须一致`);
     const bytes = Buffer.byteLength(first, 'utf8');
-    // 预算随玩法族数量线性上涨：每个引擎约 8-12KB，8 个族 ⇒ 210KB。
-    // 真正的裁剪办法是"只内联本文档需要的那个引擎"（会改 bundleHash，留给下一轮），
-    // 在那之前这条线只是防止体积失控，不是产品指标。
-    assert.ok(bytes < 210_000, `${text}: ${bytes} 字节超过 210KB 预算（8 个玩法引擎内联后上调）`);
+    // 已按文档裁剪引擎（T17）：只内联本文档需要的那一个，单文件回到 ~110KB。
+    // 这条线是产品指标（能发微信、手机打开不卡），不是防止失控的兜底。
+    assert.ok(bytes < 130_000, `${text}: ${bytes} 字节超过 130KB 预算（裁剪后应当明显低于此）`);
     assert.ok(bytes > 40_000, `${text}: 产物过小，可能丢了视觉层`);
   }
 });
