@@ -73,7 +73,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 6,
-      "RCP-DEFENSE-HARD": 9
+      "RCP-DEFENSE-HARD": 9,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -88,7 +90,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 2,
-      "RCP-DEFENSE-HARD": 0
+      "RCP-DEFENSE-HARD": 0,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -103,7 +107,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 2,
-      "RCP-DEFENSE-HARD": 1
+      "RCP-DEFENSE-HARD": 1,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -118,7 +124,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 0,
-      "RCP-DEFENSE-HARD": 0
+      "RCP-DEFENSE-HARD": 0,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -133,7 +141,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 5,
-      "RCP-DEFENSE-HARD": 8
+      "RCP-DEFENSE-HARD": 8,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -148,7 +158,9 @@
       "RCP-PARKOUR": 0,
       "RCP-PARKOUR-GAP": 0,
       "RCP-DEFENSE": 0,
-      "RCP-DEFENSE-HARD": 0
+      "RCP-DEFENSE-HARD": 0,
+      "RCP-SOKOBAN": 0,
+      "RCP-SOKOBAN-HARD": 0
     }
   },
   "tieBreak": [
@@ -1643,6 +1655,282 @@
             "y": 450
           }
         ]
+      }
+    },
+    {
+      "recipeId": "RCP-SOKOBAN",
+      "name": "推箱子",
+      "stableOrder": 13,
+      "runtimeVersion": "sokoban@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "sokoban@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "sokoban": {
+            "moveTicks": 12,
+            "moveLimit": 0
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 210,
+            "y": 390
+          }
+        ],
+        "sokoban": {
+          "walls": [
+            "0,0",
+            "0,1",
+            "0,2",
+            "0,3",
+            "0,4",
+            "0,5",
+            "0,6",
+            "0,7",
+            "0,8",
+            "1,0",
+            "1,8",
+            "10,0",
+            "10,8",
+            "11,0",
+            "11,8",
+            "12,0",
+            "12,8",
+            "13,0",
+            "13,8",
+            "14,0",
+            "14,8",
+            "15,0",
+            "15,1",
+            "15,2",
+            "15,3",
+            "15,4",
+            "15,5",
+            "15,6",
+            "15,7",
+            "15,8",
+            "2,0",
+            "2,8",
+            "3,0",
+            "3,8",
+            "4,0",
+            "4,8",
+            "5,0",
+            "5,8",
+            "6,0",
+            "6,8",
+            "7,0",
+            "7,8",
+            "8,0",
+            "8,8",
+            "9,0",
+            "9,8"
+          ],
+          "boxes": [
+            {
+              "id": "b1",
+              "col": 5,
+              "row": 2
+            },
+            {
+              "id": "b2",
+              "col": 5,
+              "row": 7
+            }
+          ],
+          "goals": [
+            {
+              "id": "s1",
+              "col": 11,
+              "row": 2
+            },
+            {
+              "id": "s2",
+              "col": 11,
+              "row": 7
+            }
+          ],
+          "entities": [
+            {
+              "id": "p",
+              "kind": "player",
+              "x": 210,
+              "y": 390
+            }
+          ],
+          "grid": {
+            "cols": 16,
+            "rows": 9,
+            "cell": 60
+          }
+        }
+      }
+    },
+    {
+      "recipeId": "RCP-SOKOBAN-HARD",
+      "name": "推箱子·三重",
+      "stableOrder": 14,
+      "runtimeVersion": "sokoban@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "sokoban@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "sokoban": {
+            "moveTicks": 10,
+            "moveLimit": 60
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 210,
+            "y": 450
+          }
+        ],
+        "sokoban": {
+          "walls": [
+            "0,0",
+            "0,1",
+            "0,2",
+            "0,3",
+            "0,4",
+            "0,5",
+            "0,6",
+            "0,7",
+            "0,8",
+            "1,0",
+            "1,8",
+            "10,0",
+            "10,8",
+            "11,0",
+            "11,8",
+            "12,0",
+            "12,8",
+            "13,0",
+            "13,8",
+            "14,0",
+            "14,8",
+            "15,0",
+            "15,1",
+            "15,2",
+            "15,3",
+            "15,4",
+            "15,5",
+            "15,6",
+            "15,7",
+            "15,8",
+            "2,0",
+            "2,8",
+            "3,0",
+            "3,8",
+            "4,0",
+            "4,8",
+            "5,0",
+            "5,8",
+            "6,0",
+            "6,8",
+            "7,0",
+            "7,8",
+            "8,0",
+            "8,8",
+            "9,0",
+            "9,8"
+          ],
+          "boxes": [
+            {
+              "id": "b1",
+              "col": 3,
+              "row": 2
+            },
+            {
+              "id": "b2",
+              "col": 9,
+              "row": 2
+            },
+            {
+              "id": "b3",
+              "col": 5,
+              "row": 6
+            }
+          ],
+          "goals": [
+            {
+              "id": "s1",
+              "col": 6,
+              "row": 4
+            },
+            {
+              "id": "s2",
+              "col": 12,
+              "row": 4
+            },
+            {
+              "id": "s3",
+              "col": 10,
+              "row": 6
+            }
+          ],
+          "entities": [
+            {
+              "id": "p",
+              "kind": "player",
+              "x": 210,
+              "y": 450
+            }
+          ],
+          "grid": {
+            "cols": 16,
+            "rows": 9,
+            "cell": 60
+          }
+        }
       }
     }
   ],

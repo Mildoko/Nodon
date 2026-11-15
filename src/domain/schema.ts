@@ -59,6 +59,20 @@ export const defenseRulesSchema = object({
 });
 const towerSchema = object({ id: idSchema, x: integer(20, 940, 10), y: integer(20, 520, 10) });
 const defenseSceneSchema = object({ worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 }, entities: { type: 'array', minItems: 1, maxItems: 4, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }) }, towers: { type: 'array', minItems: 1, maxItems: 12, items: towerSchema } });
+const sokobanRulesSchema = object({
+  sokoban: object({ moveTicks: integer(4, 40), moveLimit: integer(0, 400) }),
+});
+const cellCoord = (maximum: number): object => ({ type: 'integer', minimum: 0, maximum });
+const sokobanBoxSchema = object({ id: idSchema, col: cellCoord(15), row: cellCoord(8) });
+/** 网格固定 16×9、格宽 60 ⇒ 正好 960×540（世界尺寸不变，渲染不用缩放换算） */
+const sokobanSceneSchema = object({
+  worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
+  entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },
+  grid: object({ cols: { const: 16 }, rows: { const: 9 }, cell: { const: 60 } }),
+  walls: { type: 'array', minItems: 8, maxItems: 120, items: { type: 'string', pattern: '^([0-9]|1[0-5]),[0-8](?![\s\S])' }, uniqueItems: true },
+  boxes: { type: 'array', minItems: 1, maxItems: 6, items: sokobanBoxSchema },
+  goals: { type: 'array', minItems: 1, maxItems: 6, items: sokobanBoxSchema },
+});
 const projectBase = {
   projectId: idSchema, revision: revisionSchema, title: { type: 'string', minLength: 1 }, instructions: { type: 'string' },
   authorNote: { type: 'string' }, designIntent: { type: ['string', 'null'] }, sourceProject: { type: 'null' },
@@ -70,6 +84,10 @@ const documentOf = (runtimeVersion: string, rules: object): object => object({
 });
 /** 一族运行时：按 runtimeVersion 分支（新增玩法在这里加一支） */
 export const documentSchema = { oneOf: [
+  object({
+    formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'sokoban@1' }, catalogVersion: { const: 'workshop-core@1' },
+    project: object({ ...projectBase, scene: sokobanSceneSchema, rules: sokobanRulesSchema }),
+  }),
   object({
     formatVersion: { const: '3.0-review.3' }, runtimeVersion: { const: 'defense@1' }, catalogVersion: { const: 'workshop-core@1' },
     project: object({ ...projectBase, scene: defenseSceneSchema, rules: defenseRulesSchema }),

@@ -23,7 +23,7 @@ function scanGallery() {
 const cards = scanGallery();
 const runtimeLabel = {
   'collect-chase@1': '收集', 'survive@1': '生存', 'survive-shooter@1': '开枪',
-  'parkour@1': '跑酷', 'defense@1': '守卫战', 'unknown': '未知',
+  'parkour@1': '跑酷', 'defense@1': '守卫战', 'sokoban@1': '推箱子', 'unknown': '未知',
 };
 
 const templateHtml = templates.templates.map(t => `
@@ -141,6 +141,7 @@ for (const canvas of document.querySelectorAll('canvas[data-icon]')) {
   if (kind === 'tower') { ctx.fillRect(canvas.width / 2 - 4, canvas.height * 0.3, 8, 18); }
   if (kind === 'bullet') { ctx.fillRect(canvas.width / 2 + 8, canvas.height * 0.4, 12, 5); }
   if (kind === 'gem') { ctx.fillRect(canvas.width / 2 - 5, canvas.height * 0.38, 12, 12); }
+  if (kind === 'crate') { ctx.fillRect(canvas.width / 2 - 12, canvas.height * 0.42, 24, 6); ctx.fillRect(canvas.width / 2 - 3, canvas.height * 0.34, 6, 22); }
 }
 
 // 作品缩略图：按玩法族画不同的小场景
@@ -149,7 +150,7 @@ for (const canvas of document.querySelectorAll('canvas[data-thumb]')) {
   const runtime = canvas.dataset.thumb;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawSky(ctx, 0, 0, canvas.width, canvas.height);
-  const ground = runtime === 'parkour@1' ? '#9AA0A6' : '#6BBF59';
+  const ground = runtime === 'parkour@1' ? '#9AA0A6' : runtime === 'sokoban@1' ? '#E3D5B4' : '#6BBF59';
   drawTerrain(ctx, canvas.width / 2, canvas.height * 0.42, 9, 4, { top: ground, side: '#8A5A36' });
   const pick = {
     'collect-chase@1': ['#2563EB', '#D94848', '#ECA424', '#8B5CF6'],
@@ -157,6 +158,7 @@ for (const canvas of document.querySelectorAll('canvas[data-thumb]')) {
     'survive-shooter@1': ['#2563EB', '#D94848', '#1F2937'],
     'parkour@1': ['#2563EB', '#9AA0A6', '#F59E0B'],
     'defense@1': ['#2563EB', '#F87171', '#CBD5E1'],
+    'sokoban@1': ['#2563EB', '#C98A3E', '#22C55E', '#8A5A36'],
   }[runtime] || ['#2563EB', '#D94848'];
   pick.forEach((color, index) => {
     drawBlock(ctx, canvas.width * (0.35 + index * 0.12), canvas.height * (0.5 - (index % 2) * 0.08), color, index * 17);

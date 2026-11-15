@@ -7,7 +7,12 @@ export interface ParkourScene extends Scene { platforms: Platform[] }
 /** 守卫战里的炮塔（作者布置，运行时自动开火） */
 export interface Tower { id: string; x: number; y: number }
 export interface DefenseScene extends Scene { towers: Tower[] }
-export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1';
+/** 推箱子：箱子与目标点都在网格上（col/row），墙用 "col,row" 字符串集合表示 */
+export interface SokobanBox { id: string; col: number; row: number }
+export interface SokobanGoal { id: string; col: number; row: number }
+export interface SokobanGrid { cols: number; rows: number; cell: number }
+export interface SokobanScene extends Scene { grid: SokobanGrid; walls: string[]; boxes: SokobanBox[]; goals: SokobanGoal[] }
+export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@1' | 'parkour@1' | 'defense@1' | 'sokoban@1';
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
@@ -53,12 +58,19 @@ export interface DefenseRules {
     tower: { damage: number; range: number; cooldownTicks: number; projectileSpeed: number };
   };
 }
+/** 推箱子（sokoban@1）：没有时间压力，只有步数上限（0=不限）与网格移动节奏 */
+export interface SokobanRules {
+  sokoban: {
+    moveTicks: number;  // 每走一格需要多少 tick（12 ≈ 每秒 5 格）
+    moveLimit: number;  // 0 = 不限步数
+  };
+}
 export interface ShooterRules {
   survive: { seconds: number };
   guards: { speed: number; detectRadius: number };
   bullets: BulletRules;
 }
-export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules;
+export type AnyRules = CollectChaseRules | SurviveRules | ShooterRules | ParkourRules | DefenseRules | SokobanRules;
 export interface Presentation { themeId: 'theme_snack' | 'theme_r0_contrast'; playerSkinId: 'snack_player_01' }
 export interface ProjectBase {
   projectId: string; revision: number; title: string; instructions: string; authorNote: string;
@@ -81,12 +93,16 @@ export interface ParkourDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'parkour@1'; catalogVersion: 'workshop-core@1';
   project: Omit<ProjectBase, 'scene'> & { scene: ParkourScene; rules: ParkourRules };
 }
+export interface SokobanDocument {
+  formatVersion: '3.0-review.3'; runtimeVersion: 'sokoban@1'; catalogVersion: 'workshop-core@1';
+  project: Omit<ProjectBase, 'scene'> & { scene: SokobanScene; rules: SokobanRules };
+}
 export interface ShooterDocument {
   formatVersion: '3.0-review.3'; runtimeVersion: 'survive-shooter@1'; catalogVersion: 'workshop-core@1';
   project: ProjectBase & { rules: ShooterRules };
 }
 /** 作品是一族运行时里的一个：按 runtimeVersion 判别 */
-export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument;
+export type Document = CollectChaseDocument | SurviveDocument | ShooterDocument | ParkourDocument | DefenseDocument | SokobanDocument;
 export const isCollectChase = (document: Document): document is CollectChaseDocument =>
   document.runtimeVersion === 'collect-chase@1';
 export const isSurvive = (document: Document): document is SurviveDocument =>
@@ -98,6 +114,8 @@ export const isDefense = (document: Document): document is DefenseDocument =>
   document.runtimeVersion === 'defense@1';
 export const isParkour = (document: Document): document is ParkourDocument =>
   document.runtimeVersion === 'parkour@1';
+export const isSokoban = (document: Document): document is SokobanDocument =>
+  document.runtimeVersion === 'sokoban@1';
 export const isSurviveFamily = (document: Document): boolean =>
   document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1';
 export interface ValidationError { code: string; path: string; message: string }

@@ -56,6 +56,62 @@ const layouts = [
 
 const PARKOUR = 'parkour@1';
 const DEFENSE = 'defense@1';
+const SOKOBAN = 'sokoban@1';
+
+/**
+ * 推箱子关卡：16×9 网格（每格 60px ⇒ 正好 960×540）。
+ * '.' 地板 / '#' 墙 / 'P' 玩家 / 'B' 箱子 / 'G' 目标点。
+ * 每关都必须可解——由 verification/m0/t14-sokoban.test.ts 的 BFS 求解器断言，不靠人眼。
+ */
+const SOKOBAN_LEVELS = {
+  'SO-EASY': [
+    '################',
+    '#..............#',
+    '#....B.....G...#',
+    '#..............#',
+    '#..............#',
+    '#..............#',
+    '#..P...........#',
+    '#....B.....G...#',
+    '################',
+  ],
+  'SO-HARD': [
+    '################',
+    '#..............#',
+    '#..B.....B.....#',
+    '#..............#',
+    '#.....G.....G..#',
+    '#..............#',
+    '#....B....G....#',
+    '#..P...........#',
+    '################',
+  ],
+};
+/** ASCII 关卡 → 文档里的 walls/boxes/goals/player（全部整数格子坐标） */
+function parseSokobanLevel(rows) {
+  const walls = [], boxes = [], goals = [];
+  let player = null;
+  for (const [row, line] of rows.entries()) {
+    if (line.length !== 16) throw new Error(`关卡第 ${row} 行长度必须是 16，实际 ${line.length}`);
+    for (let col = 0; col < line.length; col += 1) {
+      const char = line[col];
+      if (char === '#') walls.push(`${col},${row}`);
+      else if (char === 'B') boxes.push({ id: `b${boxes.length + 1}`, col, row });
+      else if (char === 'G') goals.push({ id: `s${goals.length + 1}`, col, row });
+      else if (char === 'P') player = { col, row };
+    }
+  }
+  if (player === null) throw new Error('关卡缺少玩家 P');
+  if (boxes.length === 0) throw new Error('关卡缺少箱子 B');
+  if (boxes.length !== goals.length) throw new Error('箱子数与目标点数必须相等');
+  return {
+    walls: walls.sort(),
+    boxes,
+    goals,
+    entities: [{ id: 'p', kind: 'player', x: player.col * 60 + 30, y: player.row * 60 + 30 }],
+    grid: { cols: 16, rows: 9, cell: 60 },
+  };
+}
 const CHASE = 'collect-chase@1';
 const SURVIVE = 'survive@1';
 const SHOOTER = 'survive-shooter@1';
@@ -222,6 +278,26 @@ const recipes = [
       layoutStrategyId: 'LP-OPEN',
     },
   },
+  {
+    recipeId: 'RCP-SOKOBAN', name: '推箱子', stableOrder: 13, runtimeVersion: SOKOBAN,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sokoban: { moveTicks: 12, moveLimit: 0 } },
+      sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-EASY']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-SOKOBAN-HARD', name: '推箱子·三重', stableOrder: 14, runtimeVersion: SOKOBAN,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { sokoban: { moveTicks: 10, moveLimit: 60 } },
+      sokoban: parseSokobanLevel(SOKOBAN_LEVELS['SO-HARD']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
 ];
 
 const modifiers = [
@@ -368,6 +444,20 @@ for (const recipe of recipes) {
       if (![platform.x, platform.y, platform.w, platform.h].every(Number.isSafeInteger)) problems.push(recipe.recipeId + ' 平台坐标非整数 ' + platform.id);
       if (platform.w <= 0 || platform.h <= 0) problems.push(recipe.recipeId + ' 平台尺寸非正 ' + platform.id);
     }
+  } else if (recipe.runtimeVersion === 'sokoban@1') {
+    const level = recipe.defaults.sokoban;
+    if (!level) problems.push(recipe.recipeId + ' sokoban 关卡缺失');
+    else {
+      if (level.boxes.length === 0) problems.push(recipe.recipeId + ' 至少需要一个箱子');
+      if (level.boxes.length !== level.goals.length) problems.push(recipe.recipeId + ' 箱子数与目标点数不等');
+      const walls = new Set(level.walls);
+      for (const box of level.boxes) if (walls.has(`${box.col},${box.row}`)) problems.push(recipe.recipeId + ' 箱子落在墙上');
+      for (const goal of level.goals) if (walls.has(`${goal.col},${goal.row}`)) problems.push(recipe.recipeId + ' 目标点落在墙上');
+      for (const item of [...level.boxes, ...level.goals]) {
+        if (!(item.col >= 0 && item.col < 16 && item.row >= 0 && item.row < 9)) problems.push(`${recipe.recipeId} ${item.id} 超出网格`);
+      }
+    }
+    if (counts.normal + counts.high + counts.guard > 0) problems.push(recipe.recipeId + ' sokoban 只允许玩家实体');
   } else if (recipe.runtimeVersion !== 'collect-chase@1') {
     const seconds = recipe.defaults.rules.survive && recipe.defaults.rules.survive.seconds;
     if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 300 || seconds % 5 !== 0) {
@@ -418,6 +508,9 @@ for (const recipe of recipes) {
   if (recipe.runtimeVersion === 'defense@1') {
     entities = [{ id: 'p', kind: 'player', x: 480, y: 270 }];
   }
+  if (recipe.runtimeVersion === 'sokoban@1') {
+    entities = recipe.defaults.sokoban.entities.map(entity => ({ ...entity }));
+  }
   if (recipe.runtimeVersion === 'parkour@1') {
     const plats = [...(recipe.defaults.platforms ?? [])].sort((a, b) => (b.y - a.y) || (a.x - b.x));
     const startPlatform = plats[0];
@@ -435,6 +528,7 @@ for (const recipe of recipes) {
     entities,
     ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms }),
     ...(recipe.defaults.towers === undefined ? {} : { towers: recipe.defaults.towers }),
+    ...(recipe.defaults.sokoban === undefined ? {} : { sokoban: recipe.defaults.sokoban }),
   };
 }
 

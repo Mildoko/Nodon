@@ -553,7 +553,8 @@
                 "survive@1",
                 "survive-shooter@1",
                 "parkour@1",
-                "defense@1"
+                "defense@1",
+                "sokoban@1"
               ]
             },
             "presentation": {
@@ -675,6 +676,35 @@
                 },
                 {
                   "$ref": "#/definitions/defenseRules"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sokoban"
+                  ],
+                  "properties": {
+                    "sokoban": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "moveTicks",
+                        "moveLimit"
+                      ],
+                      "properties": {
+                        "moveTicks": {
+                          "type": "integer",
+                          "minimum": 4,
+                          "maximum": 40
+                        },
+                        "moveLimit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        }
+                      }
+                    }
+                  }
                 }
               ]
             },
@@ -780,6 +810,136 @@
                   }
                 }
               }
+            },
+            "sokoban": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "grid",
+                "walls",
+                "boxes",
+                "goals",
+                "entities"
+              ],
+              "properties": {
+                "grid": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "cols",
+                    "rows",
+                    "cell"
+                  ],
+                  "properties": {
+                    "cols": {
+                      "const": 16
+                    },
+                    "rows": {
+                      "const": 9
+                    },
+                    "cell": {
+                      "const": 60
+                    }
+                  }
+                },
+                "walls": {
+                  "type": "array",
+                  "minItems": 8,
+                  "maxItems": 120,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^([0-9]|1[0-5]),[0-8]$"
+                  },
+                  "uniqueItems": true
+                },
+                "boxes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "col",
+                      "row"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "col": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      "row": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                      }
+                    }
+                  }
+                },
+                "goals": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "col",
+                      "row"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "col": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 15
+                      },
+                      "row": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                      }
+                    }
+                  }
+                },
+                "entities": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "kind",
+                      "x",
+                      "y"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "player"
+                      },
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -789,7 +949,8 @@
             "survive@1",
             "survive-shooter@1",
             "parkour@1",
-            "defense@1"
+            "defense@1",
+            "sokoban@1"
           ]
         }
       }

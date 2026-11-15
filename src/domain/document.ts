@@ -65,6 +65,47 @@ export function validateDocument(input: unknown): DocumentValidation {
       if (platform.w <= 0 || platform.h <= 0) add('E_PLATFORM_SHAPE', `/project/scene/platforms/${index}`, 'Platform size must be positive');
     }
     if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
+  } else if (doc.runtimeVersion === 'sokoban@1') {
+    const scene = doc.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; boxes: { id: string; col: number; row: number }[]; goals: { id: string; col: number; row: number }[] };
+    const { grid, walls } = scene;
+    const wallSet = new Set(walls);
+    for (const [index, wall] of walls.entries()) {
+      const [col, row] = wall.split(',').map(Number);
+      if (!(col! >= 0 && col! < grid.cols && row! >= 0 && row! < grid.rows)) {
+        add('E_WALL_OUT_OF_GRID', `/project/scene/walls/${index}`, `墙体 ${wall} 超出 ${grid.cols}×${grid.rows} 网格`);
+      }
+    }
+    if (scene.boxes.length !== scene.goals.length) {
+      add('E_BOX_GOAL_MISMATCH', '/project/scene/boxes', `箱子数 ${scene.boxes.length} 必须等于目标点数 ${scene.goals.length}`);
+    }
+    const cellKeys = new Set<string>();
+    for (const [label, list] of [['boxes', scene.boxes], ['goals', scene.goals]] as const) {
+      const seen = new Set<string>();
+      for (const [index, item] of list.entries()) {
+        if (seen.has(item.id)) add('E_DUPLICATE_ID', `/project/scene/${label}/${index}/id`, `${label} ID must be unique`);
+        seen.add(item.id);
+        const key = `${item.col},${item.row}`;
+        if (wallSet.has(key)) add('E_ITEM_ON_WALL', `/project/scene/${label}/${index}`, `${label} 不能放在墙上 ${key}`);
+        if (label === 'boxes') cellKeys.add(key);
+        if (label === 'goals' && cellKeys.has(key)) add('E_BOX_GOAL_SAME_CELL', `/project/scene/${label}/${index}`, '目标点与箱子同格');
+      }
+    }
+    if (new Set(scene.goals.map(goal => `${goal.col},${goal.row}`)).size !== scene.goals.length) {
+      add('E_GOAL_DUPLICATE', '/project/scene/goals', '目标点不能重复');
+    }
+    if (new Set(scene.boxes.map(box => `${box.col},${box.row}`)).size !== scene.boxes.length) {
+      add('E_BOX_DUPLICATE', '/project/scene/boxes', '箱子不能叠在同一格');
+    }
+    const player = entities.find(entity => entity.kind === 'player');
+    if (player !== undefined) {
+      const half = grid.cell / 2;
+      if ((player.x - half) % grid.cell !== 0 || (player.y - half) % grid.cell !== 0) {
+        add('E_PLAYER_OFF_GRID', '/project/scene/entities/0', '推箱子里玩家必须站在格子中心');
+      }
+      const col = (player.x - half) / grid.cell, row = (player.y - half) / grid.cell;
+      if (!(col >= 0 && col < grid.cols && row >= 0 && row < grid.rows)) add('E_PLAYER_OFF_GRID', '/project/scene/entities/0', '玩家超出网格');
+      else if (wallSet.has(`${col},${row}`)) add('E_PLAYER_ON_WALL', '/project/scene/entities/0', '玩家不能站在墙上');
+    }
   } else if (doc.runtimeVersion === 'survive@1' || doc.runtimeVersion === 'survive-shooter@1') {
     // 生存模式：必须有威胁，否则"活下来"没有意义
     if (counts.guard < 1) add('E_NO_THREAT', '/project/scene/entities', 'survive 模式至少需要 1 个守卫');
@@ -95,6 +136,49 @@ export function validatePlayability(doc: Document): { playable: boolean; totalSc
     const platforms = (valid.document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     if (platforms.length === 0) errors.push({ code: 'E_NO_PLATFORM', path: '/project/scene/platforms', message: '跑酷至少需要一个平台' });
     return { playable: errors.length === 0, totalScore: 0, rewardCount: 0, errors };
+  }
+  if (valid.document.runtimeVersion === 'sokoban@1') {
+    const scene = valid.document.project.scene as { grid: { cols: number; rows: number; cell: number }; walls: string[]; boxes: { col: number; row: number }[]; goals: { col: number; row: number }[] };
+    const player = entities.find(entity => entity.kind === 'player');
+    const half = scene.grid.cell / 2;
+    const start = player === undefined ? null : { col: (player.x - half) / scene.grid.cell, row: (player.y - half) / scene.grid.cell };
+    if (start === null) {
+      errors.push({ code: 'E_NO_PLAYER', path: '/project/scene/entities', message: '推箱子需要玩家' });
+      return { playable: false, totalScore: 0, rewardCount: 0, errors };
+    }
+    // 玩家能自由走到的格子（墙与箱子都不能穿过）
+    const blocked = new Set(scene.walls);
+    for (const box of scene.boxes) blocked.add(`${box.col},${box.row}`);
+    const reachable = new Set<string>();
+    const queue: [number, number][] = [[start.col, start.row]];
+    reachable.add(`${start.col},${start.row}`);
+    while (queue.length > 0) {
+      const [col, row] = queue.shift()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const next = `${col + dx},${row + dy}`;
+        if (blocked.has(next) || reachable.has(next)) continue;
+        const nextCol = col + dx, nextRow = row + dy;
+        if (nextCol < 0 || nextCol >= scene.grid.cols || nextRow < 0 || nextRow >= scene.grid.rows) continue;
+        reachable.add(next); queue.push([nextCol, nextRow]);
+      }
+    }
+    // 每个箱子至少要有一侧站得住（否则永远推不动）
+    for (const [index, box] of scene.boxes.entries()) {
+      let standable = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (reachable.has(`${box.col - dx},${box.row - dy}`) && !blocked.has(`${box.col + dx},${box.row + dy}`)) standable += 1;
+      }
+      const sides = { length: standable };
+      if (sides.length === 0) {
+        errors.push({ code: 'E_BOX_UNREACHABLE', path: `/project/scene/boxes/${index}`, message: `箱子 ${box.col},${box.row} 推不动：没有可站立的推动位` });
+      }
+    }
+    for (const [index, goal] of scene.goals.entries()) {
+      if (!reachable.has(`${goal.col},${goal.row}`) && !scene.boxes.some(box => box.col === goal.col && box.row === goal.row)) {
+        errors.push({ code: 'E_GOAL_UNREACHABLE', path: `/project/scene/goals/${index}`, message: `目标点 ${goal.col},${goal.row} 玩家走不到` });
+      }
+    }
+    return { playable: errors.length === 0, totalScore: scene.boxes.length, rewardCount: scene.boxes.length, errors };
   }
   if (valid.document.runtimeVersion === 'survive@1' || valid.document.runtimeVersion === 'survive-shooter@1') {
     // 生存模式的可玩性 = 有威胁（守卫数量已由结构校验保证）

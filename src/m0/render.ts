@@ -90,14 +90,20 @@ const SURVIVE_SECONDS = SURVIVE ? DOC.project.rules.survive.seconds : 0;
 const SHOOTER = DOC.runtimeVersion === 'survive-shooter@1';
 const PARKOUR = DOC.runtimeVersion === 'parkour@1';
 const DEFENSE = DOC.runtimeVersion === 'defense@1';
+const SOKOBAN = DOC.runtimeVersion === 'sokoban@1';
 const TOWERS = DEFENSE ? (DOC.project.scene.towers || []) : [];
 const PLATFORMS = PARKOUR ? (DOC.project.scene.platforms || []) : [];
-const stepTick = DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
+// 推箱子：网格关卡（墙/箱子/目标点）全部来自作品文档，运行时只改箱子与玩家位置
+const LEVEL = SOKOBAN ? DOC.project.scene : null;
+const GRID = LEVEL ? LEVEL.grid : null;
+const WALLS = LEVEL ? LEVEL.walls : [];
+const GOALS = LEVEL ? LEVEL.goals : [];
+const stepTick = SOKOBAN ? stepSokoban : DEFENSE ? stepDefense : PARKOUR ? stepParkour : SURVIVE ? stepSurvive : stepRun;
 // 缩放按玩法定：跑酷看远处（2×）；守卫战看整个战场（1×），否则相机跟随会让英雄
 // 永远停在屏幕中央，玩家会以为「按了没反应」。其它玩法折中。
-const ZOOM = PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
+const ZOOM = SOKOBAN ? 1 : PARKOUR ? 2 : DEFENSE ? 1 : 1.5;
 // 相机死区：角色在死区内时相机不动，这样小幅移动也能被看见
-const CAMERA_DEADZONE = PARKOUR ? 0 : 90;
+const CAMERA_DEADZONE = PARKOUR || SOKOBAN ? 0 : 90;
 const WORLD_W = DOC.project.scene.width;
 const WORLD_H = DOC.project.scene.height;
 
@@ -116,6 +122,9 @@ function rehydrate(snapshot) {
     killedEnemies: typeof snapshot.killedEnemies === 'number' ? snapshot.killedEnemies : 0,
     spawnedEnemies: typeof snapshot.spawnedEnemies === 'number' ? snapshot.spawnedEnemies : 0,
     shotsFired: typeof snapshot.shotsFired === 'number' ? snapshot.shotsFired : 0,
+    boxes: Array.isArray(snapshot.boxes) ? snapshot.boxes.map(function (box) { return { id: box.id, col: box.col, row: box.row }; }) : [],
+    moves: typeof snapshot.moves === 'number' ? snapshot.moves : 0,
+    pushes: typeof snapshot.pushes === 'number' ? snapshot.pushes : 0,
     lastEventSequence: snapshot.lastEventSequence,
     lastDiagnosticSequence: snapshot.lastDiagnosticSequence, budgetExhausted: snapshot.budgetExhausted,
   };
@@ -139,6 +148,8 @@ function refreshHeld() {
 }
 // 终局原因 → 中文（hit 曾经 fallthrough 成"超时"，这是本次修的 bug）
 function reasonText(reason) {
+  if (reason === 'cleared') return '箱子全到位';
+  if (reason === 'defeated') return '步数用完';
   if (reason === 'survived') return '活下来了';
   if (reason === 'win') return '达成目标';
   if (reason === 'hit') return '被打中';
@@ -418,6 +429,117 @@ function heldHint() {
   return ' · 按住 ' + list.join('+');
 }
 function setHud(text) { hud.textContent = text + heldHint(); }
+/** 推箱子场景：棋盘地板 + 方块墙 + 目标点 + 方块箱子，最后画全身卡皮巴拉。 */
+function drawSokobanScene(ctx) {
+  const cell = GRID.cell;
+  const cols = GRID.cols, rows = GRID.rows;
+  const floorA = COLORS_ART.floor || '#EFE3C8';
+  const floorB = COLORS_ART.floorAlt || '#E3D5B4';
+  const wallTop = COLORS_ART.bodyDark || '#8A5A36';
+  const wallFace = COLORS_ART.edge || '#5B3A20';
+  const goalSet = new Set(GOALS.map(function (goal) { return goal.col + ',' + goal.row; }));
+  const wallSet = new Set(WALLS);
+
+  // 1) 地板：双色棋盘（纯程序，无贴图）
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const even = (col + row) % 2 === 0;
+      ctx.fillStyle = even ? floorA : floorB;
+      ctx.fillRect(col * cell, row * cell, cell, cell);
+      // 格点：让孩子能数格子（推箱子必须数格子）
+      ctx.fillStyle = 'rgba(91,58,32,0.14)';
+      ctx.fillRect(col * cell, row * cell, cell, 1);
+      ctx.fillRect(col * cell, row * cell, 1, cell);
+    }
+  }
+
+  // 2) 目标点：虚线方框 + 中心十字（被箱子占住时变亮绿）
+  for (const goal of GOALS) {
+    const x = goal.col * cell, y = goal.row * cell;
+    const covered = state.boxes.some(function (box) { return box.col === goal.col && box.row === goal.row; });
+    ctx.fillStyle = covered ? 'rgba(34,197,94,0.55)' : 'rgba(34,197,94,0.18)';
+    ctx.fillRect(x + 8, y + 8, cell - 16, cell - 16);
+    ctx.fillStyle = covered ? '#16A34A' : '#22C55E';
+    const dash = 6;
+    for (let offset = 8; offset < cell - 8; offset += dash * 2) {
+      ctx.fillRect(x + offset, y + 8, dash, 3);
+      ctx.fillRect(x + offset, y + cell - 11, dash, 3);
+      ctx.fillRect(x + 8, y + offset, 3, dash);
+      ctx.fillRect(x + cell - 11, y + offset, 3, dash);
+    }
+    ctx.fillRect(x + cell / 2 - 3, y + cell / 2 - 9, 6, 18);
+    ctx.fillRect(x + cell / 2 - 9, y + cell / 2 - 3, 18, 6);
+  }
+
+  // 3) 墙体：立方块（正面深 + 顶面浅 + 6px 像素质感）
+  for (const wall of WALLS) {
+    const parts = wall.split(',');
+    const x = Number(parts[0]) * cell, y = Number(parts[1]) * cell;
+    ctx.fillStyle = wallFace;
+    ctx.fillRect(x, y, cell, cell);
+    ctx.fillStyle = wallTop;
+    ctx.fillRect(x, y, cell, cell - 12);
+    for (let gx = 0; gx < cell; gx += 6) {
+      for (let gy = 0; gy < cell - 12; gy += 6) {
+        const n = pixelHash(x + gx, y + gy, 23);
+        if (n < 0.55) continue;
+        ctx.fillStyle = pixelShade(wallTop, 0.86 + n * 0.3);
+        ctx.fillRect(x + gx, y + gy, 6, 6);
+      }
+    }
+    ctx.fillStyle = 'rgba(20,14,10,0.35)';
+    ctx.fillRect(x, y + cell - 12, cell, 12);
+  }
+
+  // 4) 箱子：木块 + 十字板条；到位后变绿并打勾
+  for (const box of state.boxes) {
+    const x = box.col * cell, y = box.row * cell;
+    const onGoal = goalSet.has(box.col + ',' + box.row);
+    const base = onGoal ? '#4ADE80' : (COLORS_ART.crate || '#C98A3E');
+    ctx.fillStyle = base;
+    ctx.fillRect(x + 6, y + 6, cell - 12, cell - 12);
+    for (let gx = 6; gx < cell - 6; gx += 6) {
+      for (let gy = 6; gy < cell - 6; gy += 6) {
+        const n = pixelHash(x + gx, y + gy, 53);
+        if (n < 0.5) continue;
+        ctx.fillStyle = pixelShade(base, 0.84 + n * 0.28);
+        ctx.fillRect(x + gx, y + gy, 6, 6);
+      }
+    }
+    ctx.fillStyle = pixelShade(base, 0.62);
+    ctx.fillRect(x + 6, y + cell / 2 - 3, cell - 12, 6);
+    ctx.fillRect(x + cell / 2 - 3, y + 6, 6, cell - 12);
+    ctx.fillStyle = 'rgba(20,14,10,0.35)';
+    ctx.fillRect(x + 6, y + cell - 12, cell - 12, 3);
+    if (onGoal) {
+      ctx.fillStyle = '#14532D';
+      ctx.fillRect(x + cell / 2 - 10, y + cell / 2 + 6, 6, 6);
+      ctx.fillRect(x + cell / 2 - 4, y + cell / 2 + 12, 6, 6);
+      ctx.fillRect(x + cell / 2 + 2, y + cell / 2, 12, 6);
+      ctx.fillRect(x + cell / 2 + 8, y + cell / 2 - 6, 6, 6);
+    }
+  }
+
+  // 5) 主角：全身卡皮巴拉（仔细看能认出帽子和围巾）
+  const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+  const point = player ? state.positions.get(player.id) : null;
+  if (point) {
+    if (Math.abs(point.x - lastPlayerX) > 0.5 || Math.abs(point.y - lastPlayerY) > 0.5) {
+      if (point.x < lastPlayerX - 0.5) facing = { x: -1, y: 0 };
+      if (point.x > lastPlayerX + 0.5) facing = { x: 1, y: 0 };
+      pushTrail();
+    }
+    lastPlayerX = point.x; lastPlayerY = point.y;
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = '#1B1209';
+    ctx.fillRect(point.x - 20, point.y + 18, 40, 6);
+    ctx.globalAlpha = 1;
+    drawArt(ctx, 'player', point.x, point.y - 4, 13, player.id, facing.x < 0);
+  }
+}
+
+let lastPlayerX = -1;
+let lastPlayerY = -1;
 function draw() {
   const ctx = canvasElement.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -428,6 +550,18 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  if (SOKOBAN) {
+    drawSokobanScene(ctx);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const limit = DOC.project.rules.sokoban.moveLimit;
+    const onGoal = state.boxes.filter(function (box) { return GOALS.some(function (goal) { return goal.col === box.col && goal.row === box.row; }); }).length;
+    setHud('箱子 ' + onGoal + ' / ' + state.boxes.length + ' 到位 · 步数 ' + state.moves + (limit > 0 ? ' / ' + limit : '') +
+      (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
+    if (!DOC_INTACT) return;
+    if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
+    else status.textContent = paused ? '点「开始/继续」，用方向键一格一格走。箱子只能推，推到墙角就推不回来了。' : '进行中…';
+    return;
+  }
   // 终点（跑酷）：立柱 + 横幅 + 竖直格子线，让孩子一眼看到目标
   if (PARKOUR) {
     const goalX = DOC.project.rules.parkour.goalX;
@@ -495,8 +629,11 @@ function draw() {
       ctx.globalAlpha = collected ? 0.2 : 1;
       const flipped = kind === 'player' && facing.x < 0;
       const flippedGuard = kind === 'guard';
-      // 方块像素：与产品外壳同一套视觉语言（孩子第一眼看到的和一个世界）
-      const drawn = drawBlocky(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
+      // 主角是"全身卡皮巴拉"：走素材包零件画，看得见孩子画上去的帽子和围巾。
+      // 其余实体走方块像素，让方块世界保持统一（风格组合 A）。
+      const drawn = kind === 'player'
+        ? drawArt(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped)
+        : drawBlocky(ctx, kind, point.x, point.y, collected ? radius * 0.8 : radius, entity.id, flipped || flippedGuard);
       if (!drawn) {
         ctx.fillStyle = '#999999';
         ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, TAU); ctx.fill();
@@ -595,6 +732,16 @@ function draw() {
     else status.textContent = paused ? '点「开始/继续」后可用方向键移动躲开敌人。炮塔会自动开火。' : '进行中…';
     return;
   }
+  if (SOKOBAN) {
+    const cleared = terminal.reason === 'cleared';
+    const onGoal = state.boxes.filter(function (box) { return GOALS.some(function (goal) { return goal.col === box.col && goal.row === box.row; }); }).length;
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: (cleared ? '把 ' + state.boxes.length + ' 个箱子全部推到位' : '还有 ' + (state.boxes.length - onGoal) + ' 个箱子没到位') +
+        ' · 走了 ' + state.moves + ' 步 · 推动了 ' + state.pushes + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 步数用完了' : ''),
+    };
+  }
   if (PARKOUR) {
     const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
     const point = player ? state.positions.get(player.id) : null;
@@ -619,7 +766,7 @@ function draw() {
 }
 
 // ---- 通关结算：所有玩法共用一块面板 ----
-const WIN_REASONS = ['win', 'survived', 'goal'];
+const WIN_REASONS = ['win', 'survived', 'goal', 'cleared'];
 function resultSummary() {
   const terminal = state.terminal;
   const seconds = (state.tick / 60).toFixed(1);
@@ -631,6 +778,16 @@ function resultSummary() {
       line: (cleared ? '守住 ' + rules.waves + ' 波敌人' : '在第 ' + state.wave + ' 波倒下了') +
         ' · 击杀 ' + state.killedEnemies + ' 个 · 剩余血量 ' + Math.max(0, state.hp) + ' / ' + rules.hp +
         ' · 用时 ' + seconds + ' 秒',
+    };
+  }
+  if (SOKOBAN) {
+    const cleared = terminal.reason === 'cleared';
+    const onGoal = state.boxes.filter(function (box) { return GOALS.some(function (goal) { return goal.col === box.col && goal.row === box.row; }); }).length;
+    return {
+      title: cleared ? '通关！' : '失败',
+      line: (cleared ? '把 ' + state.boxes.length + ' 个箱子全部推到位' : '还有 ' + (state.boxes.length - onGoal) + ' 个箱子没到位') +
+        ' · 走了 ' + state.moves + ' 步 · 推动了 ' + state.pushes + ' 次 · 用时 ' + seconds + ' 秒' +
+        (terminal.reason === 'defeated' ? ' · 步数用完了' : ''),
     };
   }
   if (PARKOUR) {

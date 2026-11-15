@@ -325,7 +325,7 @@ test('T4-13 结算面板真的会弹出：终局后 hidden 取消、title/line �
 test('T4-14 打包清单必须包含全部内联文件（漏列会让重名检查失效）', () => {
   const bundle = buildBrowserBundle();
   const paths = bundle.sourceFiles.map(file => file.path).join(' ');
-  for (const name of ['runtime.js', 'survive.js', 'parkour.js', 'defense.js', 'domain/json.js', 'domain/types.js']) {
+  for (const name of ['runtime.js', 'survive.js', 'parkour.js', 'defense.js', 'sokoban.js', 'domain/json.js', 'domain/types.js']) {
     assert.equal(paths.includes(name), true, `打包清单漏了 ${name}`);
   }
   // 每个文件的 sha256 必须与当前字节一致

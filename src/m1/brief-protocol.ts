@@ -8,7 +8,7 @@
  */
 import { Ajv } from 'ajv';
 
-export type ModelMode = 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'unknown';
+export type ModelMode = 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'sokoban' | 'unknown';
 
 export interface ModelBrief {
   readonly mode: ModelMode;
@@ -34,7 +34,7 @@ const object = (properties: Record<string, unknown>): object =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
 export const modelBriefSchema = object({
-  mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'unknown'] },
+  mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'unknown'] },
   // 可选字段：用 oneOf(有/无) 表达，避免 Ajv strict 下 required 全都要
 });
 
@@ -44,7 +44,7 @@ const sequentialSchema = {
   required: ['mode'],
   additionalProperties: false,
   properties: {
-    mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'unknown'] },
+    mode: { enum: ['collect', 'survive', 'shooter', 'parkour', 'defense', 'sokoban', 'unknown'] },
     goal: { type: 'integer' },
     normalValue: { type: 'integer' },
     highValue: { type: 'integer' },
@@ -119,6 +119,7 @@ const APPLICABLE: Readonly<Record<ModelMode, readonly string[]>> = {
   shooter: ['mode', 'seconds', 'speed', 'detectRadius', 'counts', 'softTags', 'presentation', 'unsupported', 'clarify'],
   parkour: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
   defense: ['mode', 'waves', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
+  sokoban: ['mode', 'speed', 'softTags', 'presentation', 'unsupported', 'clarify'],
   unknown: ['mode', 'unsupported', 'clarify'],
 };
 const RANGES: Readonly<Record<string, readonly [number, number]>> = {
@@ -216,7 +217,7 @@ export function promptContract(): string {
     '把作者的中文需求解析成下面这个结构（未知字段一律不许出现）：',
     JSON.stringify(sequentialSchema, null, 0),
     '规则：',
-    '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），unknown=无法归类',
+    '- mode：collect=收集达分，survive=坚持N秒不被抓，shooter=守卫开枪（坚持N秒），parkour=跳跃到终点，defense=守卫战（活过波次），sokoban=推箱子（把箱子推到目标格，只能推不能拉），unknown=无法归类',
     '- 只要出现"子弹/开枪/射击/弹幕"就是 shooter（哪怕作者同时说要躲）',
     '- "坚持N秒/活N秒/撑N秒" → seconds=N（survive/shooter 用）；"限时N秒" → timerLimit=N（collect 用）',
     '- 作者说"别太难/轻松" → softTags 加 relaxed；说"要高点回报/高分奖励" → high_rewards；说"冒险" → adventure',

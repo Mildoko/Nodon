@@ -72,6 +72,11 @@ export function runDemo(text: string, options: {
   } else if (document.runtimeVersion === 'parkour@1') {
     const platforms = (document.project.scene as { platforms?: unknown[] }).platforms ?? [];
     summary.push();
+  } else if (document.runtimeVersion === 'sokoban@1') {
+    const scene = document.project.scene as { boxes: unknown[]; goals: unknown[] };
+    const limit = document.project.rules.sokoban.moveLimit;
+    summary.push(`成品：${scene.boxes.length} 个箱子 / ${scene.goals.length} 个目标点，` +
+      `把箱子全部推上目标点（${limit === 0 ? '步数不限' : `最多 ${limit} 步`}）`);
   } else if (document.runtimeVersion === 'survive@1' || document.runtimeVersion === 'survive-shooter@1') {
     summary.push(`成品：${counts.guard ?? 0} 守卫 · 目标：坚持 ${document.project.rules.survive.seconds} 秒不被抓` +
       (document.runtimeVersion === 'survive-shooter@1' ? ` · 守卫会开枪（每 ${document.project.rules.bullets.intervalTicks} tick 一发）` : ''));

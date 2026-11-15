@@ -41,7 +41,8 @@ export function placeEntities(catalogue: Catalogue, layoutId: string, counts: Re
 
 export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, options: DefaultDocumentOptions = {}): Document {
   const { counts, rules, layoutStrategyId } = recipe.defaults;
-  const useOwnEntities = recipe.runtimeVersion === 'parkour@1' || recipe.runtimeVersion === 'defense@1';
+  const useOwnEntities = recipe.runtimeVersion === 'parkour@1' || recipe.runtimeVersion === 'defense@1'
+    || recipe.runtimeVersion === 'sokoban@1';
   const entities = useOwnEntities
     ? (recipe.defaults.entities.map(entity => ({ ...entity })) as Entity[])
     : placeEntities(catalogue, layoutStrategyId, counts);
@@ -52,6 +53,12 @@ export function buildDefaultDocument(catalogue: Catalogue, recipe: Recipe, optio
     entities,
     ...(recipe.defaults.platforms === undefined ? {} : { platforms: recipe.defaults.platforms.map(platform => ({ ...platform })) }),
     ...(recipe.defaults.towers === undefined ? {} : { towers: recipe.defaults.towers.map(tower => ({ ...tower })) }),
+    ...(recipe.defaults.sokoban === undefined ? {} : {
+      grid: { ...recipe.defaults.sokoban.grid },
+      walls: [...recipe.defaults.sokoban.walls].sort(),
+      boxes: recipe.defaults.sokoban.boxes.map(box => ({ ...box })),
+      goals: recipe.defaults.sokoban.goals.map(goal => ({ ...goal })),
+    }),
   };
   const draft = {
     formatVersion: catalogue.formatVersion,

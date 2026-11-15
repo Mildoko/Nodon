@@ -85,6 +85,7 @@ export function createParkourRun(input: unknown, inputContext: RunContext, input
     positions: new Map(entities.map(entity => [entity.id, { x: entity.x, y: entity.y }])),
     collectedIds: new Set(), chasingGuardIds: new Set(), projectiles: [],
     velocityY: 0, onGround: false, hp: 0, wave: 0, enemies: [], towerCooldowns: {}, killedEnemies: 0, spawnedEnemies: 0, shotsFired: 0,
+    boxes: [], moves: 0, pushes: 0,
     score: 0, terminal: null,
     lastEventSequence: 1, lastDiagnosticSequence: 0, budgetExhausted: false,
   });

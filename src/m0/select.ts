@@ -123,6 +123,7 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     if (brief.mode === 'defense') return recipe.runtimeVersion === 'defense@1';
     if (brief.mode === 'parkour') return recipe.runtimeVersion === 'parkour@1';
     if (brief.mode === 'shooter') return recipe.runtimeVersion === 'survive-shooter@1';
+    if (brief.mode === 'sokoban') return recipe.runtimeVersion === 'sokoban@1';
     if (brief.mode === 'survive') return recipe.runtimeVersion === 'survive@1';
     return recipe.runtimeVersion === 'collect-chase@1';
   };
@@ -145,6 +146,15 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
     if (parkourOnly.length > 1) {
       const hardest = Math.max(...parkourOnly.map(recipe => recipe.stableOrder));
       surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'parkour@1' || recipe.stableOrder === hardest);
+    }
+  }
+  // 推箱子难度：说"难/三重/多个/更多"时选更难的那份（stableOrder 最大的推箱子配方）
+  const sokobanHarder = brief.mode === 'sokoban' && /(难|三重|多个|更多|三个|挑战)/.test(brief.text);
+  if (sokobanHarder) {
+    const sokobanOnly = surviving.filter(recipe => recipe.runtimeVersion === 'sokoban@1');
+    if (sokobanOnly.length > 1) {
+      const hardest = Math.max(...sokobanOnly.map(recipe => recipe.stableOrder));
+      surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'sokoban@1' || recipe.stableOrder === hardest);
     }
   }
   const hardFiltered = catalogue.recipes.filter(recipe => !surviving.includes(recipe))

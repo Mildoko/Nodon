@@ -33,6 +33,7 @@ export interface ContactWitness {
   readonly endpointCenterDistance: number;
   readonly contacted: boolean;
 }
+export interface SokobanBoxState { readonly id: string; readonly col: number; readonly row: number }
 /** 守卫战里的敌人（运行时生成，不进作品文档） */
 export interface Enemy {
   readonly id: string;
@@ -69,6 +70,9 @@ export type EventValues = {
   tower_hit: { bulletId: string; enemyId: string; damage: number; enemyHp: number };
   enemy_killed: { enemyId: string; byTowerId: string; tick: number };
   hero_damaged: { enemyId: string; hp: number; remaining: number };
+  grid_step: { fromCol: number; fromRow: number; toCol: number; toRow: number; moves: number };
+  box_pushed: { boxId: string; fromCol: number; fromRow: number; toCol: number; toRow: number; onGoal: boolean; moves: number; pushes: number; boxesOnGoal: number };
+  move_blocked: { dirX: number; dirY: number; targetCol: number; targetRow: number; blockedBy: 'wall' | 'box'; boxId?: string; moves: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;
     goalReached: boolean; caught: boolean; timeout: boolean; caughtByEntityIds: readonly string[];
@@ -120,6 +124,10 @@ export interface RunState {
   readonly killedEnemies: number;
   readonly spawnedEnemies: number;
   readonly shotsFired: number;
+  /** 推箱子才有：箱子位置、已走步数、推动次数（其它玩法恒为空数组/0） */
+  readonly boxes: readonly SokobanBoxState[];
+  readonly moves: number;
+  readonly pushes: number;
   readonly lastEventSequence: number;
   readonly lastDiagnosticSequence: number;
   readonly budgetExhausted: boolean;

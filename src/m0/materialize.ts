@@ -11,7 +11,7 @@
  */
 import {
   assertDocument, validatePlayability,
-  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules,
+  type BulletRules, type CollectChaseRules, type DefenseRules, type Document, type Entity, type EntityKind, type ParkourRules, type SurviveRules, type SokobanRules,
 } from '../domain/index.js';
 import type { Brief } from './brief.js';
 import type { Catalogue, Recipe } from './catalogue.js';
@@ -438,6 +438,70 @@ export function materializeParkour(
 }
 
 
+/** 推箱子（sokoban@1）：关卡（墙/箱子/目标点）是作品内容，玩家站在关卡指定的起始格。 */
+export function materializeSokoban(
+  catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
+  writeSet: Readonly<Record<string, readonly string[]>>, options: MaterializeOptions = {},
+): MaterializeResult {
+  const baseRules = recipe.defaults.rules as SokobanRules;
+  const level = recipe.defaults.sokoban;
+  if (level === undefined) throw new MaterializeError('E_NO_LEVEL', recipe.recipeId);
+  if (level.boxes.length === 0) throw new MaterializeError('E_NO_BOX', recipe.recipeId);
+  const allowed = new Set(['scene.entities', 'rules.sokoban.moveTicks']);
+  for (const [modifierId, paths] of Object.entries(writeSet)) {
+    for (const path of paths) {
+      if (!allowed.has(path)) throw new MaterializeError('E_MODIFIER_WRITE_PATH', `${modifierId} → ${path}`);
+    }
+  }
+  const rules: SokobanRules = {
+    sokoban: {
+      ...baseRules.sokoban,
+      ...(brief.speed === undefined ? {} : { moveTicks: Math.max(4, Math.min(40, Math.round(600 / Math.max(30, brief.speed)))) }),
+    },
+  };
+  const player = level.entities[0];
+  if (player === undefined) throw new MaterializeError('E_NO_PLAYER', recipe.recipeId);
+  const document = assertDocument({
+    formatVersion: catalogue.formatVersion,
+    runtimeVersion: 'sokoban@1',
+    catalogVersion: catalogue.catalogVersion,
+    project: {
+      projectId: options.projectId ?? `m0-${recipe.recipeId.toLowerCase()}`,
+      revision: options.revision ?? 0,
+      title: options.title ?? recipe.name,
+      instructions: options.instructions ?? '把所有箱子推到目标点上。只能推，不能拉。',
+      authorNote: options.authorNote ?? '',
+      designIntent: options.designIntent ?? null,
+      sourceProject: null,
+      scene: {
+        worldId: catalogue.world.worldId, width: catalogue.world.width, height: catalogue.world.height,
+        entities: [{ id: player.id, kind: 'player' as const, x: player.x, y: player.y }],
+        grid: { ...level.grid },
+        walls: [...level.walls].sort(),
+        boxes: level.boxes.map(box => ({ ...box })),
+        goals: level.goals.map(goal => ({ ...goal })),
+      },
+      rules,
+      presentation: brief.presentation ?? catalogue.defaultPresentation,
+      semanticHash: PLACEHOLDER_HASH,
+    },
+  });
+  const playability = validatePlayability(document);
+  if (!playability.playable) throw new MaterializeError('E_NOT_PLAYABLE', JSON.stringify(playability.errors));
+  return {
+    document,
+    record: {
+      recipeId: recipe.recipeId,
+      modifiers: decision.modifiers ?? [],
+      writeSet,
+      forbiddenKinds: [],
+      goal: { requested: null, resolved: level.boxes.length, totalScore: level.boxes.length, changedCounts: false, changedValues: false, steps: [`boxes=${level.boxes.length}`, `goals=${level.goals.length}`] },
+      layout: [],
+      semanticHash: document.project.semanticHash,
+    },
+  };
+}
+
 /** 守卫战（defense@1）：炮塔是作品内容，英雄站中间。 */
 export function materializeDefense(
   catalogue: Catalogue, brief: Brief, decision: Decision, recipe: Recipe,
@@ -512,6 +576,9 @@ export function materialize(
   }
   if (recipe.runtimeVersion === 'parkour@1') {
     return materializeParkour(catalogue, brief, decision, recipe, writeSet, options);
+  }
+  if (recipe.runtimeVersion === 'sokoban@1') {
+    return materializeSokoban(catalogue, brief, decision, recipe, writeSet, options);
   }
   if (recipe.runtimeVersion !== 'collect-chase@1') {
     return materializeSurvive(catalogue, brief, decision, recipe, writeSet, options);
