@@ -13,7 +13,8 @@ export interface SokobanGoal { id: string; col: number; row: number }
 export interface SokobanGrid { cols: number; rows: number; cell: number }
 export interface SokobanScene extends Scene { grid: SokobanGrid; walls: string[]; boxes: SokobanBox[]; goals: SokobanGoal[] }
 /** 打砖块：砖块是矩形（与平台同一套 AABB），挡板也当作一个可移动的矩形 */
-export interface Brick { id: string; x: number; y: number; w: number; h: number }
+/** label：砖上的数字（质数砖块那关用；不写就是没编号） */
+export interface Brick { id: string; x: number; y: number; w: number; h: number; label?: number }
 export interface BreakoutScene extends Scene { bricks: Brick[] }
 /** 迷宫：网格 + 墙体 + 出口（可选钥匙） */
 export interface MazeScene extends Scene { grid: SokobanGrid; walls: string[]; exitCell: { col: number; row: number }; keys: { id: string; col: number; row: number }[] }
@@ -21,7 +22,8 @@ export type RuntimeVersion = 'collect-chase@1' | 'survive@1' | 'survive-shooter@
 
 /** 收集追逐（collect-chase@1）的规则 */
 export interface CollectChaseRules {
-  goal: { targetScore: number };
+  /** mode 省略 = 'atLeast'（历史行为，冻结向量不受影响）；'exactly' = 必须正好达到（多了就爆） */
+  goal: { targetScore: number; mode?: 'atLeast' | 'exactly' };
   rewards: { normalValue: number; highValue: number };
   guards: { speed: number; detectRadius: number };
   timer: { enabled: boolean; limit: number };
@@ -79,6 +81,8 @@ export interface BreakoutRules {
     paddleSpeed: number;    // px/s
     lives: number;
     launchTicks: number;    // 开局等多少 tick 后自动发球（0=立刻）
+    /** 省略 = 'any'（打到就碎）；'prime' = 只有质数编号的砖能打碎，打错扣一条命 */
+    match?: 'any' | 'prime';
   };
 }
 /** 迷宫（maze@1）：网格移动节奏 + 可选步数上限；有钥匙时必须先拿钥匙 */

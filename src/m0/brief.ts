@@ -43,6 +43,8 @@ export interface Brief {
   readonly boxes?: number;      // 推箱子：几个箱子
   readonly keys?: number;       // 迷宫：几把钥匙
   readonly brickRows?: number;  // 打砖块：几行砖
+  /** 收集类的目标模式：atLeast（达到即可）| exactly（正好达到，多拿就爆） */
+  readonly goalMode?: 'atLeast' | 'exactly';
   /** 难度：来自原文（难/简单…），可直接编辑。
    *  之前难度只藏在"select 里对原文跑正则"，孩子看不到也改不了；显式化之后它是一枚可编辑标签。 */
   readonly difficulty?: 'easy' | 'normal' | 'hard';
@@ -241,6 +243,8 @@ export function parseBrief(input: string, rawText: string = input): Brief {
   // 所以统一归到 difficulty='hard'，不再让每个玩法族各写一条看不见的正则
   const hardIntent = /(难|挑战|复杂|密集|满屏|急促|三重|断桥|悬空|空档|虫潮|钥匙|机关)/.test(text);
   const level = inferLevelParams(text);
+  // "凑十/恰好/正好/不能多"这类说法要的是"正好达到"
+  const goalMode: Brief['goalMode'] = /(凑十|凑够|恰好|正好|不能多|多一个就)/.test(text) ? 'exactly' : undefined;
   const easyIntent = /(简单|容易|轻松|入门|别太|不要太难)/.test(text);
   const difficulty: Brief['difficulty'] = hardIntent ? 'hard' : easyIntent ? 'easy' : undefined;
   const mode: Brief['mode'] = sokobanIntent ? 'sokoban' : breakoutIntent ? 'breakout' : mazeIntent ? 'maze'
@@ -588,6 +592,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
     ...(presentation === undefined ? {} : { presentation }),
     softTags, ...(primaryExperience === undefined ? {} : { primaryExperience }), gentlePressure,
     ...(difficulty === undefined ? {} : { difficulty }),
+    ...(goalMode === undefined ? {} : { goalMode }),
     ...(level.boxes === undefined ? {} : { boxes: level.boxes }),
     ...(level.keys === undefined ? {} : { keys: level.keys }),
     ...(level.brickRows === undefined ? {} : { brickRows: level.brickRows }),

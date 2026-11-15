@@ -718,7 +718,7 @@ export function materialize(
   const lockedCounts = new Set<EntityKind>();
   const baseRules = recipe.defaults.rules as CollectChaseRules;
   const rules: CollectChaseRules = {
-    goal: { targetScore: baseRules.goal.targetScore },
+    goal: { targetScore: baseRules.goal.targetScore, ...(baseRules.goal.mode === undefined ? {} : { mode: baseRules.goal.mode }) },
     rewards: { ...baseRules.rewards },
     guards: { ...baseRules.guards },
     timer: { ...baseRules.timer },

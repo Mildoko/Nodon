@@ -187,6 +187,26 @@
       "subject": "数学·口算",
       "blurb": "30 秒内算清楚哪几个加到目标分",
       "phrase": "限时30秒的收集游戏，不要守卫"
+    },
+    {
+      "id": "T-LEARN-EXACT",
+      "name": "凑十收集",
+      "icon": "orange",
+      "color": "#7C3AED",
+      "mode": "collect",
+      "subject": "数学·加法",
+      "blurb": "正好凑到 10 分：多拿一个就爆",
+      "phrase": "做一个收集游戏，要凑十"
+    },
+    {
+      "id": "T-LEARN-PRIME",
+      "name": "质数砖块",
+      "icon": "brick",
+      "color": "#0F766E",
+      "mode": "breakout",
+      "subject": "数学·质数",
+      "blurb": "只有质数编号的砖能打碎，打错扣命",
+      "phrase": "打砖块，只打质数，砖上有数字"
     }
   ]
 }

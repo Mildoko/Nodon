@@ -745,6 +745,17 @@ function drawBreakoutScene(ctx) {
     ctx.fillStyle = 'rgba(20,14,10,0.35)';
     ctx.fillRect(brick.x, brick.y + brick.h - 3, brick.w, 3);
     drawDecal(ctx, brick.x, brick.y, brick.w, brick.h, 0.45);
+    if (brick.label !== undefined) {
+      // 编号必须看得见：质数砖块那关的全部难度都在"读数字判断"
+      ctx.fillStyle = 'rgba(17,24,39,0.82)';
+      const size = Math.min(brick.h - 8, 20);
+      ctx.font = 'bold ' + size + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(brick.label), brick.x + brick.w / 2, brick.y + brick.h / 2 + 1);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+    }
   }
   const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
   const point = player ? state.positions.get(player.id) : null;
@@ -954,7 +965,8 @@ function draw() {
     drawBreakoutScene(ctx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const left = BRICKS.length - state.collectedIds.size;
-    setHud('剩砖 ' + left + ' / ' + BRICKS.length + ' · 命 ' + Math.max(0, state.hp) +
+    setHud((DOC.project.rules.breakout.match === 'prime' ? '质数模式 · ' : '') +
+      '剩砖 ' + left + ' / ' + BRICKS.length + ' · 命 ' + Math.max(0, state.hp) +
       (paused ? ' · 已暂停' : '') + (state.terminal === null ? '' : ' · ' + reasonText(state.terminal.reason)));
     if (!DOC_INTACT) return;
     if (state.terminal) status.textContent = '本局结束（' + reasonText(state.terminal.reason) + '）。按 R 重来。';
@@ -1151,6 +1163,7 @@ function draw() {
     return {
       title: cleared ? '通关！' : '失败',
       line: (cleared ? '把 ' + BRICKS.length + ' 块砖全打碎了' : '还剩 ' + left + ' 块砖') +
+        (DOC.project.rules.breakout.match === 'prime' ? '（质数模式：打错砖会扣命）' : '') +
         ' · 碎砖 ' + state.collectedIds.size + ' · 剩余命 ' + Math.max(0, state.hp) + ' · 用时 ' + seconds + ' 秒',
     };
   }
@@ -1185,9 +1198,13 @@ function draw() {
     else status.textContent = paused ? '点「开始/继续」，用方向键左右移动，上键/W/空格跳。' : '进行中…';
     return;
   }
+  // 只有收集族有 goal；生存族走到这里会 undefined（以前就是这么崩的，所以显式判空）
+  const goalRule = SURVIVE ? null : DOC.project.rules.goal;
+  const goalLabel = goalRule === null ? ''
+    : goalRule.mode === 'exactly' ? '正好 ' + goalRule.targetScore + '（多了就爆）' : '目标 ' + goalRule.targetScore;
   setHud(SURVIVE
     ? '坚持 ' + elapsed.toFixed(1) + ' / ' + SURVIVE_SECONDS + ' 秒' + (paused ? ' · 已暂停' : '') + terminalText
-    : '得分 ' + state.score + ' / 目标 ' + DOC.project.rules.goal.targetScore +
+    : '得分 ' + state.score + ' / ' + goalLabel +
       ' · 时间 ' + state.tick + ' tick' + (paused ? ' · 已暂停' : '') + terminalText);
   if (!DOC_INTACT) return; // 完整性错误提示优先，不被每帧状态覆盖
   if (state.terminal) {
@@ -1217,6 +1234,7 @@ function resultSummary() {
     return {
       title: cleared ? '通关！' : '失败',
       line: (cleared ? '把 ' + BRICKS.length + ' 块砖全打碎了' : '还剩 ' + left + ' 块砖') +
+        (DOC.project.rules.breakout.match === 'prime' ? '（质数模式：打错砖会扣命）' : '') +
         ' · 碎砖 ' + state.collectedIds.size + ' · 剩余命 ' + Math.max(0, state.hp) + ' · 用时 ' + seconds + ' 秒',
     };
   }
@@ -1262,9 +1280,12 @@ function resultSummary() {
   }
   const collected = state.collectedIds.size;
   const target = DOC.project.rules.goal.targetScore;
+  const overshot = DOC.project.rules.goal.mode === 'exactly' && state.score > target;
   return {
     title: terminal.reason === 'win' ? '通关！' : '失败',
-    line: '得分 ' + state.score + ' / ' + target + ' · 收下 ' + collected + ' 个奖励 · 用时 ' + seconds + ' 秒' +
+    line: '得分 ' + state.score + ' / ' + (DOC.project.rules.goal.mode === 'exactly' ? '正好 ' + target : target) +
+      ' · 收下 ' + collected + ' 个奖励 · 用时 ' + seconds + ' 秒' +
+      (overshot ? ' · 多拿了 ' + (state.score - target) + ' 分，爆了' : '') +
       (terminal.reason === 'caught' ? ' · 被抓住' : terminal.reason === 'timeout' ? ' · 超时' : ''),
   };
 }

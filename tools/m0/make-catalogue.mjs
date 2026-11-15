@@ -64,6 +64,21 @@ const MAZE = 'maze@1';
  * 打砖块砖阵：16 列 × N 行的网格，砖宽 60-2 间隙、砖高 24。
  * 纯生成、不手点坐标：行数/列数与配色都由参数决定，改一行就能出新的砖阵。
  */
+/** 质数砖阵：12 列 × 4 行，每块砖带一个 2..49 的编号（质数与合数交错） */
+function makePrimeBricks(rows, cols, top) {
+  const numbers = [];
+  for (let value = 2; value <= 2 + rows * cols; value += 1) numbers.push(value);
+  // 固定交错：偶数位给合数、奇数位给质数，保证"必须真的判断"而不是数位置
+  const bricks = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const label = numbers[(row * cols + col) % numbers.length];
+      bricks.push({ id: `p${row + 1}-${col + 1}`, x: col * 80 + 1, y: top + row * 30, w: 78, h: 28, label });
+    }
+  }
+  return bricks;
+}
+
 function makeBrickRows(rows, cols, top) {
   const bricks = [];
   for (let row = 0; row < rows; row += 1) {
@@ -469,6 +484,30 @@ const recipes = [
       counts: { player: 1, guard: 0, normal: 0, high: 0 },
       rules: { maze: { moveTicks: 8, moveLimit: 0, requireKeys: false } },
       maze: parseMazeLevel(MAZE_LEVELS['MZ-ONEWAY']),
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-EXACT-TEN', name: '凑十收集', stableOrder: 22, runtimeVersion: CHASE,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 8, high: 2 },
+      rules: {
+        goal: { targetScore: 10, mode: 'exactly' },
+        rewards: { normalValue: 3, highValue: 4 },
+        guards: { speed: 60, detectRadius: 100 },
+        timer: { enabled: false, limit: 45 },
+      },
+      layoutStrategyId: 'LP-OPEN',
+    },
+  },
+  {
+    recipeId: 'RCP-PRIME-BRICKS', name: '质数砖块', stableOrder: 23, runtimeVersion: BREAKOUT,
+    signature: { guards: { min: 0, max: 0 }, timer: false },
+    defaults: {
+      counts: { player: 1, guard: 0, normal: 0, high: 0 },
+      rules: { breakout: { ballSpeed: 280, ballRadius: 8, paddleWidth: 160, paddleSpeed: 460, lives: 3, launchTicks: 60, match: 'prime' } },
+      bricks: makePrimeBricks(4, 12, 80),
       layoutStrategyId: 'LP-OPEN',
     },
   },

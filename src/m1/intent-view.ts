@@ -49,10 +49,15 @@ const MODE_LABEL: Readonly<Record<string, string>> = {
   defense: '守卫战', sokoban: '推箱子', breakout: '打砖块', maze: '走迷宫', unknown: '还没看懂',
 };
 
-export interface LevelSnapshot { readonly boxes?: number; readonly keys?: number; readonly brickRows?: number }
+export interface LevelSnapshot {
+  readonly boxes?: number; readonly keys?: number; readonly brickRows?: number;
+  /** 当前配方的目标模式（收集类才有） */
+  readonly goalMode?: 'atLeast' | 'exactly';
+}
 
 /** Brief → 可编辑标签。只暴露"孩子真的会想改"的字段，不是把 12 个字段全摊开。 */
 export function intentChips(brief: Brief, level: LevelSnapshot = {}): IntentChip[] {
+  const goalModeOf = level.goalMode;
   const chips: IntentChip[] = [{
     key: 'mode', label: '玩法', kind: 'text', value: MODE_LABEL[brief.mode] ?? brief.mode, removable: false,
   }];
@@ -96,6 +101,14 @@ export function intentChips(brief: Brief, level: LevelSnapshot = {}): IntentChip
   const rows = brief.brickRows ?? level.brickRows;
   if (brief.mode === 'breakout' && rows !== undefined) {
     chips.push({ key: 'brickRows', label: '砖行', kind: 'count', value: rows, minimum: 1, maximum: 6, step: 1, removable: true });
+  }
+  // 目标模式：凑十那种"必须正好"的关，孩子能切回"达到即可"
+  const goalMode = brief.goalMode ?? goalModeOf;
+  if (brief.mode === 'collect' && goalMode !== undefined) {
+    chips.push({
+      key: 'goalMode', label: '目标', kind: 'text', value: goalMode, removable: false,
+      options: [{ value: 'atLeast', label: '达到即可' }, { value: 'exactly', label: '必须正好' }],
+    });
   }
   if (brief.difficulty !== undefined) {
     chips.push({
@@ -301,7 +314,9 @@ export function levelSnapshotOf(catalogue: Catalogue, recipeId: string | undefin
   const boxes = recipe.defaults.sokoban?.boxes.length;
   const keys = recipe.defaults.maze?.keys.length;
   const brickRows = recipe.defaults.bricks === undefined ? undefined : new Set(recipe.defaults.bricks.map(brick => brick.y)).size;
+  const goal = (recipe.defaults.rules as { goal?: { mode?: 'atLeast' | 'exactly' } }).goal;
   return {
+    ...(goal === undefined ? {} : { goalMode: goal.mode ?? 'atLeast' }),
     ...(boxes === undefined ? {} : { boxes }),
     ...(keys === undefined ? {} : { keys }),
     ...(brickRows === undefined ? {} : { brickRows }),

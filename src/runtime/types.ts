@@ -55,7 +55,7 @@ export interface Terminal {
   readonly caughtByEntityIds: readonly string[]; readonly primaryGuardId: string | null;
 }
 export type EventValues = {
-  run_started: { score: 0; targetScore: number; timer: { enabled: boolean; limit: number }; guardCount: number; rewardCount: number };
+  run_started: { score: 0; targetScore: number; goalMode?: 'atLeast' | 'exactly'; timer: { enabled: boolean; limit: number }; guardCount: number; rewardCount: number };
   chase_started: { guardId: string; centerDistance: number; detectRadius: number; speed: number; chasing: true };
   chase_stopped: { guardId: string; centerDistance: number; detectRadius: number; speed: number; chasing: false };
   reward_collected: { rewardId: string; rewardKind: 'normal' | 'high'; value: number; firstCollection: true; contactWitnesses: readonly [ContactWitness] };
@@ -76,9 +76,12 @@ export type EventValues = {
   paddle_bounce: { offset: number; angle: number; vx: number; vy: number; paddleX: number };
   ball_lost: { livesLeft: number; tick: number };
   key_collected: { keyId: string; col: number; row: number; keysLeft: number };
+  brick_rejected: { brickId: string; label: number; reason: 'not_prime'; livesLeft: number };
   move_blocked: { dirX: number; dirY: number; targetCol: number; targetRow: number; blockedBy: 'wall' | 'box'; boxId?: string; moves: number };
   round_ended: {
     reason: Terminal['reason']; result: 'fail' | 'win'; score: number; targetScore: number;
+    /** 目标模式与"超过目标"（凑十收集才有意义；其它族省略） */
+    goalMode?: 'atLeast' | 'exactly'; overshot?: boolean;
     goalReached: boolean; caught: boolean; timeout: boolean; caughtByEntityIds: readonly string[];
     primaryGuardId: string | null; contactWitnesses: readonly ContactWitness[];
     contributionEventIds: readonly string[]; goalCheckedEventId: string | null;

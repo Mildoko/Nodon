@@ -604,6 +604,12 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 99
+                        },
+                        "mode": {
+                          "enum": [
+                            "atLeast",
+                            "exactly"
+                          ]
                         }
                       }
                     },
@@ -756,6 +762,12 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 180
+                        },
+                        "match": {
+                          "enum": [
+                            "any",
+                            "prime"
+                          ]
                         }
                       }
                     }
@@ -1066,6 +1078,11 @@
                     "type": "integer",
                     "minimum": 10,
                     "maximum": 60
+                  },
+                  "label": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99
                   }
                 }
               }

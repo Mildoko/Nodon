@@ -82,7 +82,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     },
     "relaxed": {
       "RCP-EXPLORE": 8,
@@ -106,7 +108,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     },
     "dodge": {
       "RCP-EXPLORE": 0,
@@ -130,7 +134,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     },
     "high_rewards": {
       "RCP-EXPLORE": 0,
@@ -154,7 +160,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     },
     "rhythm": {
       "RCP-EXPLORE": 0,
@@ -178,7 +186,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     },
     "open_route": {
       "RCP-EXPLORE": 3,
@@ -202,7 +212,9 @@
       "RCP-MAZE-KEYS": 0,
       "RCP-SOKOBAN-SYMMETRY": 0,
       "RCP-SOKOBAN-TIGHT": 0,
-      "RCP-MAZE-ONEWAY": 0
+      "RCP-MAZE-ONEWAY": 0,
+      "RCP-EXACT-TEN": 0,
+      "RCP-PRIME-BRICKS": 0
     }
   },
   "tieBreak": [
@@ -3768,6 +3780,561 @@
             "cell": 60
           }
         }
+      }
+    },
+    {
+      "recipeId": "RCP-EXACT-TEN",
+      "name": "凑十收集",
+      "stableOrder": 22,
+      "runtimeVersion": "collect-chase@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "collect-chase@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 8,
+          "high": 2
+        },
+        "rules": {
+          "goal": {
+            "targetScore": 10,
+            "mode": "exactly"
+          },
+          "rewards": {
+            "normalValue": 3,
+            "highValue": 4
+          },
+          "guards": {
+            "speed": 60,
+            "detectRadius": 100
+          },
+          "timer": {
+            "enabled": false,
+            "limit": 45
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 80,
+            "y": 270
+          },
+          {
+            "id": "h1",
+            "kind": "high",
+            "x": 660,
+            "y": 190
+          },
+          {
+            "id": "h2",
+            "kind": "high",
+            "x": 780,
+            "y": 350
+          },
+          {
+            "id": "n1",
+            "kind": "normal",
+            "x": 150,
+            "y": 100
+          },
+          {
+            "id": "n2",
+            "kind": "normal",
+            "x": 280,
+            "y": 100
+          },
+          {
+            "id": "n3",
+            "kind": "normal",
+            "x": 410,
+            "y": 100
+          },
+          {
+            "id": "n4",
+            "kind": "normal",
+            "x": 540,
+            "y": 100
+          },
+          {
+            "id": "n5",
+            "kind": "normal",
+            "x": 150,
+            "y": 440
+          },
+          {
+            "id": "n6",
+            "kind": "normal",
+            "x": 280,
+            "y": 440
+          },
+          {
+            "id": "n7",
+            "kind": "normal",
+            "x": 410,
+            "y": 440
+          },
+          {
+            "id": "n8",
+            "kind": "normal",
+            "x": 540,
+            "y": 440
+          }
+        ]
+      }
+    },
+    {
+      "recipeId": "RCP-PRIME-BRICKS",
+      "name": "质数砖块",
+      "stableOrder": 23,
+      "runtimeVersion": "breakout@1",
+      "signature": {
+        "guards": {
+          "min": 0,
+          "max": 0
+        },
+        "timer": false
+      },
+      "defaults": {
+        "world": {
+          "worldId": "rect_960_540",
+          "width": 960,
+          "height": 540
+        },
+        "runtimeVersion": "breakout@1",
+        "presentation": {
+          "themeId": "theme_snack",
+          "playerSkinId": "snack_player_01"
+        },
+        "counts": {
+          "player": 1,
+          "guard": 0,
+          "normal": 0,
+          "high": 0
+        },
+        "rules": {
+          "breakout": {
+            "ballSpeed": 280,
+            "ballRadius": 8,
+            "paddleWidth": 160,
+            "paddleSpeed": 460,
+            "lives": 3,
+            "launchTicks": 60,
+            "match": "prime"
+          }
+        },
+        "layoutStrategyId": "LP-OPEN",
+        "entities": [
+          {
+            "id": "p",
+            "kind": "player",
+            "x": 480,
+            "y": 500
+          }
+        ],
+        "bricks": [
+          {
+            "id": "p1-1",
+            "x": 1,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 2
+          },
+          {
+            "id": "p1-2",
+            "x": 81,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 3
+          },
+          {
+            "id": "p1-3",
+            "x": 161,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 4
+          },
+          {
+            "id": "p1-4",
+            "x": 241,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 5
+          },
+          {
+            "id": "p1-5",
+            "x": 321,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 6
+          },
+          {
+            "id": "p1-6",
+            "x": 401,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 7
+          },
+          {
+            "id": "p1-7",
+            "x": 481,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 8
+          },
+          {
+            "id": "p1-8",
+            "x": 561,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 9
+          },
+          {
+            "id": "p1-9",
+            "x": 641,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 10
+          },
+          {
+            "id": "p1-10",
+            "x": 721,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 11
+          },
+          {
+            "id": "p1-11",
+            "x": 801,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 12
+          },
+          {
+            "id": "p1-12",
+            "x": 881,
+            "y": 80,
+            "w": 78,
+            "h": 28,
+            "label": 13
+          },
+          {
+            "id": "p2-1",
+            "x": 1,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 14
+          },
+          {
+            "id": "p2-2",
+            "x": 81,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 15
+          },
+          {
+            "id": "p2-3",
+            "x": 161,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 16
+          },
+          {
+            "id": "p2-4",
+            "x": 241,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 17
+          },
+          {
+            "id": "p2-5",
+            "x": 321,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 18
+          },
+          {
+            "id": "p2-6",
+            "x": 401,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 19
+          },
+          {
+            "id": "p2-7",
+            "x": 481,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 20
+          },
+          {
+            "id": "p2-8",
+            "x": 561,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 21
+          },
+          {
+            "id": "p2-9",
+            "x": 641,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 22
+          },
+          {
+            "id": "p2-10",
+            "x": 721,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 23
+          },
+          {
+            "id": "p2-11",
+            "x": 801,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 24
+          },
+          {
+            "id": "p2-12",
+            "x": 881,
+            "y": 110,
+            "w": 78,
+            "h": 28,
+            "label": 25
+          },
+          {
+            "id": "p3-1",
+            "x": 1,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 26
+          },
+          {
+            "id": "p3-2",
+            "x": 81,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 27
+          },
+          {
+            "id": "p3-3",
+            "x": 161,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 28
+          },
+          {
+            "id": "p3-4",
+            "x": 241,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 29
+          },
+          {
+            "id": "p3-5",
+            "x": 321,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 30
+          },
+          {
+            "id": "p3-6",
+            "x": 401,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 31
+          },
+          {
+            "id": "p3-7",
+            "x": 481,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 32
+          },
+          {
+            "id": "p3-8",
+            "x": 561,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 33
+          },
+          {
+            "id": "p3-9",
+            "x": 641,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 34
+          },
+          {
+            "id": "p3-10",
+            "x": 721,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 35
+          },
+          {
+            "id": "p3-11",
+            "x": 801,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 36
+          },
+          {
+            "id": "p3-12",
+            "x": 881,
+            "y": 140,
+            "w": 78,
+            "h": 28,
+            "label": 37
+          },
+          {
+            "id": "p4-1",
+            "x": 1,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 38
+          },
+          {
+            "id": "p4-2",
+            "x": 81,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 39
+          },
+          {
+            "id": "p4-3",
+            "x": 161,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 40
+          },
+          {
+            "id": "p4-4",
+            "x": 241,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 41
+          },
+          {
+            "id": "p4-5",
+            "x": 321,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 42
+          },
+          {
+            "id": "p4-6",
+            "x": 401,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 43
+          },
+          {
+            "id": "p4-7",
+            "x": 481,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 44
+          },
+          {
+            "id": "p4-8",
+            "x": 561,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 45
+          },
+          {
+            "id": "p4-9",
+            "x": 641,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 46
+          },
+          {
+            "id": "p4-10",
+            "x": 721,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 47
+          },
+          {
+            "id": "p4-11",
+            "x": 801,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 48
+          },
+          {
+            "id": "p4-12",
+            "x": 881,
+            "y": 170,
+            "w": 78,
+            "h": 28,
+            "label": 49
+          }
+        ]
       }
     }
   ],

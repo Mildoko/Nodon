@@ -4,6 +4,9 @@ import { DomainError, type ValidationError } from './types.js';
 
 const ajv = new Ajv({ allErrors: true, strict: true, coerceTypes: false, useDefaults: false, removeAdditional: false });
 const object = (properties: Record<string, unknown>): object => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+/** 可选字段版本：required 只列必填项（用来给历史文档加新字段而不破兼容） */
+const partialObject = (properties: Record<string, unknown>, required: readonly string[]): object =>
+  ({ type: 'object', properties, required: [...required], additionalProperties: false });
 const integer = (minimum: number, maximum: number, multipleOf = 1): object => ({ type: 'integer', minimum, maximum, multipleOf });
 export const idSchema = { type: 'string', minLength: 1, maxLength: 96, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*(?![\\s\\S])' };
 export const uuidSchema = { type: 'string', pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])' };
@@ -18,7 +21,14 @@ export const sceneSchema = object({ worldId: { const: 'rect_960_540' }, width: {
   type: 'array', minItems: 1, maxItems: 18, items: object({ id: idSchema, kind: { enum: ['player', 'guard', 'normal', 'high'] }, ...coordinates }),
 } });
 export const guardsSchema = object({ speed, detectRadius: radius });
-export const rulesSchema = object({ goal: object({ targetScore: target }), rewards: rewardsSchema, guards: guardsSchema, timer: timerSchema });
+// goal.mode 可选：省略时等价于 'atLeast'，保证历史文档与冻结向量仍能通过校验
+export const rulesSchema = { type: 'object', additionalProperties: false,
+  required: ['goal', 'rewards', 'guards', 'timer'],
+  properties: {
+    goal: { type: 'object', additionalProperties: false, required: ['targetScore'],
+      properties: { targetScore: target, mode: { enum: ['atLeast', 'exactly'] } } },
+    rewards: rewardsSchema, guards: guardsSchema, timer: timerSchema,
+  } };
 /** 生存躲避：没有目标分/奖励，只有"活够 seconds 秒" */
 export const surviveRulesSchema = object({ survive: object({ seconds: integer(10, 300, 5) }), guards: guardsSchema });
 const bulletsSchema = object({
@@ -74,21 +84,24 @@ const sokobanSceneSchema = object({
   goals: { type: 'array', minItems: 1, maxItems: 6, items: sokobanBoxSchema },
 });
 const breakoutRulesSchema = object({
-  breakout: object({
+  breakout: partialObject({
     ballSpeed: integer(160, 720, 20),
     ballRadius: integer(4, 16),
     paddleWidth: integer(60, 240, 10),
     paddleSpeed: integer(180, 720, 20),
     lives: integer(1, 5),
     launchTicks: integer(0, 180, 10),
-  }),
+    match: { enum: ['any', 'prime'] },
+  }, ['ballSpeed', 'ballRadius', 'paddleWidth', 'paddleSpeed', 'lives', 'launchTicks']),
 });
 // 砖块的宽高不要求 10 的倍数：砖阵按列宽 60 留 1px 间隙自然就是 58/24
-const brickSchema = object({
-  id: idSchema,
-  x: integer(0, 940), y: integer(0, 520),
-  w: integer(20, 240), h: integer(10, 60),
-});
+const brickSchema = { type: 'object', additionalProperties: false,
+  required: ['id', 'x', 'y', 'w', 'h'],
+  properties: {
+    id: idSchema, x: integer(0, 940), y: integer(0, 520),
+    w: integer(20, 240), h: integer(10, 60),
+    label: integer(1, 99),
+  } };
 const breakoutSceneSchema = object({
   worldId: { const: 'rect_960_540' }, width: { const: 960 }, height: { const: 540 },
   entities: { type: 'array', minItems: 1, maxItems: 1, items: object({ id: idSchema, kind: { const: 'player' }, ...coordinates }) },

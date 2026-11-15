@@ -3,7 +3,7 @@ export { createSurviveRun, stepSurvive, SURVIVE_MAX_TICKS, isSurviveRuntime, mec
 export { createParkourRun, stepParkour, PARKOUR_MAX_TICKS, parkourMechanics, parkourPlatforms } from './parkour.js';
 export { createDefenseRun, stepDefense, DEFENSE_MAX_TICKS, defenseRules, defenseTowers } from './defense.js';
 export { createSokobanRun, stepSokoban, SOKOBAN_MAX_TICKS, sokobanMechanics, sokobanLevel, cellCenter, cellOf } from './sokoban.js';
-export { createBreakoutRun, stepBreakout, BREAKOUT_MAX_TICKS, breakoutMechanics, breakoutBricks, paddleRect, ballOf } from './breakout.js';
+export { createBreakoutRun, stepBreakout, BREAKOUT_MAX_TICKS, breakoutMechanics, breakoutBricks, paddleRect, ballOf, isPrime } from './breakout.js';
 export { createMazeRun, stepMaze, MAZE_MAX_TICKS, mazeMechanics, mazeLevel } from './maze.js';
 export { relativeSegmentContact, RuntimeFault } from './geometry.js';
 export { snapshotRun, positionsRecord } from './snapshot.js';

@@ -80,6 +80,28 @@ function keyPreferenceSatisfied(recipe: Recipe, brief: Brief): boolean {
   return level.keys.length > 0;
 }
 
+/**
+ * 目标模式是"点单式"的：exactly 的关只有孩子明确说要"正好"时才会被选中。
+ *
+ * 为什么必须这样：新配方一旦进入候选池，就会按"守卫更少"的平局规则把历史用例抢走
+ * （RM-CASE-22/29 当场变红）。规约是"新增机制只在新说法下生效，不改变已有选择的含义"。
+ */
+function goalModeSatisfied(recipe: Recipe, brief: Brief): boolean {
+  const goal = (recipe.defaults.rules as { goal?: { mode?: 'atLeast' | 'exactly' } }).goal;
+  if (goal === undefined) return true;
+  const recipeMode = goal.mode ?? 'atLeast';
+  if (brief.goalMode !== undefined) return recipeMode === brief.goalMode;
+  return recipeMode === 'atLeast';
+}
+
+/** 同理：质数砖块只有孩子提到质数/编号时才是候选 */
+function brickMatchSatisfied(recipe: Recipe, brief: Brief): boolean {
+  const rules = (recipe.defaults.rules as { breakout?: { match?: 'any' | 'prime' } }).breakout;
+  if (rules === undefined) return true;
+  if ((rules.match ?? 'any') !== 'prime') return true;
+  return /(质数|素数|数字砖|编号)/.test(brief.text);
+}
+
 function timerSatisfied(recipe: Recipe, brief: Brief): boolean {
   return brief.timerEnabled === undefined || recipe.signature.timer === brief.timerEnabled;
 }
@@ -176,7 +198,8 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   };
   let surviving = catalogue.recipes.filter(recipe => modeMatches(recipe)
     && guardBoundsSatisfied(recipe, brief) && timerSatisfied(recipe, brief) && requiredKindsSatisfied(recipe, brief)
-    && rewardSourceSatisfied(recipe, brief) && levelSatisfied(recipe, brief) && keyPreferenceSatisfied(recipe, brief));
+    && rewardSourceSatisfied(recipe, brief) && levelSatisfied(recipe, brief) && keyPreferenceSatisfied(recipe, brief)
+    && goalModeSatisfied(recipe, brief) && brickMatchSatisfied(recipe, brief));
   /**
    * 难度筛选：显式字段优先（`brief.difficulty`，界面上是可编辑标签），
    * 其次才是原文关键词——正则只是兜底，不再替孩子做看不见的决定。
@@ -192,6 +215,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   };
   pickByDifficulty('parkour@1', wantsHarder && brief.mode === 'parkour');
   pickByDifficulty('defense@1', wantsHarder && brief.mode === 'defense');
+  // 学习向关卡直呼其名：说"质数"就要那关带编号的砖
+  if (brief.mode === 'breakout' && /(质数|素数|数字砖|编号)/.test(brief.text)) {
+    const prime = surviving.find(recipe => recipe.recipeId === 'RCP-PRIME-BRICKS');
+    if (prime !== undefined) surviving = surviving.filter(recipe => recipe.runtimeVersion !== 'breakout@1' || recipe.recipeId === prime.recipeId);
+  }
   // 学习向关卡的直呼其名：说"一步三思"要的是那关"推错就救不回来"，不是难度
   if (brief.mode === 'sokoban' && /(一步三思|推错|想清楚|救不回来)/.test(brief.text)) {
     const tight = surviving.find(recipe => recipe.recipeId === 'RCP-SOKOBAN-TIGHT');

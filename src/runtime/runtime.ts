@@ -184,19 +184,24 @@ export function stepRun(state: RunState, input: Direction): RunResult {
         [player.id, reward.id], 'after_move', 'rule.reward.collect@1', collectId));
       contributingRewards.push(reward.id);
     }
-    const goalReached = score >= rules.goal.targetScore;
+    // 目标模式：atLeast（历史行为）达到即可；exactly 必须正好 —— 多拿一颗就爆
+    const goalMode = rules.goal.mode ?? 'atLeast';
+    const goalReached = goalMode === 'exactly' ? score === rules.goal.targetScore : score >= rules.goal.targetScore;
+    const overshot = goalMode === 'exactly' && score > rules.goal.targetScore;
     const goalId = contributions.length === 0 ? null : emit('goal_checked', { score, targetScore: rules.goal.targetScore, passed: goalReached, contributionEventIds: [...contributions] },
       [player.id, ...contributingRewards], 'after_move', 'rule.goal.score@1', contributions[contributions.length - 1] ?? null);
     const contacts = guards.map(witness).filter(contact => contact.contacted);
     const caughtByEntityIds = contacts.map(contact => contact.entityIds[1]);
     const caught = caughtByEntityIds.length > 0, timeout = rules.timer.enabled && tick >= rules.timer.limit * 60;
     let terminal: Terminal | null = null;
-    if (caught || timeout || goalReached) {
-      const reason = caught ? 'caught' : timeout ? 'timeout' : 'win';
+    if (caught || timeout || goalReached || overshot) {
+      const reason = caught ? 'caught' : timeout ? 'timeout' : overshot ? 'defeated' : 'win';
       terminal = { reason, caught, timeout, goalReached, caughtByEntityIds, primaryGuardId: caughtByEntityIds[0] ?? null };
-      emit('round_ended', { ...terminal, score, targetScore: rules.goal.targetScore, result: reason === 'win' ? 'win' : 'fail',
+      // 同理：只有 exactly 模式才写 goalMode/overshot，保证历史事件的字节不变
+      const modeExtra = goalMode === 'exactly' ? { goalMode, overshot } : {};
+      emit('round_ended', { ...terminal, score, targetScore: rules.goal.targetScore, ...modeExtra, result: reason === 'win' ? 'win' : 'fail',
         contactWitnesses: contacts, contributionEventIds: [...contributions], goalCheckedEventId: goalId },
-        [player.id, ...caughtByEntityIds], 'after_move', reason === 'caught' ? 'rule.contact.fail@1' : reason === 'timeout' ? 'rule.timer.limit@1' : 'rule.goal.score@1', reason === 'win' ? goalId : null);
+        [player.id, ...caughtByEntityIds], 'after_move', reason === 'caught' ? 'rule.contact.fail@1' : reason === 'timeout' ? 'rule.timer.limit@1' : overshot ? 'rule.goal.exactly@1' : 'rule.goal.score@1', reason === 'win' ? goalId : null);
     }
     assertNext(state, positions, collected, score, chasing);
     const budgetExhausted = terminal === null && tick === state.options.maxTicks;

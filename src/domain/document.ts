@@ -38,6 +38,22 @@ export function validateDocument(input: unknown): DocumentValidation {
     if (rules.rewards.highValue <= rules.rewards.normalValue) {
       add('E_REWARD_ORDER', '/project/rules/rewards/highValue', 'highValue must exceed normalValue');
     }
+    if (rules.goal.mode === 'exactly') {
+      // 正好达成的模式必须真的能"凑"出来：用有界子集和验证一次（不是相信关卡设计者）
+      const values: number[] = [];
+      for (let index = 0; index < counts.normal; index += 1) values.push(rules.rewards.normalValue);
+      for (let index = 0; index < counts.high; index += 1) values.push(rules.rewards.highValue);
+      const reachable = new Set<number>([0]);
+      for (const value of values) {
+        for (const total of [...reachable]) {
+          const next = total + value;
+          if (next <= rules.goal.targetScore) reachable.add(next);
+        }
+      }
+      if (!reachable.has(rules.goal.targetScore)) {
+        add('E_EXACT_UNREACHABLE', '/project/rules/goal/targetScore', `目标分 ${rules.goal.targetScore} 用现有奖励分值凑不出来（must be exactly）`);
+      }
+    }
     if (rules.goal.targetScore > rules.rewards.highValue * counts.high + rules.rewards.normalValue * counts.normal && counts.normal + counts.high === 0) {
       // 无奖励时目标分必然不可达，交给 playability 报 E_NO_REWARD
     }
@@ -66,7 +82,16 @@ export function validateDocument(input: unknown): DocumentValidation {
     }
     if (counts.normal + counts.high + counts.guard > 0) add('E_PARKOUR_ENTITIES', '/project/scene/entities', 'parkour 只允许玩家实体');
   } else if (doc.runtimeVersion === 'breakout@1') {
-    const scene = doc.project.scene as { bricks: { id: string; x: number; y: number; w: number; h: number }[] };
+    const scene = doc.project.scene as { bricks: { id: string; x: number; y: number; w: number; h: number; label?: number }[] };
+    const breakoutRules = doc.project.rules as { breakout: { match?: 'any' | 'prime' } };
+    if (breakoutRules.breakout.match === 'prime') {
+      // 质数模式没有编号就没法判——这是关卡作者的错，不是孩子的错
+      const unlabeled = scene.bricks.filter(brick => brick.label === undefined);
+      if (unlabeled.length > 0) add('E_NO_LABEL', '/project/scene/bricks', `质数模式要求每块砖都有编号（缺 ${unlabeled.length} 块）`);
+      if (!scene.bricks.some(brick => brick.label !== undefined && isPrimeLabel(brick.label))) {
+        add('E_NO_PRIME_BRICK', '/project/scene/bricks', '质数模式下至少要有一块质数编号的砖');
+      }
+    }
     if (scene.bricks.length === 0) add('E_NO_BRICK', '/project/scene/bricks', '打砖块至少需要一块砖');
     const ids = new Set<string>();
     for (const [index, brick] of scene.bricks.entries()) {
@@ -170,6 +195,13 @@ export function assertDocument(input: unknown): Document {
   return result.document;
 }
 export function parseDocument(text: string): Document { return assertDocument(parseStrictJson(text)); }
+function isPrimeLabel(value: number): boolean {
+  if (!Number.isInteger(value) || value < 2) return false;
+  if (value % 2 === 0) return value === 2;
+  for (let divisor = 3; divisor * divisor <= value; divisor += 2) if (value % divisor === 0) return false;
+  return true;
+}
+
 export function validatePlayability(doc: Document): { playable: boolean; totalScore: number; rewardCount: number; errors: ValidationError[] } {
   const valid = validateDocument(doc);
   if (!valid.valid) return { playable: false, totalScore: 0, rewardCount: 0, errors: valid.errors };

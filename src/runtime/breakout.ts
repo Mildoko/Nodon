@@ -19,13 +19,31 @@ import type { Direction, Point, RunContext, RunOptions, RunResult, RunState, Run
 export const BREAKOUT_MAX_TICKS = 7200;
 const BALL_ID = 'ball';
 
-interface Mechanics { readonly ballSpeed: number; readonly ballRadius: number; readonly paddleWidth: number; readonly paddleSpeed: number; readonly lives: number; readonly launchTicks: number }
+/**
+ * 质数砖块的判定：只有编号是质数的砖能打碎。
+ * 打错砖不是"没反应"，而是扣一条命——否则孩子会一直乱撞直到全部试一遍，那就没在算质数了。
+ */
+export function isPrime(value: number): boolean {
+  if (!Number.isInteger(value) || value < 2) return false;
+  if (value % 2 === 0) return value === 2;
+  for (let divisor = 3; divisor * divisor <= value; divisor += 2) {
+    if (value % divisor === 0) return false;
+  }
+  return true;
+}
+
+interface Mechanics {
+  readonly ballSpeed: number; readonly ballRadius: number; readonly paddleWidth: number;
+  readonly paddleSpeed: number; readonly lives: number; readonly launchTicks: number;
+  readonly match: 'any' | 'prime';
+}
 interface Ball { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }
 
 export function isBreakoutRuntime(document: Document): boolean { return document.runtimeVersion === 'breakout@1'; }
 export function breakoutMechanics(document: Document): Mechanics {
   if (!isBreakoutRuntime(document)) throw new RuntimeFault('E_RUNTIME_UNSUPPORTED', 'not breakout');
-  return { ...(document.project.rules as BreakoutRules).breakout };
+  const rules = (document.project.rules as BreakoutRules).breakout;
+  return { ...rules, match: rules.match ?? 'any' };
 }
 export function breakoutBricks(document: Document): readonly Brick[] {
   const scene = document.project.scene;
@@ -112,6 +130,7 @@ export function createBreakoutRun(input: unknown, inputContext: RunContext, inpu
   const started = breakoutEvent(state, 1, 0, 'run_started', {
     brickCount: bricks.length, ballSpeed: mechanics.ballSpeed, ballRadius: mechanics.ballRadius,
     paddleWidth: mechanics.paddleWidth, lives: mechanics.lives, launchTicks: mechanics.launchTicks,
+    ...(mechanics.match === 'prime' ? { match: 'prime' as const } : {}),
   }, entities.map(entity => entity.id), 'before_move');
   return breakoutResult(state, [started]);
 }
@@ -178,17 +197,30 @@ export function stepBreakout(state: RunState, input: Direction): RunResult {
     const radius = mechanics.ballRadius;
     const collected = new Set(state.collectedIds);
     let score = state.score;
+    let lives = state.hp;
+    let terminalExhausted = false;
     // 左右墙
     if (ball.x - radius < 0) ball = { ...ball, x: radius + 0.001, vx: Math.abs(ball.vx) };
     if (ball.x + radius > world.width) ball = { ...ball, x: world.width - radius - 0.001, vx: -Math.abs(ball.vx) };
     // 天花板
     if (ball.y - radius < 0) ball = { ...ball, y: radius + 0.001, vy: Math.abs(ball.vy) };
     // 砖块：一 tick 最多碎一块（避免同一 tick 连碎多块导致反射链不确定）
+    let lostLife = false;
     for (const brick of bricks) {
       if (collected.has(brick.id)) continue;
       const hit = reflectAabb(ball, brick, radius);
       if (hit === null) continue;
       ball = hit.ball;
+      // 质数模式：打错砖要扣命（但砖不碎），否则"算质数"这件事就没有代价
+      if (mechanics.match === 'prime' && brick.label !== undefined && !isPrime(brick.label)) {
+        lives -= 1;
+        lostLife = true;
+        emit('brick_rejected', { brickId: brick.id, label: brick.label, reason: 'not_prime', livesLeft: lives }, [player.id], 'after_move');
+        if (lives <= 0) {
+          terminalExhausted = true;
+        }
+        break;
+      }
       collected.add(brick.id);
       score += 1;
       emit('brick_hit', { brickId: brick.id, brickX: brick.x, brickY: brick.y, axis: hit.axis, bricksLeft: bricks.length - collected.size, ballX: ball.x, ballY: ball.y }, [player.id], 'after_move');
@@ -210,11 +242,13 @@ export function stepBreakout(state: RunState, input: Direction): RunResult {
 
     // 3) 球掉出底部：扣一条命，命用完即输
     let terminal: RunState['terminal'] = null;
-    let lives = state.hp;
+    if (terminalExhausted && lives <= 0) {
+      terminal = { reason: 'defeated', caught: false, timeout: false, goalReached: false, caughtByEntityIds: [], primaryGuardId: null };
+    }
     let projectiles: readonly { id: string; ownerId: string; x: number; y: number; vx: number; vy: number; ttl: number }[] = [
       { id: BALL_ID, ownerId: player.id, x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy, ttl: BREAKOUT_MAX_TICKS },
     ];
-    if (ball.y - radius > world.height) {
+    if (terminal === null && ball.y - radius > world.height) {
       lives -= 1;
       emit('ball_lost', { livesLeft: lives, tick }, [player.id], 'after_move');
       if (lives <= 0) {
