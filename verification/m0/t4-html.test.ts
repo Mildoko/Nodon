@@ -231,6 +231,11 @@ test('T4-10 rAF 帧路径（实时循环）也必须与固定步长一致，且�
   const nodes: Record<string, unknown> = {
     'play-canvas': canvas, hud: { textContent: '' }, status: { textContent: '' },
     start: startButton, reset: button(), sound: button(),
+    result: { hidden: true, textContent: '', addEventListener: () => {} },
+    'result-badge': { hidden: true, textContent: '' },
+    'result-title': { hidden: true, textContent: '' },
+    'result-line': { hidden: true, textContent: '' },
+    again: button(), dismiss: button(),
   };
   const sandbox: Record<string, unknown> = {
     window: { addEventListener: () => {} },
@@ -282,4 +287,37 @@ test('T4-11 打包作用域不得有重名（本次 bush 的真实原因：parko
     }
   }
   assert.deepEqual(collisions, [], `打包后同名符号会互相覆盖：\n${collisions.join('\n')}`);
+});
+
+test('T4-12 通关结算面板：四个玩法都要有结果，且文案随玩法变化', () => {
+  const document = documentFor('想冒险拿高分，不要限时');
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  for (const marker of ['id="result"', 'id="result-title"', 'id="result-line"', 'id="again"', 'id="dismiss"']) {
+    assert.equal(html.includes(marker), true, `缺少结算面板元素 ${marker}`);
+  }
+  for (const marker of ['function resultSummary', '通关！', 'WIN_REASONS', 'syncResult']) {
+    assert.equal(html.includes(marker), true, `缺少结算逻辑 ${marker}`);
+  }
+  // 四种玩法的统计口径都要在
+  for (const marker of ['得分 ', '坚持', '用时', '收下 ']) {
+    assert.equal(html.includes(marker), true, `结算文案缺少 ${marker}`);
+  }
+  // 面板是 DOM 覆盖层，不得引入外部资源
+  assert.equal(/https?:\/\//.test(html), false);
+});
+
+test('T4-13 结算面板真的会弹出：终局后 hidden 取消、title/line 被填', () => {
+  const document = documentFor('想冒险拿高分，不要限时');
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  const harness = load(html);
+  assert.equal(harness.snapshot()['terminal'], null, '开局不应有终局');
+  harness.runScript([{ ticks: 900, x: 1, y: 0 }]);
+  assert.notEqual(harness.snapshot()['terminal'], null, '必须到达终局');
+  assert.equal(harness.nodes['result']?.hidden, false, '终局后面板必须显示');
+  assert.match(harness.nodes['result-title']?.textContent ?? '', /通关|失败/);
+  assert.ok((harness.nodes['result-line']?.textContent ?? '').length > 0, '结算文案不能为空');
+  // 点「再玩一次」→ 面板收起、回到初态
+  harness.nodes['again']?.click?.();
+  assert.equal(harness.nodes['result']?.hidden, true, '重开后必须收起面板');
+  assert.equal(harness.snapshot()['tick'], 0, '重开后 tick 归零');
 });

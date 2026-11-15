@@ -195,6 +195,11 @@ test('L1-08 涂鸦面板的绘图事件真的绑上了（模拟一笔）', () =>
     eraser: { ...buttonStub(), classList: { toggle: () => {}, remove: () => {} } },
     export: buttonStub(), copy: buttonStub(),
     'player-host': { hidden: false },
+    result: { hidden: true, textContent: '', addEventListener: () => {} },
+    'result-badge': { hidden: true, textContent: '' },
+    'result-title': { hidden: true, textContent: '' },
+    'result-line': { hidden: true, textContent: '' },
+    again: buttonStub(), dismiss: buttonStub(),
   };
   const swatch = () => ({
     dataset: { color: 'fabric' },

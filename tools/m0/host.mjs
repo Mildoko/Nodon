@@ -1,6 +1,7 @@
 // 复用播放器脚本时必须一并提供它依赖的 DOM 元素，否则脚本第一行就抛错。
 // 这里集中定义，避免每个工具页各写一份而漂移。
-export const PLAYER_HOST_IDS = ['play-canvas', 'hud', 'status', 'start', 'reset', 'sound'];
+export const PLAYER_HOST_IDS = ['play-canvas', 'hud', 'status', 'start', 'reset', 'sound',
+  'result', 'result-badge', 'result-title', 'result-line', 'again', 'dismiss'];
 
 export const PLAYER_HOST = `<div id="player-host" hidden>
   <canvas id="play-canvas" width="960" height="540"></canvas>
@@ -9,6 +10,8 @@ export const PLAYER_HOST = `<div id="player-host" hidden>
   <button id="start" type="button"></button>
   <button id="reset" type="button"></button>
   <button id="sound" type="button"></button>
+  <div id="result" hidden><p id="result-badge"></p><h2 id="result-title"></h2><p id="result-line"></p>
+    <button id="again" type="button"></button><button id="dismiss" type="button"></button></div>
 </div>`;
 
 /** 从渲染好的游戏页里取出 <script> 内容（含内联 runtime 与播放器）。 */

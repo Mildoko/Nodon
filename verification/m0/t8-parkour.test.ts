@@ -236,3 +236,13 @@ test('T8-09 难度选择：说"断桥/悬空"时选更难的跑酷配方', () =>
   const hardDoc = materialize(catalogue, parseBrief('断桥桥，跳过去'), harder).document as unknown as { project: { rules: { parkour: { timeLimitTicks: number } } } };
   assert.notEqual(normalDoc.project.rules.parkour.timeLimitTicks, hardDoc.project.rules.parkour.timeLimitTicks, '两份配方的规则必须不同');
 });
+
+test('T8-10 终点必须可见：世界里有立柱/横幅/格子线，且有「终点」字样', () => {
+  const document = parkourFor('跑酷，跳过去到达终点');
+  const bundle = buildBrowserBundle();
+  const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+  assert.match(html, /ctx\.fillText\('终点'/, '必须画出「终点」标识');
+  assert.match(html, /DOC\.project\.rules\.parkour\.goalX/, '终点位置必须来自规则，不是写死的');
+  // 终点线由若干竖直块组成（立柱 + 格子）
+  assert.ok((html.match(/fillRect\(goalX/g) ?? []).length >= 3, '终点至少要有立柱与格子块');
+});

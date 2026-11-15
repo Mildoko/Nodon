@@ -66,6 +66,12 @@ const status = document.getElementById('status');
 const startButton = document.getElementById('start');
 const resetButton = document.getElementById('reset');
 const soundButton = document.getElementById('sound');
+const resultPanel = document.getElementById('result');
+const resultBadge = document.getElementById('result-badge');
+const resultTitle = document.getElementById('result-title');
+const resultLine = document.getElementById('result-line');
+const againButton = document.getElementById('again');
+const dismissButton = document.getElementById('dismiss');
 const DOC = ${JSON.stringify(document)};
 const DOC_CANONICAL = ${JSON.stringify(canonical.doc)};
 const INITIAL = ${JSON.stringify(initial)};
@@ -126,6 +132,8 @@ function reasonText(reason) {
   return '超时';
 }
 let hitFlash = 0;
+let shotsFired = 0;
+let shotsHit = 0;
 let hitPoint = null;
 let lastWhisperTick = -100;
 function tickOnce(direction) {
@@ -137,7 +145,9 @@ function tickOnce(direction) {
     for (const event of result.events) {
       playEventSound(event);
       // 中弹：记录命中点并闪一下（纯视觉，不影响模拟）
+      if (event.kind === 'projectile_fired') shotsFired += 1;
       if (event.kind === 'projectile_hit') {
+        shotsHit += 1;
         hitFlash = 14;
         hitPoint = { x: event.actualValues.bulletX, y: event.actualValues.bulletY };
       }
@@ -148,6 +158,7 @@ function tickOnce(direction) {
       }
     }
   }
+  syncResult();
   return result;
 }
 // ---- 音效：全部用振荡器合成，不加载任何音频文件 ----
@@ -283,6 +294,30 @@ function draw() {
   const scaleX = WORLD_W / view.viewW;
   const scaleY = WORLD_H / view.viewH;
   ctx.setTransform(scaleX, 0, 0, scaleY, -view.left * scaleX, -view.top * scaleY);
+  // 终点（跑酷）：立柱 + 横幅 + 竖直格子线，让孩子一眼看到目标
+  if (PARKOUR) {
+    const goalX = DOC.project.rules.parkour.goalX;
+    const worldH = DOC.project.scene.height;
+    ctx.fillStyle = 'rgba(37,99,235,0.18)';
+    ctx.fillRect(goalX - 6, 0, 12, worldH);
+    ctx.fillStyle = '#2563EB';
+    ctx.fillRect(goalX - 4, 0, 4, worldH);
+    ctx.fillRect(goalX + 10, 0, 4, worldH);
+    for (let y = 0; y < worldH; y += 24) {
+      ctx.fillStyle = (Math.floor(y / 24) % 2 === 0) ? '#FFFFFF' : '#2563EB';
+      ctx.fillRect(goalX - 4 + 14, y, 10, 12);
+    }
+    ctx.fillStyle = '#2563EB';
+    ctx.fillRect(goalX - 4, 0, 44, 26);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('终点', goalX + 18, 14);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
   // 平台（跑酷）：圆角矩形 + 顶部高光，让孩子一眼看出「能站的地方」
   for (const platform of PLATFORMS) {
     const radius = 6;
@@ -388,6 +423,61 @@ function draw() {
   }
   else status.textContent = paused ? '点击「开始/继续」后可用方向键或 WASD 移动。' : '进行中…';
 }
+
+// ---- 通关结算：所有玩法共用一块面板 ----
+const WIN_REASONS = ['win', 'survived', 'goal'];
+function resultSummary() {
+  const terminal = state.terminal;
+  const seconds = (state.tick / 60).toFixed(1);
+  if (PARKOUR) {
+    const player = DOC.project.scene.entities.find(function (entity) { return entity.kind === 'player'; });
+    const point = player ? state.positions.get(player.id) : null;
+    const goalX = DOC.project.rules.parkour.goalX;
+    return {
+      title: terminal.reason === 'goal' ? '通关！' : '失败',
+      line: terminal.reason === 'goal'
+        ? '用时 ' + seconds + ' 秒 · 跑到 x=' + Math.round(point ? point.x : 0) + '（终点 ' + goalX + '）'
+        : (terminal.reason === 'fell' ? '掉出画面了 · 用时 ' + seconds + ' 秒' : '超时了 · 用时 ' + seconds + ' 秒'),
+    };
+  }
+  if (SURVIVE) {
+    const seconds2 = DOC.project.rules.survive.seconds;
+    const survived = terminal.reason === 'survived';
+    return {
+      title: survived ? '通关！' : '失败',
+      line: (survived ? '坚持满 ' + seconds2 + ' 秒' : '坚持了 ' + seconds + ' 秒（目标 ' + seconds2 + ' 秒）') +
+        (SHOOTER ? ' · 挨了 ' + shotsFired + ' 发子弹中的 ' + shotsHit + ' 发' : '') +
+        (terminal.reason === 'hit' ? ' · 被子弹打中' : terminal.reason === 'caught' ? ' · 被抓住' : ''),
+    };
+  }
+  const collected = state.collectedIds.size;
+  const target = DOC.project.rules.goal.targetScore;
+  return {
+    title: terminal.reason === 'win' ? '通关！' : '失败',
+    line: '得分 ' + state.score + ' / ' + target + ' · 收下 ' + collected + ' 个奖励 · 用时 ' + seconds + ' 秒' +
+      (terminal.reason === 'caught' ? ' · 被抓住' : terminal.reason === 'timeout' ? ' · 超时' : ''),
+  };
+}
+let resultShown = false;
+function syncResult() {
+  const terminal = state.terminal;
+  if (terminal === null) {
+    if (resultShown) { resultPanel.hidden = true; resultShown = false; }
+    return;
+  }
+  if (resultShown) return;
+  const summary = resultSummary();
+  const isWin = WIN_REASONS.indexOf(terminal.reason) >= 0;
+  resultBadge.textContent = isWin ? '🎉' : '💥';
+  resultTitle.textContent = summary.title;
+  resultLine.textContent = summary.line;
+  resultPanel.hidden = false;
+  resultShown = true;
+}
+function dismissResult() { resultPanel.hidden = true; resultShown = true; }
+againButton.addEventListener('click', function () { resultPanel.hidden = true; resultShown = false; resetButton.click(); });
+dismissButton.addEventListener('click', dismissResult);
+
 function frame(now) {
   if (!paused) {
     const delta = lastFrame === null ? 0 : Math.min(0.25, (now - lastFrame) / 1000);
@@ -397,6 +487,7 @@ function frame(now) {
     if (steps === 5) accumulator = 0;
   }
   lastFrame = now;
+  syncResult();
   draw();
   requestAnimationFrame(frame);
 }
@@ -556,6 +647,16 @@ export function renderHtml(options: RenderOptions): string {
     'button:hover{background:#F3F4F6}',
     '#hud{font-variant-numeric:tabular-nums;font-weight:600}',
     '#status{color:#4B5563}',
+    '.result{position:fixed;inset:0;background:rgba(31,41,55,.45);display:flex;align-items:center;justify-content:center;padding:16px}',
+    '.result[hidden]{display:none}',
+    '.result .card{background:#fff;border-radius:16px;padding:22px 26px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);text-align:center}',
+    '.result .card p{margin:6px 0}',
+    '.result #result-badge{font-size:42px;line-height:1;margin:0 0 6px}',
+    '.result h2{font-size:20px;margin:0 0 6px}',
+    '.result #result-line{color:#4B5563;font-size:14px}',
+    '.result .row{display:flex;gap:10px;justify-content:center;margin-top:16px}',
+    '.result button{font-size:14px;padding:9px 16px;border-radius:9px;border:1px solid #D1D5DB;background:#fff;cursor:pointer}',
+    '.result #again{background:#2563EB;border-color:#2563EB;color:#fff}',
   ].join('');
   return [
     '<!DOCTYPE html>',
@@ -571,6 +672,17 @@ export function renderHtml(options: RenderOptions): string {
     '<button id="start" type="button">开始/继续</button>',
     '<button id="reset" type="button">重来</button>',
     '<button id="sound" type="button">音效：开</button>',
+    '<div id="result" class="result" hidden>',
+    '  <div class="card">',
+    '    <p id="result-badge"></p>',
+    '    <h2 id="result-title"></h2>',
+    '    <p id="result-line"></p>',
+    '    <div class="row">',
+    '      <button id="again" type="button">再玩一次</button>',
+    '      <button id="dismiss" type="button">看看画面</button>',
+    '    </div>',
+    '  </div>',
+    '</div>',
     '<p>方向键或 WASD 移动；失去焦点会自动暂停。本文件是单文件、离线可玩，不含任何外部请求。</p>',
     '</main>',
     `<script>const canvasElement=document.getElementById('play-canvas');const hud=document.getElementById('hud');const status=document.getElementById('status');const startButton=document.getElementById('start');const resetButton=document.getElementById('reset');\n${script}</script>`,

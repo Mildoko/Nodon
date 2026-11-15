@@ -22,6 +22,8 @@ export interface PlayerApi {
   reset(): void;
   constants(): { STEP: number; kinds: string[] };
   integrity(): string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly nodes: Record<string, any>;
   sound(): boolean;
   variants(): { variantId: string; name: string; accessories: string[] }[];
   drawPreview(themeId: string, kind: string, x: number, y: number, radius: number, variantId?: string): void;
@@ -80,13 +82,19 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
       click: () => { for (const handler of own) handler({}); },
     };
   };
-  const nodes: Record<string, unknown> = {
+  const nodes: Record<string, any> = {
     'play-canvas': canvas,
     hud: { textContent: '' },
     status: { textContent: '' },
     start: button(),
     reset: button(),
     sound: button(),
+    result: { hidden: true, textContent: '', addEventListener: () => {}, style: {} },
+    'result-badge': { hidden: true, textContent: '', addEventListener: () => {} },
+    'result-title': { hidden: true, textContent: '', addEventListener: () => {} },
+    'result-line': { hidden: true, textContent: '', addEventListener: () => {} },
+    again: button(),
+    dismiss: button(),
   };
   let frameCallback: ((now: number) => void) | null = null;
   const sandbox: Record<string, unknown> = {
@@ -110,6 +118,7 @@ export function loadPlayer(html: string, options: { readonly context?: object } 
   assert.ok(raw, 'window.__m0 未暴露');
   const fire = (type: string, event: unknown): void => { for (const handler of handlers.get(type) ?? []) handler(event); };
   return {
+    nodes: nodes as Record<string, { hidden?: boolean; textContent?: string; click?: () => void }>,
     runScript: (segments) => plain((raw.runScript as unknown as (s: readonly Segment[]) => { events: unknown[]; state: Record<string, unknown> })(segments)),
     snapshot: () => plain((raw.snapshot as unknown as () => Record<string, unknown>)()),
     held: () => plain((raw.held as unknown as () => { x: number; y: number })()),
