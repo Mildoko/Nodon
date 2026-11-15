@@ -108,19 +108,18 @@ npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 86
 
 相机：`ZOOM = 2`，跟随玩家并夹在世界边界内；**只影响绘制**，`stepRun` 与事件序列一字未改（L3-03 断言）。
 
-## T7 · 守卫开枪（）
+## T7 · 守卫开枪（`survive-shooter@1`）
 
 在生存族上加第三版玩法：守卫会朝玩家发射子弹。
 
-| | survive@1 | **survive-shooter@1** |
+| | `survive@1` | `survive-shooter@1` |
 |---|---|---|
-| 规则形状 |  |  |
+| 规则形状 | `{survive, guards}` | `{survive, guards, bullets:{speed,radius,intervalTicks,maxAlive,leadTicks}}` |
 | 威胁 | 只有接触 | 接触 + 子弹 |
-| 失败 | caught | caught / **hit** |
-| 配方 | 2 | 2（ / ） |
+| 失败 | `caught` | `caught` / **`hit`** |
+| 配方 | 2 个 | 2 个（`RCP-SHOOTER` / `RCP-SHOOTER-HARD`） |
 
-确定性设计：发射时刻 = ，瞄准点 = 玩家当前位置（ 时按速度预判），
-子弹用**线段-圆**判定（600 px/s 也不穿透）。无随机、无墙钟。
+确定性设计：发射时刻 = `(tick − 守卫序号×stagger) % intervalTicks === 0`，瞄准点 = 玩家当前位置（`leadTicks>0` 时按速度预判），子弹用**线段-圆**判定（600 px/s 也不穿透）。无随机、无墙钟。
 
 ## 未覆盖 / 已知限制
 
