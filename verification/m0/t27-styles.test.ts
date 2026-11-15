@@ -18,7 +18,8 @@ import { parseBrief } from '../../src/m0/brief.js';
 import { select } from '../../src/m0/select.js';
 import { materialize } from '../../src/m0/materialize.js';
 import { buildBrowserBundle } from '../../src/m0/bundle.js';
-import { preparePlayableRun, renderHtml } from '../../src/m0/render.js';
+import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../src/m0/render.js';
+import { buildPenStrokes, kidStrokePaths, penStrokeCount, simplifyStroke } from '../../src/m0/strokestyle.js';
 import { applyChipEditsSafe, intentChips } from '../../src/m1/intent-view.js';
 import { loadPlayer } from './harness.js';
 import type { Document } from '../../src/domain/index.js';
@@ -155,4 +156,53 @@ test('T27-05 风格不能破坏玩法：换风格后事件序列完全一致', (
     const styled = trace({ ...base, artStyle: style } as ReturnType<typeof parseBrief>);
     assert.deepEqual(styled, plain, `${style}: 换画风不能改动玩法事件`);
   }
+});
+
+test('T27-06 孩子的笔迹成为画风：笔画被按风格重新落笔，而不是压成贴花格子', () => {
+  const art = loadEmbeddedArt();
+  const paths = kidStrokePaths(art);
+  assert.ok(paths.length > 0, '素材包里必须有孩子画的笔画');
+
+  // 简化必须真的减少点数，且是确定的
+  const simplified = simplifyStroke(paths[0]!.points, 0.6);
+  assert.ok(simplified.length < paths[0]!.points.length, 'RDP 应当减少点数');
+  assert.deepEqual(simplifyStroke(paths[0]!.points, 0.6), simplified, '简化必须可复现');
+
+  // 每种风格的笔触段数量不同（涂鸦粗、速写描两遍）
+  const counts = Object.fromEntries((['doodle', 'line', 'ink', 'sketch'] as const)
+    .map(style => [style, penStrokeCount(buildPenStrokes(art, style))]));
+  assert.ok(counts['doodle']! > counts['line']!, `涂鸦(${counts['doodle']}) 应当比简笔(${counts['line']}) 段更多`);
+  assert.ok(counts['sketch']! > counts['ink']!, `速写(${counts['sketch']}) 描两遍，应当比钢笔(${counts['ink']}) 段更多`);
+
+  // 内联进产物：笔触是数字段，不是位图
+  const brief = { ...parseBrief('用钢笔画个收集游戏') } as ReturnType<typeof parseBrief>;
+  const document = materialize(catalogue, brief, select(catalogue, brief)).document;
+  const html = htmlOf(document);
+  assert.equal(html.includes('const PEN_STROKES = ['), true, '钢笔画风必须内联孩子笔迹的笔触');
+  assert.equal(html.includes('function drawPenOverlay'), true, '必须有笔迹叠加的绘制函数');
+  assert.equal(/data:image\//.test(html), false);
+  // 方块像素风格不内联笔触（保持默认产物不变）
+  const plain = htmlOf(materialize(catalogue, parseBrief('做一个收集游戏'), select(catalogue, parseBrief('做一个收集游戏'))).document);
+  assert.equal(plain.includes('const PEN_STROKES = null'), true, '像素风不该内联笔触');
+});
+
+test('T27-07 笔迹叠加真的在画：钢笔画风的玩家每帧都在描孩子的线', () => {
+  const brief = { ...parseBrief('用钢笔画个收集游戏') } as ReturnType<typeof parseBrief>;
+  const document = materialize(catalogue, brief, select(catalogue, brief)).document;
+  const counts: Record<string, number> = {};
+  const store: Record<string | symbol, unknown> = {};
+  const player = loadPlayer(htmlOf(document), {
+    context: new Proxy(store, {
+      get: (target, property) => {
+        if (property in target) return target[property];
+        return () => { const key = String(property); counts[key] = (counts[key] ?? 0) + 1; };
+      },
+      set: (target, property, value) => { target[property] = value; return true; },
+    }),
+  });
+  player.start();
+  player.frame()?.(16);
+  for (const key of Object.keys(counts)) delete counts[key];
+  player.frame()?.(32);
+  assert.ok((counts['stroke'] ?? 0) > 50, `笔画应当被逐段描出来，实际 stroke ${counts['stroke'] ?? 0} 次`);
 });

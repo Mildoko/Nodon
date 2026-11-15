@@ -11,6 +11,7 @@ import { loadThemePalettes, type ThemePalette } from './catalogue.js';
 import { loadAssetRegistry, paletteFor, packById, type ArtPack } from './asset.js';
 import { buildBrowserBundle } from './bundle.js';
 import { buildDecal, type Decal } from './decal.js';
+import { buildPenStrokes, penStrokeCount, type PenStyle, type PenStroke } from './strokestyle.js';
 
 /** 内联进 HTML 的素材视图：只带默认包，减少体积。 */
 export interface EmbeddedArt {
@@ -63,6 +64,7 @@ const PLAYER_SCRIPT = (
   palettes: readonly ThemePalette[],
   art: EmbeddedArt,
   decal: Decal | null,
+  penStrokes: readonly PenStroke[] | null,
 ): string => `
 const canvasElement = document.getElementById('play-canvas');
 const hud = document.getElementById('hud');
@@ -382,6 +384,8 @@ function playEventSound(event) {
 const ART = ${JSON.stringify(art)};
 // 方块贴花：孩子笔画的 12×12 整数网格（没有孩子画过时为 null）
 const DECAL = ${JSON.stringify(decal)};
+// 孩子的笔迹：按当前画风烘好的笔触段（没有孩子画过 / 方块像素风格时为 null）
+const PEN_STROKES = ${JSON.stringify(penStrokes)};
 const ART_COLORS = ${'{'}...(ART.palette || ${'{}'})${'}'};
 const ART_SCALE = ART.entityScale || {};
 
@@ -598,6 +602,39 @@ function drawSurface(ctx, x, y, w, h, baseColor, salt) {
     ctx.lineTo(x + w - 4, y + 4 + offset);
     ctx.stroke();
   }
+}
+
+/**
+ * 把孩子的笔迹按当前画风画在角色身上。
+ *
+ * 这是"孩子的涂鸦成为画风"的落点：不是把他们的画压成 12×12 贴花，
+ * 而是把**原始的笔画**按风格重新落笔（涂鸦粗、钢笔细、速写描两遍）。
+ * 笔触段是构建期算好的定点数，播放器只负责 moveTo/lineTo，所以仍然可复现。
+ */
+function drawPenOverlay(ctx, x, y, radius, alpha) {
+  if (PEN_STROKES === null || PEN_STROKES === undefined || PEN_STROKES.length === 0) return false;
+  const scale = ART_SCALE.player || 1.5;
+  const size = radius * 2 * scale;
+  const unit = size / 100;
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(unit, unit);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = alpha;
+  for (const stroke of PEN_STROKES) {
+    ctx.strokeStyle = ART_COLORS[stroke.fill] || COLORS_ART[stroke.fill] || PEN.ink;
+    for (const segment of stroke.segments) {
+      ctx.lineWidth = (segment.w1 + segment.w2) / 2;
+      ctx.beginPath();
+      ctx.moveTo(segment.x1, segment.y1);
+      ctx.lineTo(segment.x2, segment.y2);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  return true;
 }
 
 function drawArt(ctx, kind, x, y, radius, entityId, flipped, variantId, extraParts) {
@@ -1455,6 +1492,10 @@ function draw() {
       const drawn = (kind === 'player' || ART_STYLE !== 'blocky-pixel')
         ? drawArt(ctx, kind, point.x, point.y, drawRadius, entity.id, flipped || flippedGuard)
         : drawBlocky(ctx, kind, point.x, point.y, drawRadius, entity.id, flipped || flippedGuard);
+      // 非像素风格：把孩子画的笔画按当前画风重新落笔（"他们的笔迹就是画风"）
+      if (kind === 'player' && ART_STYLE !== 'blocky-pixel') {
+        drawPenOverlay(ctx, point.x, point.y, drawRadius, ART_STYLE === 'line' ? 0.85 : ART_STYLE === 'ink' ? 0.8 : 0.55);
+      }
       if (!drawn) {
         ctx.fillStyle = '#999999';
         ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, TAU); ctx.fill();
@@ -2045,7 +2086,12 @@ export function renderHtml(options: RenderOptions): string {
   const art = options.art ?? loadEmbeddedArt();
   // 贴花：把孩子的笔画烘成 12×12 的整数网格（纯数字，不是位图），进播放器后只画 fillRect
   const decal = options.decal === undefined ? buildDecal(art) : options.decal;
-  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical, palettes, art, decal)}\n})();`;
+  // 孩子笔迹 → 当前画风的笔触（只烘这一种，体积 ∝ 一种风格）
+  const artStyle = document.project.presentation.artStyle;
+  const penStrokes = (artStyle === 'doodle' || artStyle === 'line' || artStyle === 'ink' || artStyle === 'sketch')
+    ? buildPenStrokes(art, artStyle as PenStyle)
+    : null;
+  const script = `(function(){\n'use strict';\n${bundle.script}\n${PLAYER_SCRIPT(document, playable.initial, canonical, palettes, art, decal, penStrokes)}\n})();`;
   if (/https?:\/\//.test(script)) throw new Error('E_HTML_EXTERNAL_URL');
   const style = [
     ':root{color-scheme:light}',
