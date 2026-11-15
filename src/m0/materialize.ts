@@ -455,6 +455,7 @@ export function materializeDefense(
   const rules: DefenseRules = {
     defend: {
       ...baseRules.defend,
+      ...(brief.waves === undefined ? {} : { waves: Math.max(1, Math.min(20, Math.round(brief.waves))) }),
       ...(brief.speed === undefined ? {} : { enemySpeed: Math.max(40, Math.min(200, Math.round(brief.speed / 10) * 10)) }),
     },
   };

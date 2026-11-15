@@ -190,6 +190,40 @@ npm run m0:demo -- "想冒险拿高分，不要限时" out/risk.html   → 43 86
 
 `L3-03` 同步改为断言"缩放按玩法定 + 死区存在"，不再是写死的 `ZOOM = 2`。
 
+## M1 · 接上模型 phase（P03 §8）
+
+在此之前，"听懂一句话"是我写的规则解析器（只认冻结句式）。M1 把它换成模型，但**仍然不让模型碰作品**。
+
+```
+一句话 ──► 模型（一次 phase，只输出意图 JSON）
+              │  严格 schema 校验 + 语义一致性检查（不合格直接拒，不修补）
+              ▼
+        interpretedBrief ──► select（硬过滤/soft 手算）──► materialize ──► 真跑校验 ──► 单文件游戏
+```
+
+| 边界 | 实现 |
+|---|---|
+| 模型输出不可信 | Ajv `additionalProperties:false` + 值域 + 自相矛盾检测（`T12-01/02`） |
+| 模型只决定"要什么" | 坐标/数量补足/布局/配方选择全在程序（`T12-03`） |
+| 模型说不支持就照做 | `unsupported` 直传，不替它换玩法（`T12-05`） |
+| 模型要澄清就澄清 | 不静默生成（`T12-06`） |
+| 不引入不确定性 | 同意图两次运行字节一致（`T12-07`） |
+| 作者显式值优先 | 说"五波"→ `waves:5` 落进文档（`T12-09`） |
+
+命令：
+
+```bash
+export NODON_MODEL_BASE_URL=... NODON_MODEL_API_KEY=... NODON_MODEL_ID=deepseek/deepseek-v4.1-flash
+npm run m1:demo -- "放几个炮塔守住，敌人来五波" out/defense.html
+```
+
+真实调用验证（DeepSeek V4.1 Flash，3 句）：
+- `想做一个猫追老鼠的游戏，别太难，30秒内完成` → `{"mode":"survive","timerLimit":30,"softTags":["relaxed","dodge"]}` → RCP-SURVIVE，30 秒
+- `放几个炮塔守住，敌人来五波` → `{"mode":"defense","waves":5}` → RCP-DEFENSE，波数 5
+- `跳平台跑到终点，越难越好` → `{"mode":"parkour"}` → RCP-PARKOUR
+
+**模型侧的一个坑**：该模型带 reasoning，`max_tokens: 400` 会把预算全花在思考上、`content` 返回空串；改为 1200 后稳定。
+
 ## 未覆盖 / 已知限制
 
 0. **配方目录的来源分层**：53 条用例中 **39 条来自 P03 原文**（`spec: true`），**14 条是作者从 P03 的覆盖清单推导**（`spec: false`，逐条标注）。"53/53 通过"= 与本仓库 catalogue 一致，不等于与 P03 逐字一致。

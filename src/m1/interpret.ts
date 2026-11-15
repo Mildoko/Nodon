@@ -1,0 +1,137 @@
+/**
+ * M1：把「一句话」交给模型解析成结构化意图，再交回既有的 select / materialize。
+ *
+ * 边界（与 vault 的合同一致）：
+ * - 模型不可信：输出必须通过 schema 校验；不合法就报错，不修补
+ * - 模型只决定"要什么"，不决定"怎么实现"：配方选择、数量补足、布局、校验全部还在程序侧
+ * - 模型可以拒答（unsupported / clarify），程序照做
+ * - 传输层可替换：测试用 stub，线上用 Command Code provider；两者同一份协议
+ */
+import type { Brief, SoftTag } from '../m0/brief.js';
+import { ModelBriefError, parseModelBrief, promptContract, type ModelBrief } from './brief-protocol.js';
+
+export type Transport = (request: { readonly system: string; readonly user: string }) => Promise<string>;
+
+export interface InterpretResult {
+  readonly brief: Brief;
+  readonly model: ModelBrief;
+  readonly raw: string;
+}
+
+/** 模型输出 → 既有 Brief（补全程序侧必填字段；不覆盖模型显式给出的值）。 */
+export function toBrief(model: ModelBrief, text: string): Brief {
+  const softTags = (model.softTags ?? []) as SoftTag[];
+  const counts = {
+    ...(model.counts?.guard === undefined ? {} : { guard: model.counts.guard }),
+    ...(model.counts?.normal === undefined ? {} : { normal: model.counts.normal }),
+    ...(model.counts?.high === undefined ? {} : { high: model.counts.high }),
+  };
+  const primaryExperience = softTags.includes('adventure') ? 'adventure'
+    : softTags.includes('dodge') ? 'dodge'
+      : softTags.includes('relaxed') ? 'relaxed'
+        : undefined;
+  return {
+    text,
+    authorized: true,
+    mode: model.mode,
+    // 生存族只认 seconds；模型常把"30 秒"写进 timerLimit，这里做一次显式归一
+    surviveSeconds: model.seconds
+      ?? ((model.mode === 'survive' || model.mode === 'shooter') ? model.timerLimit : undefined),
+    waves: model.waves,
+    ...(model.goal === undefined ? {} : { goal: model.goal }),
+    ...(model.normalValue === undefined ? {} : { normalValue: model.normalValue }),
+    ...(model.highValue === undefined ? {} : { highValue: model.highValue }),
+    ...(model.speed === undefined ? {} : { speed: model.speed }),
+    ...(model.detectRadius === undefined ? {} : { detectRadius: model.detectRadius }),
+    ...(model.timerEnabled === undefined ? {} : { timerEnabled: model.timerEnabled }),
+    ...(model.timerLimit === undefined ? {} : { timerLimit: model.timerLimit }),
+    counts,
+    requiresGuard: counts.guard !== undefined && counts.guard > 0,
+    positions: [],
+    swaps: [],
+    ...(model.presentation?.themeId === undefined
+      ? {}
+      : { presentation: { themeId: model.presentation.themeId, playerSkinId: 'snack_player_01' as const } }),
+    softTags,
+    ...(primaryExperience === undefined ? {} : { primaryExperience }),
+    gentlePressure: false,
+    lowInformation: false,
+    degreeOnly: false,
+    requiredActiveKinds: [],
+    forbiddenKinds: [],
+    minCounts: {},
+    mechanisms: { required: [], forbidden: [], optional: [], descriptive: [] },
+    ambiguities: [],
+    ...(model.unsupported === undefined ? {} : { unsupported: model.unsupported }),
+    ...(model.clarify === undefined ? {} : { clarify: 'model_clarify' }),
+  };
+}
+
+export function buildRequest(text: string): { system: string; user: string } {
+  return { system: promptContract(), user: `作者的需求：${text}` };
+}
+
+/** 一次 phase：调用传输层 → 校验 → 转 Brief。任何一步失败都抛错，不降级猜测。 */
+export async function interpret(transport: Transport, text: string): Promise<InterpretResult> {
+  const raw = await transport(buildRequest(text));
+  const model = parseModelBrief(raw);
+  const brief = toBrief(model, text);
+  if (model.clarify !== undefined) {
+    return { brief: { ...brief, ambiguities: ['model_clarify'] }, model, raw };
+  }
+  return { brief, model, raw };
+}
+
+/** 离线传输层：按输入文本查表，用于测试与无网络环境。 */
+export function stubTransport(table: Readonly<Record<string, string>>): Transport {
+  return async request => {
+    const text = request.user.replace(/^作者的需求：/, '').trim();
+    const reply = table[text];
+    if (reply === undefined) throw new ModelBriefError('E_STUB_MISS', text);
+    return reply;
+  };
+}
+
+/** 线上传输层：OpenAI 兼容的 chat completions（默认指向 Command Code provider）。 */
+export function httpTransport(options: {
+  readonly baseUrl?: string; readonly apiKey?: string; readonly model?: string;
+  readonly fetchImpl?: typeof fetch; readonly timeoutMs?: number;
+}): Transport {
+  const baseUrl = (options.baseUrl ?? process.env.NODON_MODEL_BASE_URL ?? '').replace(/\/$/, '');
+  const apiKey = options.apiKey ?? process.env.NODON_MODEL_API_KEY ?? '';
+  const model = options.model ?? process.env.NODON_MODEL_ID ?? '';
+  const doFetch = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 45_000;
+  if (baseUrl === '' || apiKey === '' || model === '') {
+    throw new ModelBriefError('E_MODEL_ENV', '需要 NODON_MODEL_BASE_URL / NODON_MODEL_API_KEY / NODON_MODEL_ID');
+  }
+  return async request => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await doFetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          stream: false,
+          // 该模型会先输出 reasoning_content；预算太小会导致 content 为空
+          max_tokens: 1200,
+          messages: [
+            { role: 'system', content: request.system },
+            { role: 'user', content: request.user },
+          ],
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new ModelBriefError('E_MODEL_HTTP', String(response.status));
+      const payload = await response.json() as { choices?: { message?: { content?: string } }[] };
+      const content = payload.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || content.length === 0) throw new ModelBriefError('E_MODEL_EMPTY');
+      return content;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}

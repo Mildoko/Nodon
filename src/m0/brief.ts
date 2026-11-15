@@ -20,6 +20,8 @@ export interface Brief {
   readonly mode: 'collect' | 'survive' | 'shooter' | 'parkour' | 'defense' | 'unknown';
   /** survive 模式的"活够多少秒" */
   readonly surviveSeconds: number | undefined;
+  /** 守卫战：作者明确要求的波数 */
+  readonly waves: number | undefined;
   readonly goal?: number;
   readonly normalValue?: number;
   readonly highValue?: number;
@@ -511,6 +513,7 @@ function countOf(kind: '守卫' | '普通' | '特别', ambiguity: string): numbe
   return {
     text, authorized, mode,
     surviveSeconds,
+    waves: undefined,
     ...(goal === null ? {} : { goal }),
     ...(normalValue === null ? {} : { normalValue }),
     ...(highValue === null ? {} : { highValue }),
