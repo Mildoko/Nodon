@@ -1,6 +1,6 @@
 {
   "version": "nodon-curriculum@1",
-  "note": "一个学期 = 若干单元，每个单元 2–3 节课（每节 40 分钟）。每节课对应真实的课程步骤 id；任务单可单独打印。",
+  "note": "一个学期 = 若干单元，每个单元 2–3 节课（每节 40 分钟）。每节课对应真实的课程步骤 id；任务单可单独打印。 trains=这节课练到的玩法能力（config/skills.json 的 id）；aiPoints=这节课真实用到的 AI 素养点（config/ai-lessons.json 的 id）。两者都由「学生实际做了什么」决定，不是宣传栏。",
   "units": [
     {
       "unit": {
@@ -21,7 +21,19 @@
           "AI-07",
           "AI-08"
         ],
-        "assessment": "结业卡（三题全程序判定）+ 任务单 3 份；短码只做抄写校对，不防伪造。"
+        "assessment": "结业卡（三题全程序判定）+ 任务单 3 份；短码只做抄写校对，不防伪造。",
+        "trains": [
+          "count-sum",
+          "prime",
+          "word"
+        ],
+        "aiPoints": [
+          "AI-01",
+          "AI-02",
+          "AI-03",
+          "AI-07",
+          "AI-08"
+        ]
       },
       "lessons": [
         {
@@ -105,6 +117,14 @@
                 "教师签收"
               ]
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-01",
+            "AI-02",
+            "AI-07"
           ]
         },
         {
@@ -170,6 +190,13 @@
               "prompt": "写一个你会一直做的检查动作。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-02",
+            "AI-07"
           ]
         },
         {
@@ -245,6 +272,14 @@
                 "教师签收"
               ]
             }
+          ],
+          "trains": [
+            "word",
+            "prime"
+          ],
+          "aiPoints": [
+            "AI-03",
+            "AI-08"
           ]
         }
       ]
@@ -262,7 +297,18 @@
           "AI-06",
           "AI-08"
         ],
-        "assessment": "任务单 3 份；这一单元不结业，结业卡在单元一结束时发放。"
+        "assessment": "任务单 3 份；这一单元不结业，结业卡在单元一结束时发放。",
+        "trains": [
+          "push-space",
+          "route",
+          "step-order",
+          "word"
+        ],
+        "aiPoints": [
+          "AI-05",
+          "AI-06",
+          "AI-08"
+        ]
       },
       "lessons": [
         {
@@ -320,6 +366,12 @@
               "prompt": "「同一套规则，不同的 ______，就会出不同的 ______。」",
               "lines": 2
             }
+          ],
+          "trains": [
+            "word"
+          ],
+          "aiPoints": [
+            "AI-08"
           ]
         },
         {
@@ -377,6 +429,12 @@
               "prompt": "如果能改一条规则，你想改哪条？",
               "lines": 3
             }
+          ],
+          "trains": [
+            "step-order"
+          ],
+          "aiPoints": [
+            "AI-05"
           ]
         },
         {
@@ -438,6 +496,14 @@
               "prompt": "写一句「做什么 + 一个具体参数」，回家再试一次。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "route",
+            "push-space"
+          ],
+          "aiPoints": [
+            "AI-05",
+            "AI-06"
           ]
         }
       ]
@@ -454,7 +520,15 @@
         "coverage": [
           "AI-03"
         ],
-        "assessment": "任务单 2 份；观察点在看板上画的那一笔能否在游戏里被找到。"
+        "assessment": "任务单 2 份；观察点在看板上画的那一笔能否在游戏里被找到。",
+        "trains": [
+          "push-space",
+          "style"
+        ],
+        "aiPoints": [
+          "AI-03",
+          "AI-04"
+        ]
       },
       "lessons": [
         {
@@ -516,6 +590,12 @@
               "prompt": "为什么？（写具体的：线条、颜色、质感）",
               "lines": 3
             }
+          ],
+          "trains": [
+            "style"
+          ],
+          "aiPoints": [
+            "AI-04"
           ]
         },
         {
@@ -573,6 +653,13 @@
               "prompt": "用自己的话说说：为什么程序生成比贴图片更好？",
               "lines": 3
             }
+          ],
+          "trains": [
+            "style",
+            "push-space"
+          ],
+          "aiPoints": [
+            "AI-03"
           ]
         }
       ]
@@ -590,7 +677,17 @@
           "AI-01",
           "AI-06"
         ],
-        "assessment": "任务单 2 份；重点看学生能否分清「做不到」与「没有这一关」两种拒绝。"
+        "assessment": "任务单 2 份；重点看学生能否分清「做不到」与「没有这一关」两种拒绝。",
+        "trains": [
+          "count-sum",
+          "push-space"
+        ],
+        "aiPoints": [
+          "AI-02",
+          "AI-03",
+          "AI-04",
+          "AI-06"
+        ]
       },
       "lessons": [
         {
@@ -648,6 +745,13 @@
               "prompt": "写一句「做什么 + 一个具体参数」。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "push-space"
+          ],
+          "aiPoints": [
+            "AI-02",
+            "AI-06"
           ]
         },
         {
@@ -705,6 +809,13 @@
               "prompt": "写一句具体的想法。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-03",
+            "AI-04"
           ]
         }
       ]
@@ -722,7 +833,16 @@
           "AI-03",
           "AI-04"
         ],
-        "assessment": "任务单 2 份；观察点在同桌能否凭三句话复述出玩法与参数。"
+        "assessment": "任务单 2 份；观察点在同桌能否凭三句话复述出玩法与参数。",
+        "trains": [
+          "count-sum"
+        ],
+        "aiPoints": [
+          "AI-01",
+          "AI-04",
+          "AI-05",
+          "AI-07"
+        ]
       },
       "lessons": [
         {
@@ -785,6 +905,13 @@
               "prompt": "如果要再改一处，你会改什么？为什么？",
               "lines": 3
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-01",
+            "AI-05"
           ]
         },
         {
@@ -842,6 +969,13 @@
               "prompt": "用你自己的话说。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-04",
+            "AI-07"
           ]
         }
       ]
@@ -859,7 +993,15 @@
           "AI-07",
           "AI-08"
         ],
-        "assessment": "任务单 2 份；观察点在「教完对方能不能独立做出来」。"
+        "assessment": "任务单 2 份；观察点在「教完对方能不能独立做出来」。",
+        "trains": [
+          "count-sum",
+          "step-order"
+        ],
+        "aiPoints": [
+          "AI-04",
+          "AI-08"
+        ]
       },
       "lessons": [
         {
@@ -917,6 +1059,12 @@
               "prompt": "用你自己的话解释。",
               "lines": 3
             }
+          ],
+          "trains": [
+            "count-sum"
+          ],
+          "aiPoints": [
+            "AI-04"
           ]
         },
         {
@@ -974,6 +1122,12 @@
               "prompt": "写三条。",
               "lines": 4
             }
+          ],
+          "trains": [
+            "step-order"
+          ],
+          "aiPoints": [
+            "AI-08"
           ]
         }
       ]

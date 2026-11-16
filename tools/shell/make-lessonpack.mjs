@@ -19,6 +19,16 @@ const curriculum = JSON.parse(readFileSync('config/curriculum.json', 'utf8'));
 const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
 const { buildSchedule, lessonsFromCurriculum } = await import('../../dist-m0/src/m1/schedule.js');
+const { buildCoverage, coverageLine, unitCoverage } = await import('../../dist-m0/src/m1/coverage.js');
+const skillBook = JSON.parse(readFileSync('config/skills.json', 'utf8'));
+const skillById = new Map(skillBook.skills.map(skill => [skill.id, skill]));
+/** 玩法能力矩阵与 AI 素养矩阵分开建：它们是两条轴，混在一张表里会看不清 */
+const skillMatrix = buildCoverage(curriculum.units, skillBook.skills.map(skill => skill.id), 'trains');
+const aiMatrix = buildCoverage(curriculum.units, aiLessons.map(lesson => lesson.id), 'aiPoints');
+if (skillMatrix.unknownIds.length > 0 || aiMatrix.unknownIds.length > 0) {
+  console.error('课程里标了不存在的能力：', [...skillMatrix.unknownIds, ...aiMatrix.unknownIds].join('、'));
+  process.exit(1);
+}
 const scheduleConfig = JSON.parse(readFileSync('config/schedule.json', 'utf8'));
 const schedule = buildSchedule(scheduleConfig, lessonsFromCurriculum(curriculum));
 if (schedule.problems.length > 0) {
@@ -170,6 +180,10 @@ curriculum.units.forEach((entry, unitIndex) => {
     <span><b>时长</b> ${lesson.duration} 分钟</span>
   </div>
   <div class="goal"><b>这节课的目标</b>：${lesson.goal}</div>
+  <div class="meta">
+    <span><b>练什么</b> ${(lesson.trains ?? []).map(id => skillById.get(id)?.line ?? id).join('　') || '（不练玩法能力：这节课练的是 AI 素养）'}</span>
+    <span><b>AI 素养点</b> ${(lesson.aiPoints ?? []).map(id => id).join(' ') || '—'}</span>
+  </div>
 
   <div class="toolbar">
     <button type="button" onclick="window.print()">打印任务单</button>
@@ -202,6 +216,7 @@ curriculum.units.forEach((entry, unitIndex) => {
     <td><b><a href="${lessonFile(unitIndex, lessonIndex)}">${lesson.title}</a></b>
         <div class="hint">${lesson.goal}</div></td>
     <td>${lesson.duration} 分钟</td>
+    <td class="trains">${(lesson.trains ?? []).map(id => skillById.get(id)?.line ?? id).join('<br>') || '—'}</td>
     <td>${lesson.segments.map(segment => segment.courseRef).filter((id, position, all) => all.indexOf(id) === position).join('、')}</td>
     <td>${lesson.worksheet.length} 题 · ${lesson.worksheet.reduce((sum, item) => sum + item.lines, 0)} 行</td>
   </tr>`).join('');
@@ -228,9 +243,16 @@ curriculum.units.forEach((entry, unitIndex) => {
     </div>
     <p class="hint"><b>怎么收作业</b>：${unit.assessment}</p>
   </div>
+  <h2>本单元练什么</h2>
+  <ul class="coverage skills">${unitCoverage(skillMatrix, unit.id).map(id => {
+    const skill = skillById.get(id);
+    return `<li><b>${skill === undefined ? id : skill.name}</b> ${skill === undefined ? '' : '· ' + skill.line}</li>`;
+  }).join('') || '<li>这个单元不练玩法能力（练的是 AI 素养：会说清、会检查、会改）</li>'}</ul>
+  <p class="hint">${coverageLine(skillMatrix, '整学期玩法能力')}</p>
+
   <h2>本单元排课</h2>
   <table class="schedule">
-    <thead><tr><th>节次</th><th>这节课</th><th>时长</th><th>用到的课程步骤</th><th>任务单</th></tr></thead>
+    <thead><tr><th>节次</th><th>这节课</th><th>时长</th><th>练什么</th><th>用到的课程步骤</th><th>任务单</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
   <div class="toolbar"><a class="btn" href="curriculum.html">← 学期总表</a></div>
@@ -270,12 +292,41 @@ const unitCards = curriculum.units.map((entry, unitIndex) => {
   </div>`;
 }).join('');
 
+/** 覆盖矩阵：行=课，列=能力；● = 这节课练到 */
+function matrixTable(matrix, kind) {
+  const label = id => {
+    if (kind === 'trains') return skillById.get(id)?.name ?? id;
+    return id;
+  };
+  const head = matrix.columns.map(id => `<th title="${label(id)}">${label(id)}</th>`).join('');
+  const body = curriculum.units.map(entry => entry.lessons.map((lesson, lessonIndex) => {
+    const row = matrix.rows.find(item => item.lessonId === lesson.id);
+    const cells = matrix.columns.map(id => (row?.hits.includes(id) === true ? '<td class="on">●</td>' : '<td></td>')).join('');
+    return `<tr>
+      <td class="rownum"><a href="${lessonFile(curriculum.units.indexOf(entry), lessonIndex)}">${lesson.title.replace(/^.*?·\s*/, '')}</a></td>
+      ${cells}
+    </tr>`;
+  }).join('')).join('');
+  const totals = matrix.columns.map(id => `<td class="num${(matrix.columnCounts[id] ?? 0) === 0 ? ' gap' : ''}">${matrix.columnCounts[id] ?? 0}</td>`).join('');
+  return `<table class="matrix">
+    <thead><tr><th>这节课</th>${head}</tr></thead>
+    <tbody>${body}<tr class="total"><td>覆盖课次</td>${totals}</tr></tbody>
+  </table>`;
+}
+
 const totalMinutes = curriculum.units.reduce((sum, entry) => sum + entry.lessons.reduce((inner, lesson) => inner + lesson.duration, 0), 0);
 const curriculumHtml = `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 素养 · 学期总表</title>
 <style>${SHARED_CSS}
   .lessonlist{ margin:6px 0 0; padding-left:22px; font-size:13.5px; line-height:1.9; }
+  table.matrix{ border-collapse:collapse; font-size:11px; margin:6px 0 8px; }
+  table.matrix th, table.matrix td{ border:1px solid #C9B79B; padding:2px 4px; text-align:center; }
+  table.matrix th{ background:#F3EAD8; font-weight:600; }
+  table.matrix td.rownum{ text-align:left; white-space:nowrap; font-size:12px; }
+  table.matrix td.on{ color:#166534; font-weight:700; }
+  table.matrix tr.total td{ background:#FFF7E8; font-weight:700; }
+  table.matrix td.gap{ background:#FEE2E2; color:#991B1B; }
 </style></head><body>
 <main>
   <h1>AI 素养 · 学期总表</h1>
@@ -285,6 +336,14 @@ const curriculumHtml = `<!DOCTYPE html>
     <span><b>总时长</b> ${totalMinutes} 分钟（约 ${(totalMinutes / 40).toFixed(0)} 课时）</span>
   </div>
   ${unitCards}
+  <h2>能力覆盖表 · 玩法能力（14 节 × ${skillMatrix.columns.length} 条）</h2>
+  ${matrixTable(skillMatrix, 'trains')}
+  <p class="hint">${coverageLine(skillMatrix, '玩法能力')}。空格不是错误，是设计信息：读到「未覆盖」的条目，就知道下一版该补哪一课。</p>
+
+  <h2>能力覆盖表 · AI 素养点（14 节 × ${aiMatrix.columns.length} 条）</h2>
+  ${matrixTable(aiMatrix, 'aiPoints')}
+  <p class="hint">${coverageLine(aiMatrix, 'AI 素养点')}</p>
+
   <h2>学期周历（每周一节，放假周与考试周跳过）</h2>
   <table class="schedule weeks">
     <thead><tr><th>周次</th><th>日期</th><th>节次</th><th>这节课</th><th>所属单元</th></tr></thead>
