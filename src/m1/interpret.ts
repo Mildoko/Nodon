@@ -8,8 +8,9 @@
  * - 传输层可替换：测试用 stub，线上用 Command Code provider；两者同一份协议
  */
 import type { Brief, SoftTag } from '../m0/brief.js';
-import { ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type DropDetail, type ModelBrief } from './brief-protocol.js';
+import { asksQuestion, ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type DropDetail, type ModelBrief } from './brief-protocol.js';
 
+export { asksQuestion };
 export type Transport = (request: { readonly system: string; readonly user: string }) => Promise<string>;
 
 export interface InterpretResult {

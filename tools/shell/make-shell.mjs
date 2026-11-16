@@ -1249,12 +1249,29 @@ if (applyButton) {
       renderIntent(payload.intent);
       window.open(encodeURI(payload.file), '_blank', 'noopener');
       applyButton.disabled = false;
-      setTimeout(() => window.location.reload(), 1200);
+      finishStep('remix');
     } catch (error) {
       status.textContent = '请求失败：' + error.message;
       applyButton.disabled = false;
     }
   });
+}
+
+/**
+ * 生成/重生成成功后推进课程步。
+ * 关键：**不切走页面、不刷新**——孩子要留在原地读完 AI 的理解与知识卡。
+ * 课程页的进度会在下次切过去时按 courseState 重画。
+ */
+function finishStep(kind) {
+  const wasWaiting = kind === 'generate' ? awaitGenerate : awaitRemix;
+  if (kind === 'generate') awaitGenerate = false; else awaitRemix = false;
+  if (!wasWaiting) return;
+  courseAdvance(kind, true);
+  // courseAdvance 会在 650ms 后重画步骤并清掉反馈，所以这句晚一点再说
+  setTimeout(() => {
+    stepFeedback.textContent = '这一步做完了，可以继续。回「课程」页看下一步。';
+    stepFeedback.className = 'step-feedback on';
+  }, 750);
 }
 
 // 生成
@@ -1285,7 +1302,12 @@ go.addEventListener('click', async () => {
     renderAiCard(payload.aiCard);
     renderAudit(payload.audit);
     window.open(encodeURI(payload.file), '_blank', 'noopener');
-    setTimeout(() => window.location.reload(), 1200);
+    // 请求期间禁用按钮；以前靠刷新把它"解锁"，不刷新就必须显式解锁
+    go.disabled = false;
+    // 以前这里是 window.location.reload()：整页刷新会把刚显示出来的
+    // 「AI 的理解 / AI 知识卡 / 审核挑战」全部冲掉（孩子还没来得及读），
+    // 而且刷新会把 awaitGenerate 重置为 false，课程里"动手生成"那一步永远无法完成。
+    finishStep('generate');
   } catch (error) {
     status.textContent = '请求失败：' + error.message + '（需要用 npm run shell 启动本机服务）';
     go.disabled = false;

@@ -181,6 +181,18 @@ export interface DropDetail {
   readonly value?: unknown;
 }
 
+/**
+ * 这句 clarify 是不是在问孩子？
+ *
+ * 判据故意收紧：必须有问号，或出现"请问/你想/哪一个/要不要/还是"这类疑问标记。
+ * "默认选择收集模式""已按收集处理"这种自我备注一律不算问。
+ */
+export function asksQuestion(text: string): boolean {
+  const value = String(text ?? '');
+  if (/[?？]/.test(value)) return true;
+  return /(请问|请告诉|你想|你要不要|要不要|哪一个|哪一种|哪种|还是选|由你决定|告诉我)/.test(value);
+}
+
 /** 原文里是否明确否定奖励（"不要奖励/不收集"）——只有这种情况 0 才是真实诉求 */
 function rewardsNegated(text: string): boolean {
   return /(不要|没有|不需要|不带|别)[^，。]{0,6}(奖励|收集|道具|果子|糖果)/.test(text);
@@ -243,6 +255,13 @@ export function normalizeModelBrief(input: ModelBrief, text = ''): NormalizedBri
   }
   // 拒答优先：两者同时出现时只留 unsupported
   if (kept.unsupported !== undefined && kept.clarify !== undefined) { delete kept.clarify; drop('clarify', 'conflict', '已经判定不支持，不需要再问'); }
+  // clarify 只有在**真的在问你**时才算澄清。
+  // 小模型常把"我自己决定了"写成 clarify（例如「未指定具体玩法，默认选择收集模式」），
+  // 照着它反问就会把一句本来能做的话变成做不出来——实测 E4B 对常见句式都会这样写。
+  if (typeof kept.clarify === 'string' && kept.clarify !== undefined && !asksQuestion(kept.clarify)) {
+    delete kept.clarify;
+    drop('clarify', 'garbage', '模型只是在备注（它已经自己选了），不是在问你');
+  }
   return { brief: kept as unknown as ModelBrief, dropped, droppedDetails, restated };
 }
 
