@@ -13,7 +13,7 @@ import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
 import { materialize } from '../../dist-m0/src/m0/materialize.js';
 import { buildBrowserBundle } from '../../dist-m0/src/m0/bundle.js';
-import { preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
+import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/src/m0/render.js';
 
 const ROOT = resolve('out');
 const PORT = Number(process.env.NODON_PORT ?? 7788);
@@ -45,6 +45,33 @@ if (transport === null) {
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
 
+/**
+ * 把孩子草稿画作并进这一次生成的素材包（只影响本次响应，不落盘、不改 config）。
+ *
+ * 素材包里的"孩子笔画"就是 kid 槽位的 path 零件，而贴花（12×12 网格）与笔触画风
+ * 都是从这些零件算出来的——所以只要把笔画塞进去，两处都会自动带上。
+ * 这里必须校验：点数/笔数/坐标都限死，否则一个坏请求就能让渲染炸掉。
+ */
+function withDraftDrawing(art, drawing) {
+  if (drawing === null || typeof drawing !== 'object') return art;
+  const rawStrokes = Array.isArray(drawing.strokes) ? drawing.strokes : [];
+  const parts = [];
+  for (const stroke of rawStrokes.slice(0, 60)) {
+    if (stroke === null || typeof stroke !== 'object') continue;
+    const points = (Array.isArray(stroke.points) ? stroke.points : [])
+      .filter(point => Array.isArray(point) && point.length === 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+      .slice(0, 240)
+      .map(point => [Math.max(0, Math.min(100, Number(point[0]))), Math.max(0, Math.min(100, Number(point[1])))]);
+    if (points.length < 2) continue;
+    const width = Math.max(1, Math.min(8, Number(stroke.width ?? 2)));
+    const color = typeof stroke.color === 'string' && stroke.color in art.palette ? stroke.color : 'body';
+    parts.push({ op: 'path', points, width, fill: color });
+  }
+  if (parts.length === 0) return art;
+  const name = String(drawing.name ?? '草稿').slice(0, 20);
+  return { ...art, accessories: { ...art.accessories, 'kid-draft': { slot: 'kid', name, parts } } };
+}
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
 
@@ -58,8 +85,11 @@ const server = createServer(async (request, response) => {
       if (size > 8192) break;
     }
     console.log('[body]', size, JSON.stringify(Buffer.concat(chunks).toString('utf8').slice(0,120)));
+    let body = null;
+    const rawBody = Buffer.concat(chunks).toString('utf8');
+    try { body = JSON.parse(rawBody); } catch { body = null; }
     let text = '';
-    try { text = String(JSON.parse(Buffer.concat(chunks).toString('utf8')).text ?? '').trim(); } catch { /* ignore */ }
+    try { text = String((body && body.text) ?? '').trim(); } catch { /* ignore */ }
     const reply = (code, payload) => { response.writeHead(code, { 'Content-Type': MIME['.json'] }); response.end(JSON.stringify(payload)); };
     if (text === '') return reply(400, { ok: false, error: 'empty' });
     try {
@@ -86,7 +116,8 @@ const server = createServer(async (request, response) => {
       }
       const { document, record } = materialize(catalogue, brief, decision);
       const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
-      const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+      const art = withDraftDrawing(loadEmbeddedArt(), body && body.drawing);
+      const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle), art });
       const slug = 'gen-' + Date.now().toString(36) + '-' + Math.abs(hash(text)).toString(36);
       writeFileSync(join(ROOT, slug + '.html'), html, 'utf8');
       const summary = `${record.recipeId}（${document.runtimeVersion}）`;
@@ -143,7 +174,8 @@ const server = createServer(async (request, response) => {
       }
       const { document, record } = materialize(catalogue, brief, decision);
       const bundle = buildBrowserBundle({ runtimeVersion: document.runtimeVersion });
-      const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle) });
+      const art = withDraftDrawing(loadEmbeddedArt(), payload.drawing);
+      const html = renderHtml({ document, bundle, playable: preparePlayableRun(document, bundle), art });
       const slug = 'remix-' + Date.now().toString(36) + '-' + Math.abs(hash(text + JSON.stringify(edits))).toString(36);
       writeFileSync(join(ROOT, slug + '.html'), html, 'utf8');
       console.log(`[remix] ${text} + ${JSON.stringify(edits)} → ${record.recipeId}`);

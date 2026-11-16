@@ -2,6 +2,7 @@
 // 用法：node tools/shell/make-shell.mjs
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { ISO_SOURCE } from './iso.mjs';
+import { LIBRARY_CLIENT } from './library-client.mjs';
 
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8'));
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
@@ -164,6 +165,24 @@ const html = `<!DOCTYPE html>
     #grad-tasks, #grad-status, .row, .gradcard .hint{ display:none !important; }
     .certificate{ box-shadow:none; margin:0 auto; }
   }
+  .liblist{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-bottom:18px; }
+  .libcard{ border:3px solid #3B2A1A; background:#FFFDF6; padding:10px 12px; box-shadow:0 3px 0 #3B2A1A; }
+  .libcard .libname{ font-weight:700; font-size:14px; display:block; margin-bottom:4px; }
+  .libcard .libmeta{ font-size:12px; color:#5B4636; margin-bottom:8px; word-break:break-all; }
+  .libcard .librow{ display:flex; gap:8px; flex-wrap:wrap; }
+  .libcard button{ font:inherit; font-size:12px; padding:4px 10px; border:2px solid #3B2A1A; background:#fff; cursor:pointer; }
+  .libcard button.primary{ background:var(--grass); }
+  .libcard button.danger{ color:#B91C1C; }
+  .libempty{ font-size:13px; color:#6B7280; }
+  .liblist{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-bottom:18px; }
+  .libcard{ border:3px solid #3B2A1A; background:#FFFDF6; padding:10px 12px; box-shadow:0 3px 0 #3B2A1A; }
+  .libcard .libname{ font-weight:700; font-size:14px; display:block; margin-bottom:4px; }
+  .libcard .libmeta{ font-size:12px; color:#5B4636; margin-bottom:8px; word-break:break-all; }
+  .libcard .librow{ display:flex; gap:8px; flex-wrap:wrap; }
+  .libcard button{ font:inherit; font-size:12px; padding:4px 10px; border:2px solid #3B2A1A; background:#fff; cursor:pointer; }
+  .libcard button.primary{ background:var(--grass); }
+  .libcard button.danger{ color:#B91C1C; }
+  .libempty{ font-size:13px; color:#6B7280; }
   .lesson-tools{ display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
   .lesson-tools button{ font:inherit; font-size:13px; padding:6px 10px; border:3px solid #3B2A1A; background:#FFF; cursor:pointer; }
   .lesson-card{ border:4px solid #3B2A1A; background:#FFFDF6; box-shadow:0 6px 0 #3B2A1A; padding:18px 20px; }
@@ -214,6 +233,7 @@ const html = `<!DOCTYPE html>
   <nav class="tabs">
     <button id="tab-course-btn" class="tab active" type="button">课程（按顺序学）</button>
     <button id="tab-free-btn" class="tab" type="button">自由创作</button>
+    <button id="tab-lib-btn" class="tab" type="button">我的内容</button>
     <a class="tab teacher" href="curriculum.html" target="_blank" rel="noopener">教师排课表 ↗</a>
     <a class="tab teacher" href="verify.html" target="_blank" rel="noopener">核验结业卡 ↗</a>
   </nav>
@@ -275,6 +295,15 @@ const html = `<!DOCTYPE html>
       <span id="course-tip" class="hint"></span>
     </div>
   </section>
+  <section id="tab-lib" hidden>
+    <h2>词表（用过一次的题组，下次直接用）</h2>
+    <div class="liblist" id="lib-words"></div>
+    <h2>关卡（存的是「原句 + 参数」，复用就是按同样输入再生成一次）</h2>
+    <div class="liblist" id="lib-levels"></div>
+    <h2>画作（在画板画的那几笔，可以带进游戏里）</h2>
+    <div class="liblist" id="lib-drawings"></div>
+    <p class="hint" id="lib-note">内容只存在这台设备上（localStorage），不上传、不需要账号。</p>
+  </section>
   <section id="tab-free" hidden>
   <h2>① 学习向（按学科）</h2>
   <div class="grid" id="templates">${templateHtml}</div>
@@ -313,6 +342,8 @@ const html = `<!DOCTYPE html>
     <ul class="ignored" id="ignored"></ul>
     <div class="maker" style="margin-top:10px">
       <button id="apply" type="button">按这些要求重新生成</button>
+      <button id="save-words" type="button">存这份词表</button>
+      <button id="save-level" type="button">存这一关</button>
     </div>
   </div>
   <div class="hint">点模板会把句子填进输入框；点「生成游戏」由本机模型解析 → 程序校验 → 生成单文件游戏。</div>
@@ -333,6 +364,8 @@ const tabs = {
   free: document.getElementById('tab-free'),
   courseBtn: document.getElementById('tab-course-btn'),
   freeBtn: document.getElementById('tab-free-btn'),
+  lib: document.getElementById('tab-lib'),
+  libBtn: document.getElementById('tab-lib-btn'),
 };
 let courseState = loadCourseState();
 let auditAnswered = false;
@@ -423,11 +456,15 @@ function currentStep() {
 function showTab(name) {
   tabs.course.hidden = name !== 'course';
   tabs.free.hidden = name !== 'free';
+  if (tabs.lib) tabs.lib.hidden = name !== 'lib';
   tabs.courseBtn.className = name === 'course' ? 'tab active' : 'tab';
   tabs.freeBtn.className = name === 'free' ? 'tab active' : 'tab';
+  if (tabs.libBtn) tabs.libBtn.className = name === 'lib' ? 'tab active' : 'tab';
+  if (name === 'lib') renderLibrary();
 }
 tabs.courseBtn.addEventListener('click', () => showTab('course'));
 tabs.freeBtn.addEventListener('click', () => showTab('free'));
+if (tabs.libBtn) tabs.libBtn.addEventListener('click', () => showTab('lib'));
 
 const stepTitle = document.getElementById('step-title');
 const stepBody = document.getElementById('step-body');
@@ -963,6 +1000,25 @@ const aiTitle = document.getElementById('ai-title');
 const aiConcept = document.getElementById('ai-concept');
 const aiEvidence = document.getElementById('ai-evidence');
 const aiTask = document.getElementById('ai-task');
+${LIBRARY_CLIENT}
+const saveWordsButton = document.getElementById('save-words');
+const saveLevelButton = document.getElementById('save-level');
+if (saveWordsButton) {
+  saveWordsButton.addEventListener('click', () => {
+    const words = lastGeneration && lastGeneration.words;
+    if (!words || words.length === 0) { showTab('lib'); setLibNote('这一版没有词表。先做一个打字游戏（可以带「用这些词：…」）。'); return; }
+    showTab('lib');
+    libAddWords('', words);
+  });
+}
+if (saveLevelButton) {
+  saveLevelButton.addEventListener('click', () => {
+    if (!lastGeneration || lastGeneration.recipeId === '') { showTab('lib'); setLibNote('还没有可存的关卡：先生成一个。'); return; }
+    showTab('lib');
+    libAddLevel({ text: lastGeneration.text, edits: lastGeneration.edits, recipeId: lastGeneration.recipeId, semanticHash: lastGeneration.semanticHash });
+  });
+}
+
 // ---- 审核挑战：把"AI 会瞎说"变成一关 ----
 const auditBox = document.getElementById('auditbox');
 const auditQuestion = document.getElementById('audit-question');

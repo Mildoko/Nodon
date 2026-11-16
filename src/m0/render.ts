@@ -1336,7 +1336,11 @@ function drawSokobanScene(ctx) {
 let lastPlayerX = -1;
 let lastPlayerY = -1;
 function draw() {
+  // 素材页（draw/preview）复用同一份播放器脚本，但那里没有真正的游戏画布：
+  // 拿不到上下文就安静退出，绝不能抛错——一抛错后面的页面脚本就全不执行了。
+  if (canvasElement === null || canvasElement === undefined || typeof canvasElement.getContext !== 'function') return;
   const ctx = canvasElement.getContext('2d');
+  if (ctx === null || ctx === undefined) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -2144,7 +2148,13 @@ export const PLAYER_ELEMENT_IDS = [
 ] as const;
 /** 素材页用的隐藏占位：让复用播放器脚本的页面也满足"引用即存在" */
 export function hiddenPlayerElements(): string {
-  return PLAYER_ELEMENT_IDS.map(id => `<span id="${id}" hidden></span>`).join('');
+  // play-canvas 必须是真 canvas：播放器脚本首帧就调 getContext，
+  // 用 <span> 占位会直接抛错，把后面所有脚本（含画板自己的逻辑）一起打死。
+  return PLAYER_ELEMENT_IDS
+    .map(id => (id === 'play-canvas'
+      ? `<canvas id="${id}" width="960" height="540" hidden></canvas>`
+      : `<span id="${id}" hidden></span>`))
+    .join('');
 }
 
 /** 玩法族 → 浏览器侧的步进函数名。裁剪后每个包里只有其中一个，所以不能写成三元链。 */

@@ -249,7 +249,13 @@ document.getElementById('export').addEventListener('click', () => {
   if (strokes.length === 0) { uiStatus.textContent = '还没画东西'; return; }
   const drawing = { kind: 'nodon-kid-drawing@1', name, strokes };
   uiOut.value = JSON.stringify(drawing, null, 2);
-  uiStatus.textContent = '已生成 JSON（' + drawing.strokes.length + ' 笔），让大人执行 m0:assets:add';
+  // 同时存一份草稿到本地：主页的「我的内容」可以直接拿它生成游戏（不需要命令行）
+  try {
+    window.localStorage.setItem('nodon.draw.v1', JSON.stringify({ name: name, strokes: strokes, savedAt: Date.now() }));
+    uiStatus.textContent = '已生成 JSON（' + drawing.strokes.length + ' 笔）。也存进本机了：回主页「我的内容」可以直接用它生成游戏。';
+  } catch (error) {
+    uiStatus.textContent = '已生成 JSON（' + drawing.strokes.length + ' 笔），让大人执行 m0:assets:add';
+  }
 });
 document.getElementById('copy').addEventListener('click', async () => {
   if (uiOut.value.length === 0) return;
