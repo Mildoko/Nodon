@@ -5,7 +5,9 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "parkour",
-    "softTags": [],
+    "softTags": [
+      "relaxed"
+    ],
     "presentation": {
       "themeId": "theme_r0_contrast"
     }

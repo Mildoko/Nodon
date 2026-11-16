@@ -5,16 +5,19 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "parkour",
-    "softTags": [],
+    "softTags": [
+      "adventure",
+      "relaxed"
+    ],
     "presentation": {
-      "themeId": "theme_r0_contrast"
+      "themeId": "theme_snack"
     }
   },
   "observation": {
     "schemaValid": true,
-    "actualRuntime": "parkour@1",
+    "reasonCode": "contradiction",
     "fields": {},
-    "clarify": false,
+    "clarify": true,
     "modelRuntime": "parkour"
   }
 }

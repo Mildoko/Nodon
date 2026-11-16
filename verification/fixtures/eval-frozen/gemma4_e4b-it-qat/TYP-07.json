@@ -4,13 +4,19 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "unknown"
+    "mode": "typing",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    },
+    "clarify": "请问打字练习是针对拼音输入还是其他语言的打字练习？"
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "low_information",
+    "reasonCode": "model_clarify",
     "fields": {},
     "clarify": true,
-    "modelRuntime": "unknown"
+    "modelRuntime": "typing",
+    "modelClarify": "请问打字练习是针对拼音输入还是其他语言的打字练习？"
   }
 }

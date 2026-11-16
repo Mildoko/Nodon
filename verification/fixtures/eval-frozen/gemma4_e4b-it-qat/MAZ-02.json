@@ -8,15 +8,13 @@
     "softTags": [],
     "presentation": {
       "themeId": "theme_r0_contrast"
-    },
-    "clarify": "迷宫的终点是否需要特定的触发机制？"
+    }
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "model_clarify",
+    "actualRuntime": "maze@1",
     "fields": {},
-    "clarify": true,
-    "modelRuntime": "maze",
-    "modelClarify": "迷宫的终点是否需要特定的触发机制？"
+    "clarify": false,
+    "modelRuntime": "maze"
   }
 }

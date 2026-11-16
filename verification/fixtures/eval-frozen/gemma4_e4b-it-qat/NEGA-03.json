@@ -7,10 +7,7 @@
     "mode": "breakout",
     "softTags": [
       "relaxed"
-    ],
-    "presentation": {
-      "themeId": "theme_snack"
-    }
+    ]
   },
   "observation": {
     "schemaValid": true,

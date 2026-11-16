@@ -4,13 +4,16 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "unknown"
+    "mode": "typing",
+    "softTags": [
+      "relaxed"
+    ]
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "low_information",
+    "actualRuntime": "typing@1",
     "fields": {},
-    "clarify": true,
-    "modelRuntime": "unknown"
+    "clarify": false,
+    "modelRuntime": "typing"
   }
 }

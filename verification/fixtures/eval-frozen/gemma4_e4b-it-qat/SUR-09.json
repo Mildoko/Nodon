@@ -4,22 +4,13 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "survive",
-    "counts": {
-      "guard": 0
-    },
-    "softTags": [],
-    "presentation": {
-      "themeId": "theme_r0_contrast"
-    },
-    "clarify": "请问您希望这个游戏是生存模式（躲避追击）还是其他模式？"
+    "mode": "survive"
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "model_clarify",
+    "actualRuntime": "survive@1",
     "fields": {},
-    "clarify": true,
-    "modelRuntime": "survive",
-    "modelClarify": "请问您希望这个游戏是生存模式（躲避追击）还是其他模式？"
+    "clarify": false,
+    "modelRuntime": "survive"
   }
 }

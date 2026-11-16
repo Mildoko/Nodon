@@ -5,12 +5,8 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "collect",
-    "timerEnabled": false,
-    "counts": {
-      "guard": 0
-    },
     "softTags": [
-      "rhythm"
+      "high_rewards"
     ],
     "presentation": {
       "themeId": "theme_snack"
@@ -18,9 +14,9 @@
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "contradiction",
+    "actualRuntime": "collect-chase@1",
     "fields": {},
-    "clarify": true,
+    "clarify": false,
     "modelRuntime": "collect"
   }
 }

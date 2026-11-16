@@ -4,13 +4,19 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "unknown"
+    "mode": "jumpcount",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    },
+    "clarify": "请问数轴上的跳跃是基于加法还是除法？"
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "low_information",
+    "reasonCode": "model_clarify",
     "fields": {},
     "clarify": true,
-    "modelRuntime": "unknown"
+    "modelRuntime": "jumpcount",
+    "modelClarify": "请问数轴上的跳跃是基于加法还是除法？"
   }
 }

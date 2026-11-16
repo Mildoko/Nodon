@@ -9,7 +9,7 @@
     "presentation": {
       "themeId": "theme_snack"
     },
-    "clarify": "请问箱子和目标点是固定数量的，还是需要自动生成？"
+    "clarify": "请问箱子和目标点是固定数量还是需要动态生成？"
   },
   "observation": {
     "schemaValid": true,
@@ -17,6 +17,6 @@
     "fields": {},
     "clarify": true,
     "modelRuntime": "sokoban",
-    "modelClarify": "请问箱子和目标点是固定数量的，还是需要自动生成？"
+    "modelClarify": "请问箱子和目标点是固定数量还是需要动态生成？"
   }
 }

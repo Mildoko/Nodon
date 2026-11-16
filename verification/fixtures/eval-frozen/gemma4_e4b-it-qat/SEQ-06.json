@@ -4,13 +4,19 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "unknown"
+    "mode": "sequence",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    },
+    "clarify": "请问是按格子顺序还是按特定方向的序列？"
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "low_information",
+    "reasonCode": "model_clarify",
     "fields": {},
     "clarify": true,
-    "modelRuntime": "unknown"
+    "modelRuntime": "sequence",
+    "modelClarify": "请问是按格子顺序还是按特定方向的序列？"
   }
 }

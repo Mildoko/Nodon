@@ -12,13 +12,15 @@
     "softTags": [],
     "presentation": {
       "themeId": "theme_snack"
-    }
+    },
+    "clarify": "请问收集苹果的游戏是需要达到多少分（goal）才能算完成，还是需要收集一定数量的苹果（normalValue）？"
   },
   "observation": {
     "schemaValid": true,
-    "actualRuntime": "collect-chase@1",
+    "reasonCode": "model_clarify",
     "fields": {},
-    "clarify": false,
-    "modelRuntime": "collect"
+    "clarify": true,
+    "modelRuntime": "collect",
+    "modelClarify": "请问收集苹果的游戏是需要达到多少分（goal）才能算完成，还是需要收集一定数量的苹果（normalValue）？"
   }
 }

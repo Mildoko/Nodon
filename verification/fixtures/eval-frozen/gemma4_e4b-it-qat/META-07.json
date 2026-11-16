@@ -5,16 +5,18 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "maze",
-    "softTags": [],
+    "softTags": [
+      "adventure"
+    ],
     "presentation": {
       "themeId": "theme_snack"
     }
   },
   "observation": {
     "schemaValid": true,
-    "actualRuntime": "maze@1",
+    "reasonCode": "contradiction",
     "fields": {},
-    "clarify": false,
+    "clarify": true,
     "modelRuntime": "maze"
   }
 }

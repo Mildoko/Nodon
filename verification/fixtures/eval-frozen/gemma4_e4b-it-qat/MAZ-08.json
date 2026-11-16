@@ -7,9 +7,9 @@
     "mode": "maze",
     "softTags": [],
     "presentation": {
-      "themeId": "theme_r0_contrast"
+      "themeId": "theme_snack"
     },
-    "clarify": "迷宫的终点旗是否需要特定的交互机制？"
+    "clarify": "迷宫的终点旗是否需要特定的交互或条件才能触发胜利？"
   },
   "observation": {
     "schemaValid": true,
@@ -17,6 +17,6 @@
     "fields": {},
     "clarify": true,
     "modelRuntime": "maze",
-    "modelClarify": "迷宫的终点旗是否需要特定的交互机制？"
+    "modelClarify": "迷宫的终点旗是否需要特定的交互或条件才能触发胜利？"
   }
 }

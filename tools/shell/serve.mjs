@@ -8,6 +8,7 @@ import { applyChipEditsSafe, buildIntentView, levelSnapshotOf } from '../../dist
 import { buildAiCard } from '../../dist-m0/src/m1/ai-card.js';
 import { buildAuditQuiz } from '../../dist-m0/src/m1/audit-quiz.js';
 import { checkClearRequest, checkRemix, buildGraduationCard } from '../../dist-m0/src/m1/graduation.js';
+import { suggestOptions } from '../../dist-m0/src/m1/suggest.js';
 import { parseBrief } from '../../dist-m0/src/m0/brief.js';
 import { loadCatalogue } from '../../dist-m0/src/m0/catalogue.js';
 import { select } from '../../dist-m0/src/m0/select.js';
@@ -108,10 +109,14 @@ const server = createServer(async (request, response) => {
         ...(decision.recipeId === undefined ? {} : { recipeId: decision.recipeId }),
       });
       if (decision.action !== 'proceed') {
+        // 澄清不是"死路"：给 2–3 个点一下就能做出来的句子。
+        // 选项来自程序（配方库），不是模型自由发挥——模型碰不到作品。
+        const suggestions = decision.action === 'clarify' ? suggestOptions(text) : [];
+        if (suggestions.length > 0) console.log(`[generate] ${decision.reasonCode} → 给出 ${suggestions.length} 个选项`);
         return reply(200, {
           ok: false,
           reason: `${decision.action}/${decision.reasonCode ?? ''}（模型判定：${model.mode}）`,
-          intent, brief, aiCard, audit,
+          intent, brief, aiCard, audit, suggestions,
         });
       }
       const { document, record } = materialize(catalogue, brief, decision);

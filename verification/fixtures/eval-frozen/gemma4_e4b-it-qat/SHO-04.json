@@ -5,15 +5,9 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "survive",
-    "counts": {
-      "guard": 0
-    },
     "softTags": [
       "dodge"
-    ],
-    "presentation": {
-      "themeId": "theme_r0_contrast"
-    }
+    ]
   },
   "observation": {
     "schemaValid": true,

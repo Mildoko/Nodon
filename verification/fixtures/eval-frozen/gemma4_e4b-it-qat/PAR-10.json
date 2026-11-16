@@ -6,7 +6,6 @@
   "modelOutput": {
     "mode": "parkour",
     "softTags": [
-      "adventure",
       "relaxed"
     ],
     "presentation": {
@@ -15,9 +14,9 @@
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "contradiction",
+    "actualRuntime": "parkour@1",
     "fields": {},
-    "clarify": true,
+    "clarify": false,
     "modelRuntime": "parkour"
   }
 }

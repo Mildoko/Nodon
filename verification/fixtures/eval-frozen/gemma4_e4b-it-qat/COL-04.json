@@ -5,16 +5,7 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "collect",
-    "goal": 20,
-    "normalValue": 1,
-    "timerEnabled": false,
-    "counts": {
-      "guard": 0
-    },
-    "softTags": [],
-    "presentation": {
-      "themeId": "theme_snack"
-    }
+    "goal": 20
   },
   "observation": {
     "schemaValid": true,

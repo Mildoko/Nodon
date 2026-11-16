@@ -218,6 +218,13 @@ const html = `<!DOCTYPE html>
   .step-feedback{ font-size:14px; margin-top:12px; padding:10px; background:#DCFCE7; border:3px solid #16A34A; display:none; }
   .step-feedback.on{ display:block; }
   .course-done{ font-size:15px; font-weight:700; margin-top:12px; }
+  .suggest{ margin-top:10px; border:3px dashed #B08968; border-radius:12px; background:#FFF7E8; padding:10px 12px; }
+  .suggest[hidden]{ display:none; }
+  .suggest p{ margin:0 0 8px; font-size:13px; }
+  .suggest-opts{ display:flex; flex-wrap:wrap; gap:8px; }
+  .suggest-opts button{ font:inherit; font-size:13px; padding:6px 12px; border:3px solid #3B2A1A; border-radius:999px;
+    background:#FFF9EC; color:#3B2A1A; cursor:pointer; }
+  .suggest-opts button:hover{ background:#F5B400; }
   .aibox{ margin-top:12px; border:3px solid #3B2A1A; background:#EAF6FF; padding:12px; display:none; }
   .aibox.on{ display:block; }
   .aibox h3{ margin:0 0 6px; font-size:15px; color:#0B3B5A; }
@@ -345,6 +352,10 @@ const html = `<!DOCTYPE html>
     <button id="go">生成游戏</button>
   </div>
   <div class="status" id="status"></div>
+  <div class="suggest" id="suggest" hidden>
+    <p>选一个，我马上做（不用你再想句子）：</p>
+    <div class="suggest-opts" id="suggest-opts"></div>
+  </div>
   <div class="aibox" id="auditbox">
     <h3>审核挑战 · 找出 AI 编的那一条</h3>
     <p id="audit-question"></p>
@@ -1274,6 +1285,31 @@ function finishStep(kind) {
   }, 750);
 }
 
+const suggestBox = document.getElementById('suggest');
+const suggestOpts = document.getElementById('suggest-opts');
+
+/**
+ * 澄清时把 2–3 个"能做的玩法"渲染成按钮。
+ * 点一下就把那句完整的话填进输入框并直接生成——8 岁孩子不该被要求"再想一句更好的"。
+ */
+function renderSuggestions(list) {
+  suggestOpts.textContent = '';
+  if (!Array.isArray(list) || list.length === 0) { suggestBox.hidden = true; return; }
+  for (const option of list) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option.label;
+    button.title = option.text;
+    button.addEventListener('click', () => {
+      ask.value = option.text;
+      suggestBox.hidden = true;
+      go.click();
+    });
+    suggestOpts.appendChild(button);
+  }
+  suggestBox.hidden = false;
+}
+
 // 生成
 const go = document.getElementById('go');
 const status = document.getElementById('status');
@@ -1284,20 +1320,28 @@ go.addEventListener('click', async () => {
   go.disabled = true;
   status.className = 'status on';
   status.textContent = '正在让本机模型解析（约 1–3 秒）…';
+  suggestBox.hidden = true;
   try {
     const response = await fetch('/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
     });
     const payload = await response.json();
     if (!response.ok || payload.ok !== true) {
-      status.textContent = '没能生成：' + (payload.reason ?? payload.error ?? '未知原因');
+      // 给孩子看的话里不能出现 reasonCode（"clarify/low_information"是给开发者看的）
+      const raw = String(payload.reason ?? payload.error ?? '未知原因');
+      const hasOptions = Array.isArray(payload.suggestions) && payload.suggestions.length > 0;
+      if (hasOptions || raw.startsWith('clarify')) status.textContent = '这句话我没听清要哪种玩法（不是你的错，是我没懂）。';
+      else if (raw.startsWith('unsupported')) status.textContent = '这个我做不了：' + (payload.brief?.unsupported === undefined ? '' : '（' + payload.brief.unsupported + '）');
+      else status.textContent = '没能生成：' + raw;
       renderIntent(payload.intent);
       renderAiCard(payload.aiCard);
       renderAudit(payload.audit);
+      renderSuggestions(payload.suggestions);
       go.disabled = false;
       return;
     }
     status.textContent = '完成：' + payload.summary + ' → 正在打开…';
+    renderSuggestions([]);
     renderIntent(payload.intent);
     renderAiCard(payload.aiCard);
     renderAudit(payload.audit);

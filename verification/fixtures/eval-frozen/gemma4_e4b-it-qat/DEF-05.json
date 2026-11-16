@@ -5,15 +5,14 @@
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
     "mode": "defense",
-    "softTags": [],
-    "presentation": {
-      "themeId": "theme_r0_contrast"
-    }
+    "waves": 1
   },
   "observation": {
     "schemaValid": true,
     "actualRuntime": "defense@1",
-    "fields": {},
+    "fields": {
+      "waves": 1
+    },
     "clarify": false,
     "modelRuntime": "defense"
   }

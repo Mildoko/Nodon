@@ -4,11 +4,7 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "defense",
-    "softTags": [],
-    "presentation": {
-      "themeId": "theme_r0_contrast"
-    }
+    "mode": "defense"
   },
   "observation": {
     "schemaValid": true,

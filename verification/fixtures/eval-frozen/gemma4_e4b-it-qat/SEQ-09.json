@@ -4,13 +4,17 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "unknown"
+    "mode": "sequence",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
   },
   "observation": {
     "schemaValid": true,
-    "reasonCode": "low_information",
+    "actualRuntime": "sequence@1",
     "fields": {},
-    "clarify": true,
-    "modelRuntime": "unknown"
+    "clarify": false,
+    "modelRuntime": "sequence"
   }
 }

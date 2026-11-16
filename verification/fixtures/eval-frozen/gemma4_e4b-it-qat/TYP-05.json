@@ -4,11 +4,7 @@
   "model": "gemma4:e4b-it-qat",
   "base": "http://127.0.0.1:11434",
   "modelOutput": {
-    "mode": "collect",
-    "timerEnabled": true,
-    "counts": {
-      "guard": 0
-    },
+    "mode": "typing",
     "softTags": [
       "high_rewards"
     ],
@@ -18,9 +14,9 @@
   },
   "observation": {
     "schemaValid": true,
-    "actualRuntime": "collect-chase@1",
+    "reasonCode": "contradiction",
     "fields": {},
-    "clarify": false,
-    "modelRuntime": "collect"
+    "clarify": true,
+    "modelRuntime": "typing"
   }
 }
