@@ -31,11 +31,15 @@ export interface CourseUnit {
   readonly title: string;
   readonly subject: string;
   readonly goal: string;
+  /** 所属单元分组（例如「单元一 · AI 协作」）；课程地图按它分组显示 */
+  readonly group?: string;
   readonly steps: readonly CourseStep[];
 }
 export interface Course {
   readonly courseVersion: 'nodon-course@1';
   readonly units: readonly CourseUnit[];
+  /** 结业在哪个单元结束时解锁（省略 = 全部单元学完） */
+  readonly graduation?: { readonly afterGroup: string; readonly note?: string };
 }
 
 /** 界面发给推进逻辑的"刚刚发生了什么" */
@@ -105,6 +109,21 @@ export function advanceCourse(course: Course, state: CourseState, event: CourseE
   return { unitIndex: state.unitIndex, stepIndex: state.stepIndex, done };
 }
 
+/**
+ * 结业门槛：默认要求全部单元学完；如果课程声明了 `graduation.afterGroup`，
+ * 则只要求该单元（例如"单元一 · AI 协作"）学完——因为结业卡是那个单元的出口。
+ * 这条必须数据驱动：把它写死在页面里，课程一扩单元结业就永远不出现（真踩过）。
+ */
+export function graduationReady(course: Course, state: CourseState): boolean {
+  const after = course.graduation?.afterGroup;
+  if (after === undefined) return course.units.every((unit, index) => isUnitComplete(course, state, index));
+  const targets = course.units
+    .map((unit, index) => ({ unit, index }))
+    .filter(entry => entry.unit.group === after);
+  if (targets.length === 0) return false;
+  return targets.every(entry => isUnitComplete(course, state, entry.index));
+}
+
 export function isCourseComplete(course: Course, state: CourseState): boolean {
   const total = course.units.reduce((sum, unit) => sum + unit.steps.length, 0);
   return state.done.length >= total;
@@ -138,6 +157,7 @@ export type UnitStatus = 'done' | 'current' | 'unlocked' | 'locked';
 export interface UnitMapEntry {
   readonly id: string;
   readonly title: string;
+  readonly group?: string;
   readonly status: UnitStatus;
   /** 这一课已完成几步 / 共几步 */
   readonly done: number;
@@ -153,7 +173,7 @@ export function courseMap(course: Course, state: CourseState): UnitMapEntry[] {
     const status: UnitStatus = isUnitComplete(course, state, index) ? 'done'
       : index === state.unitIndex ? 'current'
         : isUnitUnlocked(course, state, index) ? 'unlocked' : 'locked';
-    return { id: unit.id, title: unit.title, status, done, total };
+    return { id: unit.id, title: unit.title, ...(unit.group === undefined ? {} : { group: unit.group }), status, done, total };
   });
 }
 

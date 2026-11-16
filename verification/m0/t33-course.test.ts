@@ -99,7 +99,7 @@ test('T33-04 课程里的句子都能真的落地（或真的落不了地）', (
   }
 });
 
-test('T33-05 走完全部 21 步：最后一课以"三句话"收尾，且能判定完成', () => {
+test('T33-05 走完全部步骤：课程能判定完成，且有一课以"单元三句话"收尾', () => {
   let state = initialCourseState();
   let guard = 0;
   while (guard < 200) {
@@ -118,12 +118,18 @@ test('T33-05 走完全部 21 步：最后一课以"三句话"收尾，且能判�
   }
   assert.equal(isCourseComplete(course, state), true, '按正确动作推完全程应当判定完成');
   assert.equal(state.done.length, course.units.reduce((sum, unit) => sum + unit.steps.length, 0));
-  // 最后一课最后一步必须就是那三句话
-  const last = course.units[course.units.length - 1]!;
-  const body = last.steps[last.steps.length - 1]!.body ?? '';
-  assert.match(body, /说具体/);
-  assert.match(body, /会瞎说/);
-  assert.match(body, /喂什么数据/);
+  // 单元收尾：每个单元的最后一课都要有一个"这一课/这个单元记住一句"的 reflect
+  for (const unit of course.units) {
+    assert.equal(unit.steps[unit.steps.length - 1]!.type, 'reflect', `${unit.id} 必须以 reflect 收尾`);
+  }
+  // 单元一的三句话（说具体 / 会瞎说 / 喂什么数据）必须真的在某一处出现
+  const unit1Reflect = course.units[4]!.steps[course.units[4]!.steps.length - 1]!.body ?? '';
+  assert.match(unit1Reflect, /说具体/);
+  assert.match(unit1Reflect, /会瞎说/);
+  assert.match(unit1Reflect, /喂什么数据/);
+  // 课程已经扩到两个单元：至少 8 课
+  assert.ok(course.units.length >= 8, `课程单元过少：${course.units.length}`);
+  assert.ok(new Set(course.units.map(unit => unit.group ?? '')).size >= 2, '课程应当分成多个单元');
 });
 
 test('T33-06 外壳是"课程优先"：默认停在课程页，且带标签切换与本地进度', () => {

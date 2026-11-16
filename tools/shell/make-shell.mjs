@@ -119,6 +119,8 @@ const html = `<!DOCTYPE html>
   .unit.current{ background:#FEF9C3; outline:3px solid #EAB308; }
   .unit.unlocked{ background:#FFF; }
   .unit.locked{ opacity:.45; cursor:not-allowed; }
+  #coursemap .group{ flex-basis:100%; font-size:12px; font-weight:700; color:#5B4636; letter-spacing:1px;
+                     margin:6px 0 -2px; border-bottom:2px dashed #C9A227; padding-bottom:2px; }
   .gradbox{ border:4px solid #3B2A1A; background:#FFF4E5; padding:14px 16px; margin-top:12px; }
   .gradbox h3{ margin:0 0 8px; font-size:16px; }
   .gradtask{ border:3px solid #3B2A1A; background:#FFF; padding:10px 12px; margin:8px 0; }
@@ -359,14 +361,24 @@ function courseMapEntries() {
     const done = unitStepIds(unit).filter(id => courseState.done.includes(id)).length;
     const status = isUnitComplete(index) ? 'done' : index === courseState.unitIndex ? 'current'
       : isUnitUnlocked(index) ? 'unlocked' : 'locked';
-    return { id: unit.id, title: unit.title, status: status, done: done, total: total };
+    return { id: unit.id, title: unit.title, group: unit.group || '', status: status, done: done, total: total };
   });
 }
 function renderCourseMap() {
   const box = document.getElementById('coursemap');
   if (!box) return;
   box.textContent = '';
+  let lastGroup = null;
   for (const [index, entry] of courseMapEntries().entries()) {
+    // 按单元分组显示：孩子能看出"这一单元学完了没有"
+    const group = entry.group || '';
+    if (group !== lastGroup) {
+      const label = document.createElement('div');
+      label.className = 'group';
+      label.textContent = group;
+      box.appendChild(label);
+      lastGroup = group;
+    }
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'unit ' + entry.status;
@@ -842,10 +854,17 @@ if (gradCopy) {
     try { if (navigator.clipboard) navigator.clipboard.writeText(graduationCardText); } catch (error) { /* 忽略 */ }
   });
 }
+// 结业门槛：数据驱动（默认全部单元；课程里声明了 afterGroup 就只要求那个单元）
+function graduationReady() {
+  const after = COURSE.graduation && COURSE.graduation.afterGroup;
+  if (!after) return COURSE.units.every((unit, index) => isUnitComplete(index));
+  const targets = COURSE.units.map((unit, index) => ({ unit: unit, index: index })).filter(entry => entry.unit.group === after);
+  if (targets.length === 0) return false;
+  return targets.every(entry => isUnitComplete(entry.index));
+}
 function refreshGraduationEntry() {
   if (!startGraduation) return;
-  const unitsDone = COURSE.units.filter((unit, index) => isUnitComplete(index)).length;
-  const ready = unitsDone >= COURSE.units.length;
+  const ready = graduationReady();
   // 已经通过三题：直接展示结业卡（证书是能留着的纪念，不该每次都要重新点开）
   if (ready && gradAllPassed()) {
     startGraduation.hidden = true;
