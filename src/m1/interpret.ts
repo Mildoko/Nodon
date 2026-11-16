@@ -7,7 +7,7 @@
  * - 模型可以拒答（unsupported / clarify），程序照做
  * - 传输层可替换：测试用 stub，线上用 Command Code provider；两者同一份协议
  */
-import type { Brief, SoftTag } from '../m0/brief.js';
+import { inferLevelParams, inferTimer, inferWords, type Brief, type SoftTag } from '../m0/brief.js';
 import { asksQuestion, ModelBriefError, modelBriefJsonSchema, normalizeModelBrief, parseModelBrief, promptContract, type DropDetail, type ModelBrief } from './brief-protocol.js';
 
 export { asksQuestion };
@@ -38,10 +38,24 @@ export function toBrief(model: ModelBrief, text: string): Brief {
     : softTags.includes('dodge') ? 'dodge'
       : softTags.includes('relaxed') ? 'relaxed'
         : undefined;
+  // 关卡参数与题组**从原文里抽**，不等模型给。
+  // 原来这两件事只在 M0 的 parseBrief 里做，M1 的 toBrief 从来没调过：
+  // 于是「用这些词：cat dog apple」被当成字母题、「四个箱子」永远抽不出箱子数，
+  // 课程里「喂什么数据」和「参数也有范围」两节课实际上什么都没发生。
+  // 这两个是**数据**不是意图，程序侧能确定性地读出来，也不该指望小模型。
+  const level = inferLevelParams(text);
+  // 时长同理：模型漏了就按原文补（原文说"不要限时"就显式关掉）
+  const textTimer = inferTimer(text);
+  const words = /(打字|拼音|字母|单词|识字|题组)/.test(text) ? inferWords(text) : undefined;
   return {
     text,
     authorized: true,
     mode: model.mode,
+    ...(level.boxes === undefined ? {} : { boxes: level.boxes }),
+    ...(level.keys === undefined ? {} : { keys: level.keys }),
+    ...(level.brickRows === undefined ? {} : { brickRows: level.brickRows }),
+    ...(level.step === undefined ? {} : { step: level.step }),
+    ...(words === undefined ? {} : { words }),
     // 生存族只认 seconds；模型常把"30 秒"写进 timerLimit，这里做一次显式归一
     surviveSeconds: model.seconds
       ?? ((model.mode === 'survive' || model.mode === 'shooter') ? model.timerLimit : undefined),
@@ -52,7 +66,9 @@ export function toBrief(model: ModelBrief, text: string): Brief {
     ...(model.speed === undefined ? {} : { speed: model.speed }),
     ...(model.detectRadius === undefined ? {} : { detectRadius: model.detectRadius }),
     ...(model.timerEnabled === undefined ? {} : { timerEnabled: model.timerEnabled }),
-    ...(model.timerLimit === undefined ? {} : { timerLimit: model.timerLimit }),
+    ...(model.timerLimit !== undefined ? { timerLimit: model.timerLimit }
+      : textTimer === null ? { timerEnabled: false }
+        : textTimer === undefined ? {} : { timerLimit: textTimer, timerEnabled: true }),
     counts,
     requiresGuard: counts.guard !== undefined && counts.guard > 0,
     positions: [],

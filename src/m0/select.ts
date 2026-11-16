@@ -238,10 +238,18 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
   pickByDifficulty('maze@1', wantsHarder && brief.mode === 'maze');
   // 打字的三组内容（字母/拼音/单词）不是难度差，而是"练什么"：按关键词直选
   if (brief.mode === 'typing') {
-    // 顺序要紧：「英文字母」里有"英文"，但练的是字母，不是单词
-    const wanted = /(拼音|汉字|识字)/.test(brief.text) ? 'RCP-TYPING-PINYIN'
-      : /(字母|键盘|敲字)/.test(brief.text) ? 'RCP-TYPING-LETTER'
-        : /(单词|英语|英文)/.test(brief.text) ? 'RCP-TYPING-WORD' : undefined;
+    // 顺序要紧：「英文字母」里有"英文"，但练的是字母，不是单词。
+    // 给了题组就直接看题组的形状——「用这些词：cat dog」里没有"单词"两个字，
+    // 但它显然是单词题（以前这里落到默认的字母题，课程「喂什么数据」于是白讲）。
+    const words = brief.words ?? [];
+    const pinyinPairs = words.some(word => word.includes('='));
+    const singleLetters = words.length > 0 && words.every(word => /^[a-zA-Z]$/.test(word));
+    const wanted = pinyinPairs ? 'RCP-TYPING-PINYIN'
+      : singleLetters ? 'RCP-TYPING-LETTER'
+        : words.length > 0 ? 'RCP-TYPING-WORD'
+          : /(拼音|汉字|识字)/.test(brief.text) ? 'RCP-TYPING-PINYIN'
+            : /(字母|键盘|敲字)/.test(brief.text) ? 'RCP-TYPING-LETTER'
+              : /(单词|英语|英文)/.test(brief.text) ? 'RCP-TYPING-WORD' : undefined;
     if (wanted !== undefined) {
       const recipe = surviving.find(item => item.recipeId === wanted);
       if (recipe !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'typing@1' || item.recipeId === wanted);

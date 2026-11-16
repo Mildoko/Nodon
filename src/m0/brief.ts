@@ -205,6 +205,22 @@ function toNumber(raw: string): number | null {
  * 只在对应玩法族出现时才认：说"三个箱子"但做的是收集游戏，那"三个"不关箱子的事。
  * 这些参数直接决定"同族里选哪一关"（select 的硬过滤），所以必须能被原文和界面同时表达。
  */
+/**
+ * 从原文读"限时多少秒"。
+ *
+ * 和箱子数一样，这是**数据**不是意图：句子写得明明白白，不该靠模型抽。
+ * 返回 undefined 表示原文没说（这时才用模型的 timerLimit）。
+ * 反面词（不限时/不要限时）返回 null，调用方据此显式关掉计时。
+ */
+export function inferTimer(text: string): number | null | undefined {
+  if (/(不限时|不计时|不要计时|不要限时|别计时|别限时|不限制时间)/.test(text)) return null;
+  if (!/(限时|计时|倒计时)/.test(text)) return undefined;
+  const match = /([0-9]+|[零一二两三四五六七八九十]+)\s*(?:秒|s)/.exec(text);
+  if (match === null) return undefined;
+  const value = /^[0-9]+$/.test(match[1]!) ? Number(match[1]) : toNumber(match[1]!);
+  return value === null || value < 5 || value > 300 ? undefined : value;
+}
+
 export function inferLevelParams(text: string): { boxes?: number; keys?: number; brickRows?: number; step?: number } {
   const out: { boxes?: number; keys?: number; brickRows?: number; step?: number } = {};
   // "对称的推箱子"要的是那关镜像关卡，不是难度——用 theme 关键词直接点关

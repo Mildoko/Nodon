@@ -1,6 +1,6 @@
 {
   "version": "nodon-curriculum@1",
-  "note": "一个学期 = 若干单元，每个单元 2–3 节课（每节 40 分钟）。每节课对应真实的课程步骤 id；任务单可单独打印。 trains=这节课练到的玩法能力（config/skills.json 的 id）；aiPoints=这节课真实用到的 AI 素养点（config/ai-lessons.json 的 id）。两者都由「学生实际做了什么」决定，不是宣传栏。",
+  "note": "一个学期 = 若干单元，每个单元 2–3 节课（每节 40 分钟）。每节课对应真实的课程步骤 id；任务单可单独打印。 trains=这节课练到的玩法能力（config/skills.json 的 id）；aiPoints=这节课真实用到的 AI 素养点（config/ai-lessons.json 的 id）。两者都由「学生实际做了什么」决定，不是宣传栏。 trains 只允许写\"课程里真有一步做到\"的能力（T49 会核对到课程步骤的配方）。",
   "units": [
     {
       "unit": {
@@ -24,7 +24,9 @@
         "assessment": "结业卡（三题全程序判定）+ 任务单 3 份；短码只做抄写校对，不防伪造。",
         "trains": [
           "count-sum",
-          "prime",
+          "mental-time",
+          "reflection",
+          "symmetry",
           "word"
         ],
         "aiPoints": [
@@ -119,7 +121,9 @@
             }
           ],
           "trains": [
-            "count-sum"
+            "count-sum",
+            "mental-time",
+            "reflection"
           ],
           "aiPoints": [
             "AI-01",
@@ -192,7 +196,7 @@
             }
           ],
           "trains": [
-            "count-sum"
+            "reflection"
           ],
           "aiPoints": [
             "AI-02",
@@ -275,7 +279,7 @@
           ],
           "trains": [
             "word",
-            "prime"
+            "symmetry"
           ],
           "aiPoints": [
             "AI-03",
@@ -299,7 +303,6 @@
         ],
         "assessment": "任务单 3 份；这一单元不结业，结业卡在单元一结束时发放。",
         "trains": [
-          "push-space",
           "route",
           "step-order",
           "word"
@@ -498,8 +501,7 @@
             }
           ],
           "trains": [
-            "route",
-            "push-space"
+            "route"
           ],
           "aiPoints": [
             "AI-05",
@@ -522,7 +524,6 @@
         ],
         "assessment": "任务单 2 份；观察点在看板上画的那一笔能否在游戏里被找到。",
         "trains": [
-          "push-space",
           "style"
         ],
         "aiPoints": [
@@ -655,8 +656,7 @@
             }
           ],
           "trains": [
-            "style",
-            "push-space"
+            "style"
           ],
           "aiPoints": [
             "AI-03"
@@ -679,7 +679,7 @@
         ],
         "assessment": "任务单 2 份；重点看学生能否分清「做不到」与「没有这一关」两种拒绝。",
         "trains": [
-          "count-sum",
+          "preplan",
           "push-space"
         ],
         "aiPoints": [
@@ -811,7 +811,7 @@
             }
           ],
           "trains": [
-            "count-sum"
+            "preplan"
           ],
           "aiPoints": [
             "AI-03",
@@ -835,7 +835,7 @@
         ],
         "assessment": "任务单 2 份；观察点在同桌能否凭三句话复述出玩法与参数。",
         "trains": [
-          "count-sum"
+          "preplan"
         ],
         "aiPoints": [
           "AI-01",
@@ -907,7 +907,7 @@
             }
           ],
           "trains": [
-            "count-sum"
+            "preplan"
           ],
           "aiPoints": [
             "AI-01",
@@ -970,9 +970,7 @@
               "lines": 3
             }
           ],
-          "trains": [
-            "count-sum"
-          ],
+          "trains": [],
           "aiPoints": [
             "AI-04",
             "AI-07"
@@ -995,8 +993,7 @@
         ],
         "assessment": "任务单 2 份；观察点在「教完对方能不能独立做出来」。",
         "trains": [
-          "count-sum",
-          "step-order"
+          "condition"
         ],
         "aiPoints": [
           "AI-04",
@@ -1060,9 +1057,7 @@
               "lines": 3
             }
           ],
-          "trains": [
-            "count-sum"
-          ],
+          "trains": [],
           "aiPoints": [
             "AI-04"
           ]
@@ -1124,7 +1119,7 @@
             }
           ],
           "trains": [
-            "step-order"
+            "condition"
           ],
           "aiPoints": [
             "AI-08"
