@@ -332,6 +332,16 @@
           "recipeId": "RCP-MAZE"
         },
         {
+          "id": "U8-S5",
+          "type": "do",
+          "action": "generate",
+          "text": "迷宫，要走窄通道那种",
+          "prompt": "换一种迷宫：通道更窄，走错就得退回来。试试是不是更难。",
+          "button": "做一个窄通道迷宫",
+          "recipeId": "RCP-MAZE-ONEWAY",
+          "feedback": "同样的规则、不同的关卡布局，难度就变了——这就是「参数换关、规则不变」。"
+        },
+        {
           "id": "U8-S3",
           "type": "do",
           "action": "remix",

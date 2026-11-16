@@ -1,0 +1,458 @@
+{
+  "version": "nodon-curriculum@1",
+  "track": {
+    "id": "TRACK-2",
+    "title": "用 AI 练一练 · 数学 / 语文 / 课间",
+    "summary": "第二门课：不新增玩法，只把已经做好的 9 种「练习」排成课。每节课 40 分钟，学生用一句话把那一关做出来，然后练它。",
+    "grades": "小学低年级 ~ 高年级（按单元选）",
+    "note": "这节课引用的是模板卡（cardRef），不是学生课程步骤——第二门课不进 AI 素养主线，老师按需排。"
+  },
+  "units": [
+    {
+      "unit": {
+        "id": "T2-MATH",
+        "title": "数学 · 算得准",
+        "subject": "数学",
+        "grade": "小学中低年级",
+        "periods": 3,
+        "minutesEach": 40,
+        "summary": "三节课练三种算：凑整、数轴加法、数轴除法。每一关都把「算」变成「看得见的动作」。"
+      },
+      "lessons": [
+        {
+          "id": "T2-M1",
+          "title": "凑整 · 正好凑到目标分",
+          "duration": 40,
+          "goal": "学生能说清「正好凑到 10 分」和「至少 10 分」的区别，并说出多拿一个会怎样。",
+          "cardRef": "T-LEARN-EXACT",
+          "trains": [
+            "exact-sum"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 两种目标",
+              "teacherSays": "「拿到 10 分过关」和「正好 10 分过关」，哪个更难？",
+              "studentDoes": "读这一关的说明卡，说出两个说法哪里不一样。",
+              "observe": "有没有学生注意到「多拿一个就爆」。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 凑十收集",
+              "teacherSays": "「按卡片上那句原话输入，看看它做出来的是什么。」",
+              "studentDoes": "点「凑十收集」卡片 → 生成 → 试玩两局，记下自己最好的一次。",
+              "observe": "有没有人在 9 分时还想再拿一个。"
+            },
+            {
+              "minutes": 12,
+              "title": "算一算 · 怎么凑最稳",
+              "teacherSays": "「奖励是 3 分和 4 分，要正好 10 分，能怎么组合？」",
+              "studentDoes": "在任务单上写出至少两种凑法，再回游戏验证。",
+              "observe": "能不能说出「3+3+4」这种组合。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 写一句",
+              "teacherSays": "「凑整最难的地方是什么？」",
+              "studentDoes": "任务单第 3 题写一句。",
+              "observe": "答案里有没有「忍住」「算清」这类词。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "两种目标的差别",
+              "prompt": "「至少 10 分」和「正好 10 分」，多拿一个分别会怎样？",
+              "lines": 2
+            },
+            {
+              "title": "我的凑法",
+              "prompt": "写出两种能正好凑到 10 分的拿法。",
+              "lines": 3
+            },
+            {
+              "title": "最难的地方",
+              "prompt": "凑整最难的是哪一步？为什么？",
+              "lines": 2
+            }
+          ]
+        },
+        {
+          "id": "T2-M2",
+          "title": "数轴加法 · 一次跳几格",
+          "duration": 40,
+          "goal": "学生能把「每次跳 3 格，跳 4 次」和「3×4=12」对应起来，并在数轴上指出落点。",
+          "cardRef": "T-LEARN-JUMP-ADD",
+          "trains": [
+            "num-add"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 数轴上走",
+              "teacherSays": "「在数轴上，一次跳 3 格，跳两次到几？」",
+              "studentDoes": "用手指在数轴上比一比。",
+              "observe": "有没有人直接说 6 而说不出「两次」。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 数轴跳跃",
+              "teacherSays": "「把步长设成 3，看看关卡要你跳几次。」",
+              "studentDoes": "点「数轴加法」卡片 → 生成 → 试玩，记录目标数字和跳的次数。",
+              "observe": "有没有人数错次数。"
+            },
+            {
+              "minutes": 12,
+              "title": "对应算式",
+              "teacherSays": "「跳的次数 × 每次格数 = 落点，写下来对得上吗？」",
+              "studentDoes": "任务单上写出「3 × 4 = 12」这类对应关系。",
+              "observe": "能不能把动作和算式对上。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 换个数",
+              "teacherSays": "「如果每次跳 4 格，想到 16 要几次？」",
+              "studentDoes": "口头算一算，写进任务单。",
+              "observe": "有没有人用除法想。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "我这一关的数",
+              "prompt": "每次跳几格？跳了几次？落在哪个数？",
+              "lines": 2
+            },
+            {
+              "title": "动作变算式",
+              "prompt": "把上面的动作写成一个乘法算式。",
+              "lines": 2
+            },
+            {
+              "title": "如果换成 4 格",
+              "prompt": "每次跳 4 格，想到 16 要跳几次？你怎么想的？",
+              "lines": 3
+            }
+          ]
+        },
+        {
+          "id": "T2-M3",
+          "title": "数轴除法 · 要跳几次",
+          "duration": 40,
+          "goal": "学生能把「16 要跳几次」说成 16 ÷ 4 = 4，并说出除数、被除数在数轴上分别是什么。",
+          "cardRef": "T-LEARN-JUMP-DIV",
+          "trains": [
+            "num-div"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 反过来问",
+              "teacherSays": "「这次目标告诉你了，问你跳几次——这像哪种运算？」",
+              "studentDoes": "说出自己的猜测。",
+              "observe": "有没有人提到除法。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 数轴除法",
+              "teacherSays": "「步长和目标都在卡片上，做出来试一次。」",
+              "studentDoes": "点「数轴除法」卡片 → 生成 → 试玩，记录停在第几次。",
+              "observe": "有没有人跳过了目标。"
+            },
+            {
+              "minutes": 12,
+              "title": "写出算式",
+              "teacherSays": "「16 ÷ 4 = 4，这里的 16、4、4 分别对应数轴上的什么？」",
+              "studentDoes": "任务单上标出三个数字各自指的是什么。",
+              "observe": "能不能说清两个 4 不一样。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 有余数怎么办",
+              "teacherSays": "「如果是 18，每次跳 4 格，会怎样？」",
+              "studentDoes": "讨论后写一句。",
+              "observe": "有没有人说出「跳不到」。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "我这关的三个数",
+              "prompt": "目标、步长、次数分别是多少？",
+              "lines": 2
+            },
+            {
+              "title": "算式里各是什么",
+              "prompt": "写 16 ÷ 4 = 4，并说明每个 4 在数轴上指什么。",
+              "lines": 3
+            },
+            {
+              "title": "跳不到的情况",
+              "prompt": "目标 18、每次跳 4 格会怎样？",
+              "lines": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unit": {
+        "id": "T2-LANG",
+        "title": "语文 / 英语 · 打得对",
+        "subject": "语文 / 英语",
+        "grade": "小学中低年级",
+        "periods": 2,
+        "minutesEach": 40,
+        "summary": "两节课：一节练拼音（看汉字打拼音），一节练字母手位（看字母找键）。都是「眼睛认、手上打」。"
+      },
+      "lessons": [
+        {
+          "id": "T2-L1",
+          "title": "拼音 · 看汉字打拼音",
+          "duration": 40,
+          "goal": "学生能看着汉字打出正确拼音，并说出自己最容易错的那个音。",
+          "cardRef": "T-LEARN-PINYIN",
+          "trains": [
+            "pinyin"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 你打的是什么",
+              "teacherSays": "「屏幕上是汉字，你要打的是拼音——为什么不是打汉字？」",
+              "studentDoes": "说说自己的理解。",
+              "observe": "有没有人明白「打拼音」是为了不用输入法选字。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 打拼音",
+              "teacherSays": "「先做出来，再练三轮。」",
+              "studentDoes": "点「打拼音」卡片 → 生成 → 玩三轮，记下最好的成绩。",
+              "observe": "有没有人打错声调（拼音不带声调）。"
+            },
+            {
+              "minutes": 12,
+              "title": "换我自己的词",
+              "teacherSays": "「这次换成你们这一课的生字，写成 汉字=拼音。」",
+              "studentDoes": "在「题组」里填自己课上的 3–5 个词，重新生成。",
+              "observe": "有没有人写成「猫 mao」漏了等号。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 我最容易错哪个",
+              "teacherSays": "「哪个音你打错了两次以上？」",
+              "studentDoes": "任务单上写下来。",
+              "observe": "能不能具体到某个字。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "我的三轮成绩",
+              "prompt": "三轮分别打对了几个？",
+              "lines": 2
+            },
+            {
+              "title": "我自己的题组",
+              "prompt": "写下你换进去的 3–5 个词（写成 汉字=拼音）。",
+              "lines": 4
+            },
+            {
+              "title": "最容易错",
+              "prompt": "哪个字你打错最多？为什么？",
+              "lines": 2
+            }
+          ]
+        },
+        {
+          "id": "T2-L2",
+          "title": "字母手位 · 看字母找键",
+          "duration": 40,
+          "goal": "学生能不看着键盘打出屏幕上的字母，并说出自己左手/右手哪边更慢。",
+          "cardRef": "T-LEARN-LETTER",
+          "trains": [
+            "letter"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 手放在哪",
+              "teacherSays": "「打字的时候，两只手的手指一般放在哪几个键上？」",
+              "studentDoes": "把手放到键盘上试一次。",
+              "observe": "有没有人用「一指禅」。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 打字母",
+              "teacherSays": "「先做出来，再练三轮，不许看键盘。」",
+              "studentDoes": "点「打字母」卡片 → 生成 → 三轮，记录成绩。",
+              "observe": "有没有人忍不住低头看键盘。"
+            },
+            {
+              "minutes": 12,
+              "title": "找出慢的那边",
+              "teacherSays": "「哪只手更容易打错？」",
+              "studentDoes": "统计自己错的字母，分左手/右手两组。",
+              "observe": "能不能说出「左手小指慢」这种具体发现。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 下次练什么",
+              "teacherSays": "「下一节课你想练哪个键？」",
+              "studentDoes": "写进任务单。",
+              "observe": "有没有人写出具体的键名。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "三轮成绩",
+              "prompt": "三轮分别打对几个？",
+              "lines": 2
+            },
+            {
+              "title": "错在哪只手",
+              "prompt": "把打错的字母按左手/右手分组写下来。",
+              "lines": 3
+            },
+            {
+              "title": "下次练哪个键",
+              "prompt": "写出你下次想练的 1–2 个键，以及为什么。",
+              "lines": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unit": {
+        "id": "T2-BODY",
+        "title": "课间十分钟 · 手眼协调",
+        "subject": "体育 / 课间活动",
+        "grade": "小学中低年级",
+        "periods": 2,
+        "minutesEach": 40,
+        "summary": "两节课：一节练躲闪与瞄准，一节练起跳时机与布防。明确说明：这一单元练的是反应，不是 AI 素养。"
+      },
+      "lessons": [
+        {
+          "id": "T2-B1",
+          "title": "躲闪与瞄准 · 看准再动",
+          "duration": 40,
+          "goal": "学生能说出「乱跑一定被抓」和「看准路线再动」的区别，并各试一局。",
+          "cardRef": "T-SURVIVE",
+          "extraCards": [
+            "T-SHOOTER"
+          ],
+          "trains": [
+            "dodge",
+            "aim"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 两种玩法",
+              "teacherSays": "「一个是躲追兵，一个是躲子弹同时开枪——哪个更忙？」",
+              "studentDoes": "看两张卡片，说出区别。",
+              "observe": "能不能注意到「还要开枪」这件事。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 躲满 20 秒",
+              "teacherSays": "「先做躲追兵那关，目标是不被抓。」",
+              "studentDoes": "点「躲满 20 秒」→ 生成 → 玩三局，记录最好的一次。",
+              "observe": "有没有人一开始就乱跑。"
+            },
+            {
+              "minutes": 12,
+              "title": "再做 · 一边躲一边打",
+              "teacherSays": "「这次要同时躲子弹和开火，试试能撑多久。」",
+              "studentDoes": "点「躲子弹」→ 生成 → 玩两局。",
+              "observe": "有没有人只顾开枪不动。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 哪个更需要看准",
+              "teacherSays": "「两个游戏里，什么时候最需要「先看一眼」？」",
+              "studentDoes": "任务单上写一句。",
+              "observe": "有没有人说出「追兵靠近的时候」。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "两局记录",
+              "prompt": "躲追兵撑了几秒？躲子弹撑了几秒？",
+              "lines": 2
+            },
+            {
+              "title": "乱跑的后果",
+              "prompt": "第一局你乱跑了吗？结果怎样？",
+              "lines": 2
+            },
+            {
+              "title": "先看一眼",
+              "prompt": "什么时候最需要先看一眼再动？",
+              "lines": 2
+            }
+          ]
+        },
+        {
+          "id": "T2-B2",
+          "title": "起跳时机与布防 · 什么时候出手",
+          "duration": 40,
+          "goal": "学生能说出「跳早了掉下去、跳晚了撞上」，并说出守卫战里「先守哪一路」。",
+          "cardRef": "T-PARKOUR",
+          "extraCards": [
+            "T-DEFENSE"
+          ],
+          "trains": [
+            "space-timing",
+            "priority"
+          ],
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 时机",
+              "teacherSays": "「跳断桥的时候，跳早了会怎样？跳晚了会怎样？」",
+              "studentDoes": "看两张卡片，猜一猜。",
+              "observe": "有没有人说出「等它靠近」。"
+            },
+            {
+              "minutes": 15,
+              "title": "做出来 · 跳平台",
+              "teacherSays": "「做出来，试五次，记下成功几次。」",
+              "studentDoes": "点「跳平台」→ 生成 → 试五次，记录成功次数。",
+              "observe": "有没有人一直按着方向键。"
+            },
+            {
+              "minutes": 12,
+              "title": "再做 · 守基地",
+              "teacherSays": "「守卫战里敌人从几路来？你决定先守哪一路？」",
+              "studentDoes": "点「守卫战」→ 生成 → 玩两局，说出自己的守哪一路。",
+              "observe": "能不能说出排序的理由。"
+            },
+            {
+              "minutes": 8,
+              "title": "收束 · 时机 vs 选择",
+              "teacherSays": "「跳桥靠时机，守基地靠选择——两个都不一样。」",
+              "studentDoes": "任务单上各写一句。",
+              "observe": "有没有把两件事混在一起。"
+            }
+          ],
+          "worksheet": [
+            {
+              "title": "跳了五次",
+              "prompt": "五次里成功几次？失败的那几次是跳早了还是跳晚了？",
+              "lines": 3
+            },
+            {
+              "title": "先守哪一路",
+              "prompt": "守卫战里你先守哪一路？为什么？",
+              "lines": 2
+            },
+            {
+              "title": "时机和选择",
+              "prompt": "「跳桥」和「守基地」分别靠什么？各写一句。",
+              "lines": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

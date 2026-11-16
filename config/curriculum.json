@@ -464,6 +464,14 @@
               "courseRef": "U8-S2"
             },
             {
+              "minutes": 6,
+              "title": "再换一种布局 · 窄通道",
+              "teacherSays": "「同样的迷宫规则，把通道变窄会怎样？」",
+              "studentDoes": "U8 第 3 步：生成「迷宫，要走窄通道那种」，走错一次看是不是要退回来。",
+              "observe": "能不能说出「布局变了、规则没变」。",
+              "courseRef": "U8-S5"
+            },
+            {
               "minutes": 15,
               "title": "改成你想玩的",
               "teacherSays": "「把钥匙改成 2，重新生成。」\n「注意：这一次不经过 AI，但真的换了一关。」",
@@ -472,7 +480,7 @@
               "courseRef": "U8-S3"
             },
             {
-              "minutes": 10,
+              "minutes": 4,
               "title": "收束 · 单元总结",
               "teacherSays": "「这个单元三句：数据决定题目；顺序也是规则；参数能换关但换不了规则。」",
               "studentDoes": "在任务单最后一题写下「我自己设计的一关」的一句描述。",
@@ -502,7 +510,8 @@
             }
           ],
           "trains": [
-            "route"
+            "route",
+            "direction"
           ],
           "aiPoints": [
             "AI-05",
