@@ -1,6 +1,6 @@
 {
   "version": "nodon-templates@1",
-  "note": "面向孩子的模板：一句话就能开始。phrase 会填进生成框，mode 是期望的玩法族（用于自检）。；subject 字段是学习向模板的学科标签（数学/物理/逻辑/思维），休闲模板不带。；aiSkill 指向 config/ai-lessons.json 的课号：这张卡最适合教哪个 AI 概念。",
+  "note": "面向孩子的模板：一句话就能开始。phrase 会填进生成框，mode 是期望的玩法族（用于自检）。；subject 字段是学习向模板的学科标签（数学/物理/逻辑/思维），休闲模板不带。；aiSkill 指向 config/ai-lessons.json 的课号：这张卡最适合教哪个 AI 概念。 trains=这一关在训练什么（能力 id，见 config/skills.json）；recipeId=这张卡对应的配方（让「训练什么」可被机器验证）。",
   "templates": [
     {
       "id": "T-EXPLORE",
@@ -10,7 +10,9 @@
       "mode": "collect",
       "blurb": "没有守卫，慢慢捡满目标分",
       "phrase": "做一个轻松的收集游戏，不要守卫，不计时",
-      "aiSkill": "AI-01"
+      "aiSkill": "AI-01",
+      "recipeId": "RCP-EXPLORE",
+      "trains": "count-sum"
     },
     {
       "id": "T-RISK",
@@ -20,7 +22,9 @@
       "mode": "collect",
       "blurb": "有守卫追，但高分奖励值得冒险",
       "phrase": "想冒险拿高分，不要限时",
-      "aiSkill": "AI-01"
+      "aiSkill": "AI-01",
+      "recipeId": "RCP-RISK",
+      "trains": "count-sum"
     },
     {
       "id": "T-TIMED",
@@ -30,7 +34,9 @@
       "mode": "collect",
       "blurb": "30 秒内捡够分数",
       "phrase": "限时30秒的收集游戏，不要守卫",
-      "aiSkill": "AI-04"
+      "aiSkill": "AI-04",
+      "recipeId": "RCP-TIMED",
+      "trains": "mental-time"
     },
     {
       "id": "T-SURVIVE",
@@ -40,7 +46,9 @@
       "mode": "survive",
       "blurb": "没有奖励，活下来就赢",
       "phrase": "生存模式，坚持20秒不被抓",
-      "aiSkill": "AI-04"
+      "aiSkill": "AI-04",
+      "recipeId": "RCP-SURVIVE",
+      "trains": "dodge"
     },
     {
       "id": "T-SHOOTER",
@@ -50,7 +58,9 @@
       "mode": "shooter",
       "blurb": "守卫会开枪，边跑边躲",
       "phrase": "守卫会开枪，我要活20秒",
-      "aiSkill": "AI-06"
+      "aiSkill": "AI-06",
+      "recipeId": "RCP-SHOOTER",
+      "trains": "aim"
     },
     {
       "id": "T-PARKOUR",
@@ -60,7 +70,9 @@
       "mode": "parkour",
       "blurb": "跳过断桥跑到终点",
       "phrase": "跳平台跑到终点",
-      "aiSkill": "AI-04"
+      "aiSkill": "AI-04",
+      "recipeId": "RCP-PARKOUR",
+      "trains": "space-timing"
     },
     {
       "id": "T-PARKOUR-HARD",
@@ -70,7 +82,9 @@
       "mode": "parkour",
       "blurb": "更险的跳跃，还有时限",
       "phrase": "断桥桥，跳过去，越难越好",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-PARKOUR-GAP",
+      "trains": "space-timing"
     },
     {
       "id": "T-DEFENSE",
@@ -80,7 +94,9 @@
       "mode": "defense",
       "blurb": "摆炮塔，活过五波敌人",
       "phrase": "放几个炮塔守住，敌人来五波",
-      "aiSkill": "AI-06"
+      "aiSkill": "AI-06",
+      "recipeId": "RCP-DEFENSE",
+      "trains": "priority"
     },
     {
       "id": "T-SOKOBAN",
@@ -90,7 +106,9 @@
       "mode": "sokoban",
       "blurb": "把箱子推到指定格子，只能推不能拉",
       "phrase": "做一个推箱子游戏，两个箱子",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-SOKOBAN",
+      "trains": "push-space"
     },
     {
       "id": "T-SOKOBAN-HARD",
@@ -100,7 +118,9 @@
       "mode": "sokoban",
       "blurb": "三个箱子，60 步内全部推到位",
       "phrase": "做一个推箱子游戏，三个箱子，有点难",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-SOKOBAN-HARD",
+      "trains": "push-space"
     },
     {
       "id": "T-BREAKOUT",
@@ -110,7 +130,9 @@
       "mode": "breakout",
       "blurb": "挡板接球，把砖全打碎",
       "phrase": "做一个打砖块游戏",
-      "aiSkill": "AI-04"
+      "aiSkill": "AI-04",
+      "recipeId": "RCP-BREAKOUT",
+      "trains": "reflection"
     },
     {
       "id": "T-BREAKOUT-HARD",
@@ -120,7 +142,9 @@
       "mode": "breakout",
       "blurb": "砖特别多，只有一条命",
       "phrase": "打砖块，砖块很多，要难一点的",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-BREAKOUT-HARD",
+      "trains": "reflection"
     },
     {
       "id": "T-MAZE",
@@ -130,7 +154,9 @@
       "mode": "maze",
       "blurb": "找到绿门走出去",
       "phrase": "做一个迷宫游戏",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-MAZE",
+      "trains": "route"
     },
     {
       "id": "T-MAZE-KEYS",
@@ -140,7 +166,9 @@
       "mode": "maze",
       "blurb": "先拿齐钥匙，再走到出口",
       "phrase": "迷宫，要拿钥匙才能出去",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-MAZE-KEYS",
+      "trains": "condition"
     },
     {
       "id": "T-LEARN-SYMMETRY",
@@ -151,7 +179,9 @@
       "subject": "数学·对称",
       "blurb": "箱子和目标左右对称：先想象翻过来的位置",
       "phrase": "推箱子，对称的",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-SOKOBAN-SYMMETRY",
+      "trains": "symmetry"
     },
     {
       "id": "T-LEARN-TIGHT",
@@ -162,7 +192,9 @@
       "subject": "思维·预判",
       "blurb": "推错一次就救不回来：想清楚再动手",
       "phrase": "推箱子，一步三思的那种",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-SOKOBAN-TIGHT",
+      "trains": "preplan"
     },
     {
       "id": "T-LEARN-KEYS",
@@ -173,7 +205,9 @@
       "subject": "逻辑·条件",
       "blurb": "先拿钥匙，门才开——「如果…就…」",
       "phrase": "迷宫，要拿钥匙才能出去",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-MAZE-KEYS",
+      "trains": "condition"
     },
     {
       "id": "T-LEARN-ONEWAY",
@@ -184,7 +218,9 @@
       "subject": "逻辑·方向",
       "blurb": "走廊只能走一个方向，走错要退回去",
       "phrase": "迷宫，要走单向通道那种",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-MAZE-ONEWAY",
+      "trains": "direction"
     },
     {
       "id": "T-LEARN-REFLECT",
@@ -195,7 +231,9 @@
       "subject": "物理·反射",
       "blurb": "挡板接哪一点，决定球弹到哪里",
       "phrase": "打砖块，我要研究反弹角度",
-      "aiSkill": "AI-04"
+      "aiSkill": "AI-04",
+      "recipeId": "RCP-BREAKOUT",
+      "trains": "reflection"
     },
     {
       "id": "T-LEARN-MATH",
@@ -206,7 +244,9 @@
       "subject": "数学·口算",
       "blurb": "30 秒内算清楚哪几个加到目标分",
       "phrase": "限时30秒的收集游戏，不要守卫",
-      "aiSkill": "AI-01"
+      "aiSkill": "AI-01",
+      "recipeId": "RCP-TIMED",
+      "trains": "mental-time"
     },
     {
       "id": "T-LEARN-EXACT",
@@ -217,7 +257,9 @@
       "subject": "数学·加法",
       "blurb": "正好凑到 10 分：多拿一个就爆",
       "phrase": "做一个收集游戏，要凑十",
-      "aiSkill": "AI-02"
+      "aiSkill": "AI-02",
+      "recipeId": "RCP-EXACT-TEN",
+      "trains": "exact-sum"
     },
     {
       "id": "T-LEARN-PRIME",
@@ -228,7 +270,9 @@
       "subject": "数学·质数",
       "blurb": "只有质数编号的砖能打碎，打错扣命",
       "phrase": "打砖块，只打质数，砖上有数字",
-      "aiSkill": "AI-02"
+      "aiSkill": "AI-02",
+      "recipeId": "RCP-PRIME-BRICKS",
+      "trains": "prime"
     },
     {
       "id": "T-LEARN-SEQUENCE",
@@ -239,7 +283,9 @@
       "subject": "思维·步骤",
       "blurb": "按 1→2→3 的顺序踩，错了从头来",
       "phrase": "按顺序走格子",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-SEQUENCE",
+      "trains": "step-order"
     },
     {
       "id": "T-LEARN-CHAIN",
@@ -250,7 +296,9 @@
       "subject": "科学·生态",
       "blurb": "生产者→消费者→分解者，顺序错了就错",
       "phrase": "按顺序走，不许错",
-      "aiSkill": "AI-05"
+      "aiSkill": "AI-05",
+      "recipeId": "RCP-SEQUENCE-STRICT",
+      "trains": "food-chain"
     },
     {
       "id": "T-LEARN-LETTER",
@@ -261,7 +309,9 @@
       "subject": "英语·字母",
       "blurb": "看字母敲键盘，练手位",
       "phrase": "打字游戏，打英文字母",
-      "aiSkill": "AI-08"
+      "aiSkill": "AI-08",
+      "recipeId": "RCP-TYPING-LETTER",
+      "trains": "letter"
     },
     {
       "id": "T-LEARN-PINYIN",
@@ -272,7 +322,9 @@
       "subject": "语文·拼音",
       "blurb": "看汉字打拼音，识字课的基本功",
       "phrase": "打字游戏，练拼音",
-      "aiSkill": "AI-08"
+      "aiSkill": "AI-08",
+      "recipeId": "RCP-TYPING-PINYIN",
+      "trains": "pinyin"
     },
     {
       "id": "T-LEARN-WORD",
@@ -283,7 +335,9 @@
       "subject": "英语·单词",
       "blurb": "看中文打英文单词，限时五分钟",
       "phrase": "打字游戏，练英语单词",
-      "aiSkill": "AI-08"
+      "aiSkill": "AI-08",
+      "recipeId": "RCP-TYPING-WORD",
+      "trains": "word"
     },
     {
       "id": "T-LEARN-JUMP-ADD",
@@ -294,7 +348,9 @@
       "subject": "数学·数轴",
       "blurb": "每次跳 3 格，跳到 12 停住",
       "phrase": "数轴跳跃，每次跳3格",
-      "aiSkill": "AI-06"
+      "aiSkill": "AI-06",
+      "recipeId": "RCP-JUMPCOUNT-ADD",
+      "trains": "num-add"
     },
     {
       "id": "T-LEARN-JUMP-DIV",
@@ -305,7 +361,9 @@
       "subject": "数学·除法",
       "blurb": "16 要跳几次？停对再确认",
       "phrase": "数轴跳跃，每次跳4格，跳到16",
-      "aiSkill": "AI-06"
+      "aiSkill": "AI-06",
+      "recipeId": "RCP-JUMPCOUNT-DIV",
+      "trains": "num-div"
     },
     {
       "id": "T-LEARN-MYWORDS",
@@ -316,7 +374,9 @@
       "subject": "英语·自选题",
       "blurb": "用你自己的单词（或 汉字=拼音）出题",
       "phrase": "打字游戏，用这些词：cat dog apple book sun",
-      "aiSkill": "AI-08"
+      "aiSkill": "AI-08",
+      "recipeId": "RCP-TYPING-WORD",
+      "trains": "word"
     },
     {
       "id": "T-STYLE-LINE",
@@ -327,7 +387,9 @@
       "subject": "美术·线条",
       "blurb": "只画轮廓，像白描一样干净",
       "phrase": "用简笔画做一个推箱子",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-SOKOBAN",
+      "trains": "style"
     },
     {
       "id": "T-STYLE-INK",
@@ -338,7 +400,9 @@
       "subject": "美术·钢笔",
       "blurb": "墨水加排线，有版画的味道",
       "phrase": "用钢笔画个收集游戏",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-EXPLORE",
+      "trains": "style"
     },
     {
       "id": "T-STYLE-SKETCH",
@@ -349,7 +413,9 @@
       "subject": "美术·速写",
       "blurb": "线条画两遍，像手绘草稿",
       "phrase": "速写风格的打砖块",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-BREAKOUT",
+      "trains": "style"
     },
     {
       "id": "T-STYLE-DOODLE",
@@ -360,7 +426,9 @@
       "subject": "美术·涂鸦",
       "blurb": "粗黑边加满色，马克笔的感觉",
       "phrase": "涂鸦风的迷宫",
-      "aiSkill": "AI-03"
+      "aiSkill": "AI-03",
+      "recipeId": "RCP-MAZE",
+      "trains": "style"
     }
   ]
 }

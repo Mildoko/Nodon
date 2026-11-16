@@ -5,6 +5,15 @@ import { ISO_SOURCE } from './iso.mjs';
 import { LIBRARY_CLIENT } from './library-client.mjs';
 
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8'));
+const skills = JSON.parse(readFileSync('config/skills.json', 'utf8'));
+const skillById = new Map(skills.skills.map(skill => [skill.id, skill]));
+const groupLabel = skills.groups;
+/** 某张卡"训练什么"——数据缺失就直接炸，不允许卡片上出现空标签 */
+function trainLine(template) {
+  const skill = skillById.get(template.trains);
+  if (skill === undefined) throw new Error(`模板 ${template.id} 的 trains 不存在：${template.trains}`);
+  return skill;
+}
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
 const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
 const graduation = JSON.parse(readFileSync('config/graduation.json', 'utf8'));
@@ -38,19 +47,28 @@ const runtimeLabel = {
 const learnTemplates = templates.templates.filter(t => typeof t.subject === 'string');
 const funTemplates = templates.templates.filter(t => typeof t.subject !== 'string');
 
-const templateHtml = learnTemplates.map(t => `
-  <button class="card tpl learn" data-phrase="${t.phrase.replace(/"/g, '&quot;')}" data-mode="${t.mode}">
+/**
+ * 卡片上最重要的一行不是"玩法"，是"这一关在训练什么"。
+ * 孩子不知道"协议""对称推箱"这些词存在，所以要让他从 34 张卡里**看见**可选项。
+ */
+function templateCard(t, extraClass) {
+  const skill = trainLine(t);
+  return `
+  <button class="card tpl${extraClass}" data-phrase="${t.phrase.replace(/"/g, '&quot;')}" data-mode="${t.mode}"
+          data-group="${skill.group}" data-skill="${skill.id}" title="${skill.why}">
     <canvas class="icon" width="96" height="96" data-icon="${t.icon}" data-color="${t.color}"></canvas>
     <span class="name">${t.name}</span>
     <span class="blurb">${t.blurb}</span>
-    <span class="tag subject">${t.subject}</span>
-  </button>`).join('') + funTemplates.map(t => `
-  <button class="card tpl" data-phrase="${t.phrase.replace(/"/g, '&quot;')}" data-mode="${t.mode}">
-    <canvas class="icon" width="96" height="96" data-icon="${t.icon}" data-color="${t.color}"></canvas>
-    <span class="name">${t.name}</span>
-    <span class="blurb">${t.blurb}</span>
-    <span class="tag">${runtimeLabel[t.mode + '@1'] ?? t.mode}</span>
-  </button>`).join('');
+    <span class="tag train">${skill.line}</span>
+    <span class="tag ${t.subject === undefined ? 'mode' : 'subject'}">${t.subject ?? runtimeLabel[t.mode + '@1'] ?? t.mode}</span>
+  </button>`;
+}
+const templateHtml = learnTemplates.map(t => templateCard(t, ' learn')).join('') + funTemplates.map(t => templateCard(t, '')).join('');
+
+// 按"训练什么"的类别筛：孩子可以只看数学、只看思维
+const groupsPresent = Array.from(new Set(templates.templates.map(t => trainLine(t).group)));
+const filterHtml = ['all', ...groupsPresent].map(group => `
+  <button class="chip-filter${group === 'all' ? ' on' : ''}" type="button" data-filter="${group}">${group === 'all' ? '全部' : groupLabel[group]}</button>`).join('');
 
 const cardHtml = cards.map(c => `
   <a class="card game" href="${encodeURI(c.file)}" target="_blank" rel="noopener">
@@ -89,6 +107,11 @@ const html = `<!DOCTYPE html>
   .card canvas{ width:100%; height:auto; image-rendering:pixelated; background:var(--sky); border:3px solid #3B2A1A; }
   .card .name{ font-weight:700; font-size:15px; }
   .card .blurb{ font-size:12px; color:#5B4636; min-height:30px; }
+  .card .tag.train{ background:#FFE9B0; border:2px solid #8A5A36; color:#3B2A1A; font-weight:700; }
+  .filters{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+  .chip-filter{ font:inherit; font-size:13px; padding:4px 12px; border:3px solid #1F2937; border-radius:999px;
+                background:#FFF; color:#1F2937; cursor:pointer; }
+  .chip-filter.on{ background:#F5B400; }
   .card .tag.subject{ background:#0EA5E9; }
   .card .tag{ align-self:flex-start; font-size:11px; padding:2px 7px; background:var(--stone); color:#fff;
               border:2px solid #3B2A1A; }
@@ -335,7 +358,8 @@ const html = `<!DOCTYPE html>
     <p class="hint" id="lib-note">内容只存在这台设备上（localStorage），不上传、不需要账号。</p>
   </section>
   <section id="tab-free" hidden>
-  <h2>① 学习向（按学科）</h2>
+  <h2>① 学习向（按学科）· 每张卡都写了「这一关在训练什么」</h2>
+  <div class="filters" id="filters">${filterHtml}</div>
   <div class="grid" id="templates">${templateHtml}</div>
 
   <h2>② AI 素养课：边玩边看懂 AI</h2>
@@ -983,6 +1007,15 @@ function drawHero() {
   for (const [x, y, color] of blocks) drawBlock(heroCtx, x, y, color, x + y);
 }
 drawHero();
+
+// 按"训练什么"筛选卡片
+const filterButtons = [...document.querySelectorAll('.chip-filter')];
+const templateCards = [...document.querySelectorAll('#templates .card.tpl')];
+filterButtons.forEach(button => button.addEventListener('click', () => {
+  const group = button.dataset.filter;
+  filterButtons.forEach(other => other.classList.toggle('on', other === button));
+  for (const card of templateCards) card.hidden = group !== 'all' && card.dataset.group !== group;
+}));
 
 // 模板图标：一个方块 + 一个装饰
 for (const canvas of document.querySelectorAll('canvas[data-icon]')) {

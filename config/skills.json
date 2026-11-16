@@ -1,0 +1,176 @@
+{
+  "version": "nodon-skills@1",
+  "note": "「这一关在训练什么」：能力词表。每条都要能说出在哪一关练、为什么（why 给教师看，line 给孩子看）。label 是孩子看到的短句，不能写成广告词。",
+  "groups": {
+    "math": "数学",
+    "chinese": "语文",
+    "english": "英语",
+    "science": "科学",
+    "thinking": "思维",
+    "body": "身体",
+    "art": "美术"
+  },
+  "skills": [
+    {
+      "id": "count-sum",
+      "group": "math",
+      "name": "收集加总",
+      "line": "练加总：数清还差几分",
+      "why": "每次捡到的分值不同，孩子要边捡边累计，估算还差多少"
+    },
+    {
+      "id": "exact-sum",
+      "group": "math",
+      "name": "凑整",
+      "line": "练凑整：正好凑到目标分",
+      "why": "多拿一个就爆，必须事先算清组合"
+    },
+    {
+      "id": "prime",
+      "group": "math",
+      "name": "质数判断",
+      "line": "练质数：只打质数砖",
+      "why": "砖块上标着数字，打错扣命，逼孩子先判断再动手"
+    },
+    {
+      "id": "num-add",
+      "group": "math",
+      "name": "数轴加法",
+      "line": "练数轴加法：一次跳几格",
+      "why": "每次跳固定格数，跳几次等于答案"
+    },
+    {
+      "id": "num-div",
+      "group": "math",
+      "name": "数轴除法",
+      "line": "练数轴除法：要跳几次",
+      "why": "目标固定、步长固定，次数就是商"
+    },
+    {
+      "id": "mental-time",
+      "group": "math",
+      "name": "限时口算",
+      "line": "练限时口算：30 秒内算清",
+      "why": "计时器压着，孩子要在压力下算组合"
+    },
+    {
+      "id": "symmetry",
+      "group": "math",
+      "name": "对称",
+      "line": "练对称：想象翻过来的位置",
+      "why": "箱子和目标左右对称，先在心里翻一次再推"
+    },
+    {
+      "id": "pinyin",
+      "group": "chinese",
+      "name": "拼音",
+      "line": "练拼音：看汉字打拼音",
+      "why": "显示汉字、要打拼音，识字课的基本功"
+    },
+    {
+      "id": "letter",
+      "group": "english",
+      "name": "字母手位",
+      "line": "练字母：看字母找键位",
+      "why": "只打单个字母，练键盘手位"
+    },
+    {
+      "id": "word",
+      "group": "english",
+      "name": "单词拼写",
+      "line": "练拼写：看中文打英文",
+      "why": "看到中文要想起英文，再一个字母一个字母打对"
+    },
+    {
+      "id": "food-chain",
+      "group": "science",
+      "name": "顺序链",
+      "line": "练顺序链：谁先谁后",
+      "why": "顺序错了直接判错，把食物链的先后变成可操作的动作"
+    },
+    {
+      "id": "preplan",
+      "group": "thinking",
+      "name": "预判",
+      "line": "练预判：推错一次就救不回来",
+      "why": "走错一步无法挽回，必须先在脑子里走一遍"
+    },
+    {
+      "id": "push-space",
+      "group": "thinking",
+      "name": "空间推理",
+      "line": "练空间推理：箱子往哪推",
+      "why": "只能推不能拉，要把位置关系和路线一起想"
+    },
+    {
+      "id": "condition",
+      "group": "thinking",
+      "name": "条件判断",
+      "line": "练条件：先拿钥匙门才开",
+      "why": "「如果…就…」变成必须执行的规则"
+    },
+    {
+      "id": "direction",
+      "group": "thinking",
+      "name": "方向规则",
+      "line": "练方向：单行通道走错要退回",
+      "why": "一个方向只能走通，试错成本让孩子先观察"
+    },
+    {
+      "id": "route",
+      "group": "thinking",
+      "name": "路线规划",
+      "line": "练规划：先想路线再动",
+      "why": "死路很多，走之前要分段规划"
+    },
+    {
+      "id": "step-order",
+      "group": "thinking",
+      "name": "步骤",
+      "line": "练步骤：按 1→2→3 走",
+      "why": "编号格子必须按顺序踩，练把任务拆成步骤"
+    },
+    {
+      "id": "reflection",
+      "group": "thinking",
+      "name": "反射角",
+      "line": "练反射：接哪一点决定弹哪",
+      "why": "挡板接球位置决定反弹方向，可观察可验证"
+    },
+    {
+      "id": "dodge",
+      "group": "body",
+      "name": "躲闪",
+      "line": "练躲闪：看准路线再动",
+      "why": "追兵有速度差，乱跑一定被抓"
+    },
+    {
+      "id": "aim",
+      "group": "body",
+      "name": "瞄准与节奏",
+      "line": "练瞄准：边躲边打",
+      "why": "要同时躲子弹和开火，练手眼协调"
+    },
+    {
+      "id": "space-timing",
+      "group": "body",
+      "name": "起跳时机",
+      "line": "练时机：看准距离再起跳",
+      "why": "跳早了掉下去，跳晚了撞上"
+    },
+    {
+      "id": "priority",
+      "group": "body",
+      "name": "布防优先级",
+      "line": "练优先级：先守哪一路",
+      "why": "敌人多路来，资源有限，要排序"
+    },
+    {
+      "id": "style",
+      "group": "art",
+      "name": "画风表达",
+      "line": "练表达：同一玩法换一种画法",
+      "why": "玩法不变，只改画法，孩子能看见「风格」这件事"
+    }
+  ]
+}
