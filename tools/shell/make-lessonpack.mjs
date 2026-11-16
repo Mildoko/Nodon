@@ -318,6 +318,7 @@ const curriculumHtml = `<!DOCTYPE html>
   <div class="toolbar">
     <a class="btn" href="./">打开学生主页（同一份，不需要账号）</a>
     <a class="btn" href="curriculum2.html">第二门课 · 用 AI 练一练</a>
+    <a class="btn" href="year-plan.html">学年排期（两门课合排）</a>
     <a class="btn" href="verify.html">核验结业卡</a>
   </div>
   <p class="hint">单元一结束时学生做结业挑战并拿到结业卡；教师用核验页对一眼任务单上的 8 位短码，就知道有没有抄错。</p>

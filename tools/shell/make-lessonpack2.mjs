@@ -215,6 +215,7 @@ const curriculumHtml = `<!DOCTYPE html>
   ${unitCards}
   <div class="toolbar">
     <a class="btn" href="curriculum.html">← AI 素养主线（第一门课）</a>
+    <a class="btn" href="year-plan.html">学年排期（两门课合排）</a>
     <a class="btn" href="./">学生主页</a>
   </div>
 </main>
