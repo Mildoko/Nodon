@@ -34,7 +34,8 @@
     "smoke": "npm run m0:build && node tools/smoke/browser-smoke.mjs",
     "smoke:10": "npm run m0:build && node tools/smoke/browser-smoke.mjs --repeat 10",
     "smoke:course": "node tools/smoke/course-smoke.mjs",
-    "smoke:all": "npm run m0:build && node tools/smoke/browser-smoke.mjs && node tools/smoke/course-smoke.mjs"
+    "smoke:all": "npm run m0:build && node tools/smoke/browser-smoke.mjs && node tools/smoke/course-smoke.mjs && node tools/smoke/touch-smoke.mjs",
+    "smoke:touch": "node tools/smoke/touch-smoke.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"

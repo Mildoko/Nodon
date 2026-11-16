@@ -36,9 +36,11 @@ if (transport === null && process.env.NODON_MODEL_API_KEY && process.env.NODON_M
   transport = httpTransport({});
   modelLabel = `远端 ${process.env.NODON_MODEL_ID ?? '(未指定)'}`;
 }
+// 没有模型也要把站点起来：课程、课时包、核验页都不需要模型；
+// 只有"生成"这一个动作会报错。之前直接 process.exit(1)，等于模型没起来整站就死。
 if (transport === null) {
-  console.error('没有可用模型：启动 ollama（gemma4:e4b-it-qat）或设置 NODON_MODEL_* 环境变量');
-  process.exit(1);
+  console.warn('没有可用模型：/generate 会返回 503。课程/课时包/核验页不受影响。');
+  console.warn('要生成游戏：启动 ollama（gemma4:e4b-it-qat）或设置 NODON_MODEL_* 环境变量后重启。');
 }
 
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
@@ -61,6 +63,9 @@ const server = createServer(async (request, response) => {
     const reply = (code, payload) => { response.writeHead(code, { 'Content-Type': MIME['.json'] }); response.end(JSON.stringify(payload)); };
     if (text === '') return reply(400, { ok: false, error: 'empty' });
     try {
+      if (transport === null) {
+        return reply(503, { ok: false, error: 'no_model', reason: '本机没有可用的模型：这只影响「生成游戏」，课程与核验页面照常可用。' });
+      }
       const { brief, model, dropped, droppedDetails, restated, raw } = await interpret(transport, text);
       console.log('[raw]', raw.slice(0, 200));
       const decision = select(catalogue, brief);

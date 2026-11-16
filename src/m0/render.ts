@@ -1777,6 +1777,7 @@ function resultSummary() {
   };
 }
 let resultShown = false;
+let touchpadElement = null;
 function syncResult() {
   const terminal = state.terminal;
   if (terminal === null) {
@@ -1794,9 +1795,12 @@ function syncResult() {
   resultLine.textContent = summary.line;
   resultPanel.hidden = false;
   resultShown = true;
+  setTouchpadVisible(false);
 }
-function dismissResult() { resultPanel.hidden = true; resultShown = true; }
-againButton.addEventListener('click', function () { resultPanel.hidden = true; resultShown = false; resetButton.click(); });
+function dismissResult() { resultPanel.hidden = true; resultShown = true; setTouchpadVisible(true); }
+againButton.addEventListener('click', function () {
+  resultPanel.hidden = true; resultShown = false; setTouchpadVisible(true); resetButton.click();
+});
 dismissButton.addEventListener('click', dismissResult);
 if (shareButton !== null && codeBox !== null) {
   shareButton.addEventListener('click', function () {
@@ -1933,11 +1937,78 @@ function handleKeyUp(event) {
   refreshHeld();
 }
 canvasElement.addEventListener('pointerdown', () => { canvasElement.focus(); });
+setupTouchpad();
 // 键盘只绑 document 一处：绑两处（画布 + document）时，画布上的按键会冒泡到 document，
 // 同一次按键被处理两遍 —— 打字游戏会一个字进两次，直接打不出词。
 // 绑 document 同时解决了"焦点不在画布上就卡死"的老问题。
 document.addEventListener('keydown', handleKeyDown);
 document.addEventListener('keyup', handleKeyUp);
+/**
+ * 触屏手柄：把触摸翻译成**同一套键盘事件**，复用 handleKeyDown/handleKeyUp。
+ *
+ * 为什么不另写一套输入逻辑：那样等于给游戏开了第二条输入通道，
+ * 浏览器与 Node 的事件序列就可能对不上（C-7 的 parity 就是靠"只有一条通道"保住的）。
+ * 这里只是"人造一次 keydown/keyup"，之后的处理与真键盘完全一致。
+ */
+/** 结算面板弹出时收起手柄：它是 fixed + z-index:20，会盖住弹窗按钮 */
+function setTouchpadVisible(visible) {
+  if (touchpadElement === null || touchpadElement === undefined) return;
+  touchpadElement.style.display = visible ? '' : 'none';
+}
+function setupTouchpad() {
+  const pad = document.getElementById('touchpad');
+  if (pad === null || pad === undefined) return;
+  const isTouch = (typeof window !== 'undefined' && ('ontouchstart' in window || (navigator && navigator.maxTouchPoints > 0)));
+  if (!isTouch) return;
+  touchpadElement = pad;
+  pad.hidden = false;
+  // 打字族要多一行放"点这里打字"；其余族只有方向键（两行就够，别留空行）
+  pad.style.gridTemplateRows = TYPING_INPUT ? 'repeat(3, 56px)' : 'repeat(2, 56px)';
+  for (const button of pad.querySelectorAll('.pad[data-key]')) {
+    const key = String(button.dataset.key);
+    const press = (event) => {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      handleKeyDown({ key: key, preventDefault: function () {} });
+      // 手柄自身不该抢焦点，否则打字框会失焦
+      if (button.blur) button.blur();
+    };
+    const release = (event) => {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      // 轻点（touchstart+touchend 落在同一帧）也必须真的走一格：
+      // 抬指前把方向留在缓冲区里，下一帧由 consumeBuffered() 消费。键盘用的是同一套缓冲。
+      const index = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].indexOf(key);
+      if (index >= 0) {
+        bufferedDirection = { x: index === 0 ? -1 : index === 1 ? 1 : 0, y: index === 2 ? -1 : index === 3 ? 1 : 0 };
+        bufferedTicks = 24;
+      }
+      handleKeyUp({ key: key, preventDefault: function () {} });
+    };
+    button.addEventListener('touchstart', press, { passive: false });
+    button.addEventListener('touchend', release, { passive: false });
+    button.addEventListener('touchcancel', release, { passive: false });
+    // 鼠标/触控笔的点击也走同一条路（桌面调试时用）
+    button.addEventListener('mousedown', press);
+    button.addEventListener('mouseup', release);
+    button.addEventListener('mouseleave', release);
+  }
+  // 打字族：手机上必须有"能唤起系统键盘"的输入框
+  if (TYPING_INPUT) {
+    const typeButton = document.getElementById('pad-type');
+    const typeInput = document.getElementById('pad-input');
+    if (typeButton !== null && typeInput !== null) {
+      typeButton.hidden = false;
+      typeButton.addEventListener('click', () => {
+        typeInput.hidden = false;
+        typeButton.hidden = true;
+        typeInput.focus();
+      });
+      // 输入框只做"敲哪个键"的载体：keydown 会冒泡到 document，被统一处理
+      typeInput.addEventListener('blur', () => {
+        if (String(typeInput.value || '') === '') { typeInput.hidden = true; typeButton.hidden = false; }
+      });
+    }
+  }
+}
 // 点页面任何地方都把焦点还给画布，但不抢输入框（题组之类的）
 document.addEventListener('pointerdown', event => {
   const target = event && event.target;
@@ -2068,6 +2139,8 @@ export const PLAYER_ELEMENT_IDS = [
   'play-canvas', 'hud', 'status', 'start', 'reset', 'sound',
   'result', 'result-badge', 'result-title', 'result-line', 'again', 'dismiss',
   'share-code', 'code-box', 'peer-code', 'peer-go', 'peer-result', 'best-line', 'resume',
+  // 触屏手柄：素材页复用同一份播放器脚本，所以这三个元素也要在（隐藏占位即可）
+  'touchpad', 'pad-type', 'pad-input',
 ] as const;
 /** 素材页用的隐藏占位：让复用播放器脚本的页面也满足"引用即存在" */
 export function hiddenPlayerElements(): string {
@@ -2128,6 +2201,29 @@ export function renderHtml(options: RenderOptions): string {
     'button{font-size:14px;padding:8px 14px;margin:8px 8px 0 0;border-radius:8px;border:1px solid #D1D5DB;background:#fff;cursor:pointer}',
     'button:hover{background:#F3F4F6}',
     '#hud{font-variant-numeric:tabular-nums;font-weight:600}',
+    // 给固定手柄留出空间，内容不会被盖住
+    'main{padding-bottom:210px}',
+    // 矮屏（手机横屏）：画布按可视高度收缩，别让手柄压在棋盘正中
+    '@media (max-height:520px){canvas{max-height:58vh;width:auto;margin:0 auto;display:block}'
+      + '.touchpad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);right:6px;bottom:6px}'
+      + 'main{padding-bottom:170px}h1{font-size:15px;margin:0 0 4px}p{font-size:12px;margin:4px 0}}',
+    // 触屏手柄：只在触屏设备出现（JS 去掉 hidden）。touch-action:none 防止按住时页面滚动
+    // 固定右下角：手机上必须"随时够得着"，又不能挡住棋盘中间（拇指可达区也在这里）
+    '.touchpad{position:fixed;right:10px;bottom:10px;z-index:20;'
+      + 'display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:5px;'
+      + 'padding:7px;border-radius:16px;background:rgba(255,255,255,.86);box-shadow:0 6px 24px rgba(0,0,0,.18);'
+      + 'touch-action:none;user-select:none}',
+    '.touchpad[hidden]{display:none}',
+    '.touchpad .pad{border:3px solid #D1D5DB;border-radius:14px;background:#fff;font-size:20px;color:#374151;'
+      + 'touch-action:none;-webkit-tap-highlight-color:transparent}',
+    '.touchpad .pad:active{background:#E5E7EB}',
+    '.touchpad .pad[data-key="arrowup"]{grid-area:1/2}',
+    '.touchpad .pad[data-key="arrowleft"]{grid-area:2/1}',
+    '.touchpad .pad[data-key="arrowdown"]{grid-area:2/2}',
+    '.touchpad .pad[data-key="arrowright"]{grid-area:2/3}',
+    '.touchpad .pad.wide{grid-area:3/1/4/4;font-size:16px;font-weight:600}',
+    '.pad-input{grid-area:3/1/4/4;font-size:18px;padding:10px;border:3px solid #2563EB;border-radius:12px;'
+      + 'width:100%;box-sizing:border-box}',
     '#status{color:#4B5563}',
     '.share{margin-top:14px;padding:12px;border:1px solid #E5E7EB;border-radius:10px;background:#fff}',
     '.share .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
@@ -2154,6 +2250,15 @@ export function renderHtml(options: RenderOptions): string {
     '</head><body><main>',
     `<h1>${escapeHtml(title)}</h1>`,
     '<canvas id="play-canvas" width="960" height="540" tabindex="0" aria-label="游戏画面"></canvas>',
+    '<div id="touchpad" class="touchpad" hidden>',
+    '  <button class="pad" data-key="arrowup" type="button" aria-label="上">▲</button>',
+    '  <button class="pad" data-key="arrowleft" type="button" aria-label="左">◀</button>',
+    '  <button class="pad" data-key="arrowdown" type="button" aria-label="下">▼</button>',
+    '  <button class="pad" data-key="arrowright" type="button" aria-label="右">▶</button>',
+    '  <button id="pad-type" class="pad wide" type="button" hidden>点这里打字</button>',
+    '  <input id="pad-input" class="pad-input" type="text" inputmode="text" autocomplete="off"',
+    '         autocapitalize="off" autocorrect="off" spellcheck="false" hidden aria-label="打字输入" />',
+    '</div>',
     '<p id="hud" aria-live="polite"></p>',
     '<p id="status" aria-live="polite"></p>',
     '<button id="start" type="button">开始/继续</button>',
