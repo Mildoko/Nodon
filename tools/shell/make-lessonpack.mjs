@@ -18,6 +18,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const curriculum = JSON.parse(readFileSync('config/curriculum.json', 'utf8'));
 const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
 const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
+const { buildSchedule, lessonsFromCurriculum } = await import('../../dist-m0/src/m1/schedule.js');
+const scheduleConfig = JSON.parse(readFileSync('config/schedule.json', 'utf8'));
+const schedule = buildSchedule(scheduleConfig, lessonsFromCurriculum(curriculum));
+if (schedule.problems.length > 0) {
+  console.error('学期周历有问题：');
+  for (const problem of schedule.problems) console.error('  -', problem);
+  process.exit(1);
+}
 
 const stepTitle = new Map();
 for (const unit of course.units) for (const step of unit.steps) stepTitle.set(step.id, `${unit.title} · ${step.title ?? '动手'}`);
@@ -233,6 +241,14 @@ curriculum.units.forEach((entry, unitIndex) => {
   console.log(`已写出 out/${unitFile(unitIndex)}（${unit.id} · ${unit.periods} 课时）`);
 });
 
+const lessonFileById = new Map();
+curriculum.units.forEach((entry, unitIndex) => entry.lessons.forEach((lesson, lessonIndex) => {
+  lessonFileById.set(lesson.id, lessonFile(unitIndex, lessonIndex));
+}));
+const unitTitleById = new Map(curriculum.units.map(entry => [entry.unit.id, entry.unit.title]));
+function lessonLinkFor(lessonId) { return lessonFileById.get(lessonId) ?? 'curriculum.html'; }
+function unitTitleOf(unitId) { return unitTitleById.get(unitId) ?? unitId; }
+
 const unitCards = curriculum.units.map((entry, unitIndex) => {
   const unit = entry.unit;
   const minutes = entry.lessons.reduce((sum, lesson) => sum + lesson.duration, 0);
@@ -269,6 +285,25 @@ const curriculumHtml = `<!DOCTYPE html>
     <span><b>总时长</b> ${totalMinutes} 分钟（约 ${(totalMinutes / 40).toFixed(0)} 课时）</span>
   </div>
   ${unitCards}
+  <h2>学期周历（每周一节，放假周与考试周跳过）</h2>
+  <table class="schedule weeks">
+    <thead><tr><th>周次</th><th>日期</th><th>节次</th><th>这节课</th><th>所属单元</th></tr></thead>
+    <tbody>${schedule.entries.map(entry => `
+      <tr>
+        <td class="num">第 ${entry.week} 周</td>
+        <td>${entry.date}（${['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'][entry.weekday]}）</td>
+        <td class="num">${entry.index}</td>
+        <td><a href="${lessonLinkFor(entry.lessonId)}">${entry.title}</a></td>
+        <td>${unitTitleOf(entry.unitId)}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  <p class="hint">
+    ${schedule.term}：${schedule.startDate} 开始，${schedule.endDate} 结束，共 ${schedule.weeks} 周 / ${schedule.entries.length} 节课。
+    跳过：${schedule.skipped.map(item => '第 ' + item.week + ' 周（' + item.reason + '）').join('、') || '无'}。
+    起始日期、周几、放假周都写在 <code>config/schedule.json</code>，改一处整表重排。
+  </p>
+
   <div class="toolbar">
     <a class="btn" href="./">打开学生主页（同一份，不需要账号）</a>
     <a class="btn" href="verify.html">核验结业卡</a>

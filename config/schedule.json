@@ -1,0 +1,23 @@
+{
+  "version": "nodon-schedule@1",
+  "note": "学期周历：从起始周开始，每周上一次课；放假周与调休周整体跳过（不压缩内容，只是往后推）。 一个学期最多 22 周；排不进去会报错。",
+  "term": "2026 春季学期",
+  "startDate": "2026-03-02",
+  "weekday": 1,
+  "lessonsPerWeek": 1,
+  "skipWeeks": [
+    {
+      "week": 5,
+      "reason": "清明节"
+    },
+    {
+      "week": 10,
+      "reason": "期中考试周"
+    },
+    {
+      "week": 18,
+      "reason": "期末考试周"
+    }
+  ],
+  "maxWeeks": 22
+}
