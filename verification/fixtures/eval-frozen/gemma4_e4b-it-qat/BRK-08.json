@@ -1,0 +1,20 @@
+{
+  "id": "BRK-08",
+  "text": "打砖块，砖上带数字，只打通关号",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "breakout",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "breakout@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "breakout"
+  }
+}

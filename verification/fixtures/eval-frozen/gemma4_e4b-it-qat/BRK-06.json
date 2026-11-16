@@ -1,0 +1,16 @@
+{
+  "id": "BRK-06",
+  "text": "打砖块，密阵速度快点",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "breakout"
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "breakout@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "breakout"
+  }
+}

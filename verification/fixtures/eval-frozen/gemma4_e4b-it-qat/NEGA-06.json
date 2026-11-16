@@ -1,0 +1,26 @@
+{
+  "id": "NEGA-06",
+  "text": "收集糖果，不要那种危险的",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [
+      "relaxed"
+    ],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

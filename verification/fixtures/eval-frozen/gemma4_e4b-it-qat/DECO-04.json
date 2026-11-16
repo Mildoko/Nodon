@@ -1,0 +1,16 @@
+{
+  "id": "DECO-04",
+  "text": "做一个 3D 开放世界",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "low_information",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown"
+  }
+}

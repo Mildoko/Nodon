@@ -1,0 +1,26 @@
+{
+  "id": "COL-01",
+  "text": "收集十颗糖果就过关",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "goal": 10,
+    "normalValue": 1,
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

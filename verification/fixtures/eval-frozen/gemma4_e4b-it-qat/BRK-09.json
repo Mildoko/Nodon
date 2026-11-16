@@ -1,0 +1,20 @@
+{
+  "id": "BRK-09",
+  "text": "经典打砖块，砖块分三排",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "breakout",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "breakout@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "breakout"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "SEQ-05",
+  "text": "顺序游戏，走错就重来",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown",
+    "clarify": "请问您说的顺序游戏是指哪种类型的游戏？例如是迷宫、收集还是其他类型？"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "model_clarify",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown",
+    "modelClarify": "请问您说的顺序游戏是指哪种类型的游戏？例如是迷宫、收集还是其他类型？"
+  }
+}

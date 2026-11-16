@@ -1,0 +1,20 @@
+{
+  "id": "META-03",
+  "text": "超级马里奥那种，跳平台到旗子",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "parkour",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "parkour@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "parkour"
+  }
+}

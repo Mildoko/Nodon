@@ -1,0 +1,23 @@
+{
+  "id": "SUR-08",
+  "text": "躲猫猫，别让人找到",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

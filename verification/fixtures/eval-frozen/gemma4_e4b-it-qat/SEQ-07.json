@@ -1,0 +1,16 @@
+{
+  "id": "SEQ-07",
+  "text": "跟着提示踩格子",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "low_information",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown"
+  }
+}

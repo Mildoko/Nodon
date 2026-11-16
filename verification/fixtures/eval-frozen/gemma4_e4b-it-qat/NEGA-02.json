@@ -1,0 +1,19 @@
+{
+  "id": "NEGA-02",
+  "text": "躲避守卫，别太难",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "softTags": [
+      "relaxed"
+    ]
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

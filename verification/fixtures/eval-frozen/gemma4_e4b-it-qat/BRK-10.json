@@ -1,0 +1,20 @@
+{
+  "id": "BRK-10",
+  "text": "弹球打砖，别让球落地",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "breakout",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "breakout@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "breakout"
+  }
+}

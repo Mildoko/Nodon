@@ -1,0 +1,22 @@
+{
+  "id": "SUR-10",
+  "text": "被两个守卫追，坚持十五秒",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "seconds": 15,
+    "softTags": [
+      "dodge"
+    ]
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {
+      "seconds": 15
+    },
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

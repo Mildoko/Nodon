@@ -1,0 +1,26 @@
+{
+  "id": "COL-08",
+  "text": "吃豆子游戏，节奏快一点",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [
+      "rhythm"
+    ],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "contradiction",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "collect"
+  }
+}

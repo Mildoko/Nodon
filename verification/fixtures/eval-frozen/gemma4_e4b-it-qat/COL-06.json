@@ -1,0 +1,27 @@
+{
+  "id": "COL-06",
+  "text": "盯着计时器抢分，三十秒内拿高分",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "timerEnabled": true,
+    "timerLimit": 30,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {
+      "timerLimit": 30
+    },
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

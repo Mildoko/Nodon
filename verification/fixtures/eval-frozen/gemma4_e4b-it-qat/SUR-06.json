@@ -1,0 +1,16 @@
+{
+  "id": "SUR-06",
+  "text": "在后院躲开追我的机器人",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive"
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

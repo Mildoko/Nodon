@@ -3,3 +3,4 @@ verification/fixtures/** -text
 verification/inputs/** -text
 verification/m0/frozen-event-vector.json -text
 config/** -text
+verification/fixtures/eval-frozen/** -text

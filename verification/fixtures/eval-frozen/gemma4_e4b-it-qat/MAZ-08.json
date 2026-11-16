@@ -1,0 +1,22 @@
+{
+  "id": "MAZ-08",
+  "text": "走迷宫到终点旗",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "maze",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    },
+    "clarify": "迷宫的终点旗是否需要特定的交互机制？"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "model_clarify",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "maze",
+    "modelClarify": "迷宫的终点旗是否需要特定的交互机制？"
+  }
+}

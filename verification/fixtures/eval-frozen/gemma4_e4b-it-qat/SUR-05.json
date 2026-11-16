@@ -1,0 +1,22 @@
+{
+  "id": "SUR-05",
+  "text": "生存挑战，两个追兵，坚持四十五秒",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "seconds": 45,
+    "softTags": [
+      "dodge"
+    ]
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {
+      "seconds": 45
+    },
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

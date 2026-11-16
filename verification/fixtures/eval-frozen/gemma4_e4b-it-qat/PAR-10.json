@@ -1,0 +1,23 @@
+{
+  "id": "PAR-10",
+  "text": "蹦跳过关，躲开路障",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "parkour",
+    "softTags": [
+      "adventure",
+      "relaxed"
+    ],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "contradiction",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "parkour"
+  }
+}

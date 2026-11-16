@@ -1,0 +1,19 @@
+{
+  "id": "DEF-07",
+  "text": "防守阵地，撑过三波",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "defense",
+    "waves": 3
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "defense@1",
+    "fields": {
+      "waves": 3
+    },
+    "clarify": false,
+    "modelRuntime": "defense"
+  }
+}

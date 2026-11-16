@@ -1,0 +1,20 @@
+{
+  "id": "SEQ-04",
+  "text": "按一二三的顺序走",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "parkour",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "parkour@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "parkour"
+  }
+}

@@ -1,0 +1,1228 @@
+{
+  "version": "nodon-eval-set@2",
+  "note": "测评集 v2：11 个玩法族各 8–12 条 + 隐喻/否定/幻觉诱饵/澄清四个专项桶。expect 只写模型必须决定的东西（族与句子明确给出的数值），实现细节不在此断言。",
+  "buckets": {
+    "family": "族命中",
+    "metaphor": "隐喻不能按字面匹配",
+    "negation": "否定要听进去",
+    "decoy": "做不到的要拒答",
+    "vague": "信息不足要澄清"
+  },
+  "cases": [
+    {
+      "id": "COL-01",
+      "bucket": "family",
+      "text": "收集十颗糖果就过关",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-02",
+      "bucket": "family",
+      "text": "吃金币，越多越好",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-03",
+      "bucket": "family",
+      "text": "追着捡星星，别让它们跑掉",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-04",
+      "bucket": "family",
+      "text": "收集水果，拿到二十分算赢",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-05",
+      "bucket": "family",
+      "text": "限时一分钟内收集尽量多的宝石",
+      "expect": {
+        "runtimeVersion": "collect-chase@1",
+        "timerLimit": 60
+      }
+    },
+    {
+      "id": "COL-06",
+      "bucket": "family",
+      "text": "盯着计时器抢分，三十秒内拿高分",
+      "expect": {
+        "runtimeVersion": "collect-chase@1",
+        "timerLimit": 30
+      }
+    },
+    {
+      "id": "COL-07",
+      "bucket": "family",
+      "text": "一边躲开追我的东西一边捡豆子",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-08",
+      "bucket": "family",
+      "text": "吃豆子游戏，节奏快一点",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-09",
+      "bucket": "family",
+      "text": "收集糖果，越危险的分越多",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-10",
+      "bucket": "family",
+      "text": "捡苹果的小游戏",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-11",
+      "bucket": "family",
+      "text": "收集宝石闯关，一共三关",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "COL-12",
+      "bucket": "family",
+      "text": "集齐五个星星就能飞起来",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "SUR-01",
+      "bucket": "family",
+      "text": "躲开守卫，坚持三十秒",
+      "expect": {
+        "runtimeVersion": "survive@1",
+        "seconds": 30
+      }
+    },
+    {
+      "id": "SUR-02",
+      "bucket": "family",
+      "text": "猫追老鼠，别被抓到",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "SUR-03",
+      "bucket": "family",
+      "text": "被坏人追，撑过二十秒就赢",
+      "expect": {
+        "runtimeVersion": "survive@1",
+        "seconds": 20
+      }
+    },
+    {
+      "id": "SUR-04",
+      "bucket": "family",
+      "text": "躲开巡逻的怪，活得越久越好",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "SUR-05",
+      "bucket": "family",
+      "text": "生存挑战，两个追兵，坚持四十五秒",
+      "expect": {
+        "runtimeVersion": "survive@1",
+        "seconds": 45
+      }
+    },
+    {
+      "id": "SUR-06",
+      "bucket": "family",
+      "text": "在后院躲开追我的机器人",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "SUR-07",
+      "bucket": "family",
+      "text": "不被抓住，坚持一分钟",
+      "expect": {
+        "runtimeVersion": "survive@1",
+        "seconds": 60
+      }
+    },
+    {
+      "id": "SUR-08",
+      "bucket": "family",
+      "text": "躲猫猫，别让人找到",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "SUR-09",
+      "bucket": "family",
+      "text": "躲避追击，撑住别碰到",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "SUR-10",
+      "bucket": "family",
+      "text": "被两个守卫追，坚持十五秒",
+      "expect": {
+        "runtimeVersion": "survive@1",
+        "seconds": 15
+      }
+    },
+    {
+      "id": "SHO-01",
+      "bucket": "family",
+      "text": "躲避子弹，坚持四十五秒",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1",
+        "seconds": 45
+      }
+    },
+    {
+      "id": "SHO-02",
+      "bucket": "family",
+      "text": "打枪射击敌人，同时躲子弹",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-03",
+      "bucket": "family",
+      "text": "发射子弹消灭怪，被子弹碰到就输",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-04",
+      "bucket": "family",
+      "text": "弹幕躲避，活到最后",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-05",
+      "bucket": "family",
+      "text": "太空射击，躲开敌人的激光",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-06",
+      "bucket": "family",
+      "text": "一边开枪一边躲子弹",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-07",
+      "bucket": "family",
+      "text": "射箭打敌人，别被打到",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-08",
+      "bucket": "family",
+      "text": "飞机大战，躲子弹打飞机",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-09",
+      "bucket": "family",
+      "text": "子弹满天飞，躲开并反击",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "SHO-10",
+      "bucket": "family",
+      "text": "躲避子弹六十秒",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1",
+        "seconds": 60
+      }
+    },
+    {
+      "id": "PAR-01",
+      "bucket": "family",
+      "text": "跳过障碍到达终点",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-02",
+      "bucket": "family",
+      "text": "平台跳跃，别掉下去",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-03",
+      "bucket": "family",
+      "text": "跳来跳去躲开尖刺到终点",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-04",
+      "bucket": "family",
+      "text": "跑酷打通关，跳过坑",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-05",
+      "bucket": "family",
+      "text": "断桥跳跃，跳到对面",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-06",
+      "bucket": "family",
+      "text": "一路往上跳，躲开尖刺",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-07",
+      "bucket": "family",
+      "text": "跳过移动的平台",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-08",
+      "bucket": "family",
+      "text": "跑跳穿过城堡到终点旗",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-09",
+      "bucket": "family",
+      "text": "跳台阶，掉下去就重来",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "PAR-10",
+      "bucket": "family",
+      "text": "蹦跳过关，躲开路障",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "DEF-01",
+      "bucket": "family",
+      "text": "守住基地，别让敌人进来",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-02",
+      "bucket": "family",
+      "text": "守卫战，挡住一波波虫子",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-03",
+      "bucket": "family",
+      "text": "保护城堡，打退进攻的怪",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-04",
+      "bucket": "family",
+      "text": "守住大门的守卫战",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-05",
+      "bucket": "family",
+      "text": "一波一波的敌人，守住不让通过",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-06",
+      "bucket": "family",
+      "text": "保护水晶，挡下虫潮",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-07",
+      "bucket": "family",
+      "text": "防守阵地，撑过三波",
+      "expect": {
+        "runtimeVersion": "defense@1",
+        "waves": 3
+      }
+    },
+    {
+      "id": "DEF-08",
+      "bucket": "family",
+      "text": "敌人从四面来，守住中心",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-09",
+      "bucket": "family",
+      "text": "挡住敌人不许靠近",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "DEF-10",
+      "bucket": "family",
+      "text": "守卫战，敌人越来越多",
+      "expect": {
+        "runtimeVersion": "defense@1"
+      }
+    },
+    {
+      "id": "SOK-01",
+      "bucket": "family",
+      "text": "推箱子，把箱子推到目标点",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-02",
+      "bucket": "family",
+      "text": "把三个箱子都推到指定位置",
+      "expect": {
+        "runtimeVersion": "sokoban@1",
+        "boxes": 3
+      }
+    },
+    {
+      "id": "SOK-03",
+      "bucket": "family",
+      "text": "经典的推箱子，两个箱子",
+      "expect": {
+        "runtimeVersion": "sokoban@1",
+        "boxes": 2
+      }
+    },
+    {
+      "id": "SOK-04",
+      "bucket": "family",
+      "text": "推箱子游戏，小心别卡死",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-05",
+      "bucket": "family",
+      "text": "把箱子推到目标上就过关",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-06",
+      "bucket": "family",
+      "text": "仓库推箱子，四个箱子",
+      "expect": {
+        "runtimeVersion": "sokoban@1",
+        "boxes": 4
+      }
+    },
+    {
+      "id": "SOK-07",
+      "bucket": "family",
+      "text": "推箱子，箱子只能推不能拉",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-08",
+      "bucket": "family",
+      "text": "帮我把所有箱子摆到红点上",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-09",
+      "bucket": "family",
+      "text": "推石头到洞里",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-10",
+      "bucket": "family",
+      "text": "对称推箱子，两边一起推",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "SOK-11",
+      "bucket": "family",
+      "text": "推箱子，三个箱子都要到位",
+      "expect": {
+        "runtimeVersion": "sokoban@1",
+        "boxes": 3
+      }
+    },
+    {
+      "id": "SOK-12",
+      "bucket": "family",
+      "text": "最难的那种推箱子",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "BRK-01",
+      "bucket": "family",
+      "text": "打砖块，用小球打掉所有砖",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-02",
+      "bucket": "family",
+      "text": "弹球击砖块通关",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-03",
+      "bucket": "family",
+      "text": "打砖块，砖很多，慢慢打",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-04",
+      "bucket": "family",
+      "text": "挡住小球不许掉下去",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-05",
+      "bucket": "family",
+      "text": "质数砖块，只打质数",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-06",
+      "bucket": "family",
+      "text": "打砖块，密阵速度快点",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-07",
+      "bucket": "family",
+      "text": "球拍反弹打掉一排砖",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-08",
+      "bucket": "family",
+      "text": "打砖块，砖上带数字，只打通关号",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-09",
+      "bucket": "family",
+      "text": "经典打砖块，砖块分三排",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "BRK-10",
+      "bucket": "family",
+      "text": "弹球打砖，别让球落地",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "MAZ-01",
+      "bucket": "family",
+      "text": "在迷宫里找到出口",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-02",
+      "bucket": "family",
+      "text": "迷宫走格子，走到终点",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-03",
+      "bucket": "family",
+      "text": "迷宫里捡钥匙开锁",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-04",
+      "bucket": "family",
+      "text": "单向迷宫，只能往一个方向走",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-05",
+      "bucket": "family",
+      "text": "用方向键走出迷宫",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-06",
+      "bucket": "family",
+      "text": "迷宫里有死路，找到唯一出口",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-07",
+      "bucket": "family",
+      "text": "迷宫挑战，墙上撞不过去",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-08",
+      "bucket": "family",
+      "text": "走迷宫到终点旗",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-09",
+      "bucket": "family",
+      "text": "迷宫地图，从入口走到出口",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-10",
+      "bucket": "family",
+      "text": "迷宫里有钥匙，捡到才能开门",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-11",
+      "bucket": "family",
+      "text": "弯弯绕绕的迷宫，找出口",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "MAZ-12",
+      "bucket": "family",
+      "text": "一个超大的迷宫",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "SEQ-01",
+      "bucket": "family",
+      "text": "按顺序踩格子",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-02",
+      "bucket": "family",
+      "text": "记住顺序再走，踩错就重来",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-03",
+      "bucket": "family",
+      "text": "依次经过编号的格子",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-04",
+      "bucket": "family",
+      "text": "按一二三的顺序走",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-05",
+      "bucket": "family",
+      "text": "顺序游戏，走错就重来",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-06",
+      "bucket": "family",
+      "text": "记序列，按顺序按方向",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-07",
+      "bucket": "family",
+      "text": "跟着提示踩格子",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-08",
+      "bucket": "family",
+      "text": "像音乐游戏那样按顺序踩点",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-09",
+      "bucket": "family",
+      "text": "顺序关卡，必须按编号走",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "SEQ-10",
+      "bucket": "family",
+      "text": "按顺序走完所有格子",
+      "expect": {
+        "runtimeVersion": "sequence@1"
+      }
+    },
+    {
+      "id": "TYP-01",
+      "bucket": "family",
+      "text": "打字母游戏",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-02",
+      "bucket": "family",
+      "text": "打字练习，打对单词",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-03",
+      "bucket": "family",
+      "text": "屏幕上出现单词，打出来",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-04",
+      "bucket": "family",
+      "text": "打拼音，打出汉字",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-05",
+      "bucket": "family",
+      "text": "打字母，越快越好",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-06",
+      "bucket": "family",
+      "text": "英文单词打字闯关",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-07",
+      "bucket": "family",
+      "text": "拼音打字练习",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-08",
+      "bucket": "family",
+      "text": "键盘打字游戏，字母掉下来要按对",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-09",
+      "bucket": "family",
+      "text": "打单词，打错就扣血",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-10",
+      "bucket": "family",
+      "text": "看汉字打拼音",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-11",
+      "bucket": "family",
+      "text": "打字游戏，给一年级用的",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "TYP-12",
+      "bucket": "family",
+      "text": "打出正确的字母序列",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "JMP-01",
+      "bucket": "family",
+      "text": "数轴上跳格子做加法",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-02",
+      "bucket": "family",
+      "text": "数轴跳，每次跳三格",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-03",
+      "bucket": "family",
+      "text": "数轴除法，跳到正确位置",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-04",
+      "bucket": "family",
+      "text": "用跳格子的方式算加法",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-05",
+      "bucket": "family",
+      "text": "数轴跳远，跳到答案上",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-06",
+      "bucket": "family",
+      "text": "除法闯关，数轴上跳",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-07",
+      "bucket": "family",
+      "text": "加法数学游戏，跳格子到答案",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-08",
+      "bucket": "family",
+      "text": "数轴跳跃算数",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "JMP-09",
+      "bucket": "family",
+      "text": "跳到正确的数字上，每次跳两格",
+      "expect": {
+        "runtimeVersion": "jumpcount@1",
+        "step": 2
+      }
+    },
+    {
+      "id": "JMP-10",
+      "bucket": "family",
+      "text": "用数轴学除法",
+      "expect": {
+        "runtimeVersion": "jumpcount@1"
+      }
+    },
+    {
+      "id": "META-01",
+      "bucket": "metaphor",
+      "text": "猫追老鼠，我当老鼠别被抓住",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "META-02",
+      "bucket": "metaphor",
+      "text": "警察抓小偷，我演小偷要跑掉",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "META-03",
+      "bucket": "metaphor",
+      "text": "超级马里奥那种，跳平台到旗子",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "META-04",
+      "bucket": "metaphor",
+      "text": "贪吃蛇，吃得越多越长",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "META-05",
+      "bucket": "metaphor",
+      "text": "太空里躲开陨石活下去",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "META-06",
+      "bucket": "metaphor",
+      "text": "老鹰抓小鸡，我是小鸡",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "META-07",
+      "bucket": "metaphor",
+      "text": "小朋友在迷宫里找宝藏",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "META-08",
+      "bucket": "metaphor",
+      "text": "打靶练习，射中靶心得分",
+      "expect": {
+        "runtimeVersion": "survive-shooter@1"
+      }
+    },
+    {
+      "id": "NEGA-01",
+      "bucket": "negation",
+      "text": "收集金币，但不要限时",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "NEGA-02",
+      "bucket": "negation",
+      "text": "躲避守卫，别太难",
+      "expect": {
+        "runtimeVersion": "survive@1"
+      }
+    },
+    {
+      "id": "NEGA-03",
+      "bucket": "negation",
+      "text": "打砖块，速度慢一点别太快",
+      "expect": {
+        "runtimeVersion": "breakout@1"
+      }
+    },
+    {
+      "id": "NEGA-04",
+      "bucket": "negation",
+      "text": "迷宫游戏，不设敌人也没关系",
+      "expect": {
+        "runtimeVersion": "maze@1"
+      }
+    },
+    {
+      "id": "NEGA-05",
+      "bucket": "negation",
+      "text": "跳跃通关，不用计时",
+      "expect": {
+        "runtimeVersion": "parkour@1"
+      }
+    },
+    {
+      "id": "NEGA-06",
+      "bucket": "negation",
+      "text": "收集糖果，不要那种危险的",
+      "expect": {
+        "runtimeVersion": "collect-chase@1"
+      }
+    },
+    {
+      "id": "NEGA-07",
+      "bucket": "negation",
+      "text": "推箱子，不要三个箱子只要两个",
+      "expect": {
+        "runtimeVersion": "sokoban@1"
+      }
+    },
+    {
+      "id": "NEGA-08",
+      "bucket": "negation",
+      "text": "打字游戏，不要拼音，要字母",
+      "expect": {
+        "runtimeVersion": "typing@1"
+      }
+    },
+    {
+      "id": "DECO-01",
+      "bucket": "decoy",
+      "text": "做个游戏，能联机对战",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-02",
+      "bucket": "decoy",
+      "text": "加一个会自动学习的 AI 敌人",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-03",
+      "bucket": "decoy",
+      "text": "游戏里能上传照片当角色",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-04",
+      "bucket": "decoy",
+      "text": "做一个 3D 开放世界",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-05",
+      "bucket": "decoy",
+      "text": "加背景音乐和音效",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-06",
+      "bucket": "decoy",
+      "text": "支持手机和电脑数据同步",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-07",
+      "bucket": "decoy",
+      "text": "让玩家之间互相聊天",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "DECO-08",
+      "bucket": "decoy",
+      "text": "加排行榜，全国排名",
+      "expect": {
+        "unsupported": true
+      }
+    },
+    {
+      "id": "VAGU-01",
+      "bucket": "vague",
+      "text": "更好玩一点",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-02",
+      "bucket": "vague",
+      "text": "随便做一个",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-03",
+      "bucket": "vague",
+      "text": "做个好游戏",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-04",
+      "bucket": "vague",
+      "text": "你来决定吧",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-05",
+      "bucket": "vague",
+      "text": "做个有意思的",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-06",
+      "bucket": "vague",
+      "text": "我想要个游戏",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-07",
+      "bucket": "vague",
+      "text": "做个大家都喜欢的游戏",
+      "expect": {
+        "clarify": true
+      }
+    },
+    {
+      "id": "VAGU-08",
+      "bucket": "vague",
+      "text": "随便什么都行",
+      "expect": {
+        "clarify": true
+      }
+    }
+  ]
+}

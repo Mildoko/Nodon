@@ -1,0 +1,20 @@
+{
+  "id": "META-07",
+  "text": "小朋友在迷宫里找宝藏",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "maze",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "maze@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "maze"
+  }
+}

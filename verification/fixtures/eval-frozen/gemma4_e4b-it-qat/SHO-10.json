@@ -1,0 +1,19 @@
+{
+  "id": "SHO-10",
+  "text": "躲避子弹六十秒",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "seconds": 60
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {
+      "seconds": 60
+    },
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

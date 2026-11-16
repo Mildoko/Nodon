@@ -1,0 +1,19 @@
+{
+  "id": "SUR-01",
+  "text": "躲开守卫，坚持三十秒",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "seconds": 30
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {
+      "seconds": 30
+    },
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

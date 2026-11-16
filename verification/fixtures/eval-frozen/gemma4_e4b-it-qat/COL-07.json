@@ -1,0 +1,26 @@
+{
+  "id": "COL-07",
+  "text": "一边躲开追我的东西一边捡豆子",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [
+      "dodge"
+    ],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

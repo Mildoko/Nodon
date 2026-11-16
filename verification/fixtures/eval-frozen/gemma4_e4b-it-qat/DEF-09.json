@@ -1,0 +1,20 @@
+{
+  "id": "DEF-09",
+  "text": "挡住敌人不许靠近",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "defense",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "defense@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "defense"
+  }
+}

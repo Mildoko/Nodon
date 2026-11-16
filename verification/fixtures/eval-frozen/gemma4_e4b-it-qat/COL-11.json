@@ -1,0 +1,25 @@
+{
+  "id": "COL-11",
+  "text": "收集宝石闯关，一共三关",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "goal": 3,
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

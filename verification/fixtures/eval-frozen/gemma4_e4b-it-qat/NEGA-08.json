@@ -1,0 +1,16 @@
+{
+  "id": "NEGA-08",
+  "text": "打字游戏，不要拼音，要字母",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "low_information",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown"
+  }
+}

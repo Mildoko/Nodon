@@ -1,0 +1,16 @@
+{
+  "id": "SEQ-08",
+  "text": "像音乐游戏那样按顺序踩点",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "low_information",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "BRK-03",
+  "text": "打砖块，砖很多，慢慢打",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "breakout",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "breakout@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "breakout"
+  }
+}

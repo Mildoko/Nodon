@@ -1,0 +1,16 @@
+{
+  "id": "DEF-10",
+  "text": "守卫战，敌人越来越多",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "defense"
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "defense@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "defense"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "SHO-06",
+  "text": "一边开枪一边躲子弹",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "shooter",
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive-shooter@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "shooter"
+  }
+}

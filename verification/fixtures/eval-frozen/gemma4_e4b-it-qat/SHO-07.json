@@ -1,0 +1,23 @@
+{
+  "id": "SHO-07",
+  "text": "射箭打敌人，别被打到",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "shooter",
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive-shooter@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "shooter"
+  }
+}

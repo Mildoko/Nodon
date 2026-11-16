@@ -968,6 +968,69 @@ typing:  按了 20 次键，tick 没有增长（0 → 0）：键盘没进游戏 
 
 改回去就全绿。**能抓到，不是橡皮图章。**
 
+## 测评集 EVAL：150 条，第一次跑就抓出"三族说不出来"（T45）
+
+计划见 `docs/t35-eval-plan.md`。三层都落地了：
+
+| 层 | 东西 | 为什么不能省 |
+|---|---|---|
+| 数据 | `config/eval-set-v2.json` 150 条（11 族 × 8–12 + 隐喻/否定/诱饵/澄清四桶各 8） | 26 条的老集看不出趋势 |
+| 判定 | `src/m1/judge.ts`（四层归因：schema / 族 / 字段 / 澄清拒答） | 只知道"错了"没法决定改 prompt 哪一段 |
+| 报告 | `tools/m1/eval-suite.mjs`（分桶命中率 + 11×11 混淆矩阵 + 门禁）+ `config/eval-gate.json` | 只有一个总分时，一个族全灭会被总数掩盖 |
+
+```
+npm run m1:eval          # 真跑模型，150 条约 4 分钟
+npm run m1:eval:freeze   # 真跑并冻结 150 条输出
+npm run m1:eval:replay   # 离线回放（秒级），回放两次逐字节相同
+```
+
+**为什么要冻结回放**：不冻结的话，"命中率从 88% 掉到 84%" 分不清是模型抖了还是判定器改坏了。
+
+### 首次基线（gemma4:e4b-it-qat，2026-11-16）
+
+```
+整体 97/150（64.7%）  schema 100%  族命中 88.1%  门禁：未通过
+桶：family 61.0% | metaphor 100% | negation 87.5% | decoy 25.0% | vague 100%
+```
+
+| 族 | 命中 | 族 | 命中 |
+|---|---|---|---|
+| breakout@1 | 100% | sokoban@1 | 61.5% |
+| defense@1 | 100% | **sequence@1** | **0%** |
+| collect-chase@1 | 93.3% | **typing@1** | **0%** |
+| parkour@1 | 91.7% | **jumpcount@1** | **0%** |
+| survive@1 | 86.7% | survive-shooter@1 | 72.7% |
+| maze@1 | 85.7% | | |
+
+### 抓到的第一个真问题：11 个族里只有 8 个"说得出来"
+
+`sequence@1` / `typing@1` / `jumpcount@1` 全 0%，但**不是模型不行，是协议里没有这三个族**：
+
+```
+src/m1/brief-protocol.ts  mode: enum ['collect','survive','shooter','parkour',
+                                      'defense','sokoban','breakout','maze','unknown']
+```
+
+模型只能说 `parkour`（"按顺序踩格子"→ parkour）或 `low_information`（"打字母游戏"→ 反问）。
+这三个族目前只能从模板/配方直接进，**孩子用一句话要不到**。混淆矩阵里看得很清楚：
+
+```
+sequence@1   → parkour 4, low_information 4, maze 1, clarify 1
+typing@1     → low_information 12, collect 1
+jumpcount@1  → parkour 7, low_information 3
+```
+
+### 另外三处（都是模型侧，可改 prompt）
+
+1. **射击 ↔ 生存混淆（3/11）**："躲避子弹，坚持四十五秒" 被判成 `survive@1`——缺的正是枪这一维
+2. **拒答桶只有 25%**：`加背景音乐和音效`、`做一个 3D 开放世界` 没被拦，程序侧只认得 `patrol/network/publish/asset_upload/script/physics` 六类
+3. **clarify_extra 26 次**：程序把"能做的话"反问了。这是上一轮修 `clarify` 之后剩下的部分——`low_information` 判定偏严
+
+### 门禁怎么用
+
+阈值在 `config/eval-gate.json`（数据，不写死）：schema 100% / 整体族 ≥95% / 每族 ≥90% / 拒答 ≥90% / 澄清 ≥90%。
+现在**故意是红的**——红的才说明它在工作。要不要放宽阈值，得先决定"三族说不出来"算不算能交付。
+
 ## 全流程示范：一条命令录一遍，19 步全断言（T44）
 
 问题不是"能不能跑通"，而是"跑通了没有证据"。所以示范做成了**会失败的脚本**：

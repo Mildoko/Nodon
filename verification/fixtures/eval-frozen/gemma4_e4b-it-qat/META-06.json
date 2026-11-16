@@ -1,0 +1,16 @@
+{
+  "id": "META-06",
+  "text": "老鹰抓小鸡，我是小鸡",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive"
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

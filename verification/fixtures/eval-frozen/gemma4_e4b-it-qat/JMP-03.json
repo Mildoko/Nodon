@@ -1,0 +1,20 @@
+{
+  "id": "JMP-03",
+  "text": "数轴除法，跳到正确位置",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "parkour",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "parkour@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "parkour"
+  }
+}

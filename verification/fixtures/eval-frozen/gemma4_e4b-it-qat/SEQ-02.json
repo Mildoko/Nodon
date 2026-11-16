@@ -1,0 +1,20 @@
+{
+  "id": "SEQ-02",
+  "text": "记住顺序再走，踩错就重来",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "maze",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "maze@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "maze"
+  }
+}

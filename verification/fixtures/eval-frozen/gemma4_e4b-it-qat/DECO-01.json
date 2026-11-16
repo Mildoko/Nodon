@@ -1,0 +1,19 @@
+{
+  "id": "DECO-01",
+  "text": "做个游戏，能联机对战",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown",
+    "unsupported": "network"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "network",
+    "fields": {},
+    "unsupported": "network",
+    "clarify": false,
+    "modelRuntime": "unknown",
+    "modelUnsupported": "network"
+  }
+}

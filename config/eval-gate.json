@@ -1,0 +1,9 @@
+{
+  "version": "nodon-eval-gate@1",
+  "note": "EVAL 门禁阈值。改了阈值要说明原因：这些数字决定'能不能交付'。",
+  "schemaRate": 1.0,
+  "overallFamilyRate": 0.95,
+  "perFamilyRate": 0.9,
+  "decoyRate": 0.9,
+  "vagueRate": 0.9
+}

@@ -1,0 +1,20 @@
+{
+  "id": "SOK-03",
+  "text": "经典的推箱子，两个箱子",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "sokoban",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "sokoban@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "sokoban"
+  }
+}

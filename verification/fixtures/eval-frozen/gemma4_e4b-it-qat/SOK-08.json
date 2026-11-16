@@ -1,0 +1,22 @@
+{
+  "id": "SOK-08",
+  "text": "帮我把所有箱子摆到红点上",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "sokoban",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    },
+    "clarify": "请问箱子和目标点是固定数量的，还是需要自动生成？"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "model_clarify",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "sokoban",
+    "modelClarify": "请问箱子和目标点是固定数量的，还是需要自动生成？"
+  }
+}

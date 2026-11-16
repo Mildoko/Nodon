@@ -1,0 +1,25 @@
+{
+  "id": "SHO-04",
+  "text": "弹幕躲避，活到最后",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [
+      "dodge"
+    ],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

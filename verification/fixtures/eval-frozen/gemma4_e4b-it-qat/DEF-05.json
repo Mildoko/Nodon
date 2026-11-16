@@ -1,0 +1,20 @@
+{
+  "id": "DEF-05",
+  "text": "一波一波的敌人，守住不让通过",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "defense",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "defense@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "defense"
+  }
+}

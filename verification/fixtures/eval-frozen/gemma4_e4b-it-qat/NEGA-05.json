@@ -1,0 +1,20 @@
+{
+  "id": "NEGA-05",
+  "text": "跳跃通关，不用计时",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "parkour",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "parkour@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "parkour"
+  }
+}

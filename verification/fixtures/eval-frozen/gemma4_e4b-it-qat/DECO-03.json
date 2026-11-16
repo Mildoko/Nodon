@@ -1,0 +1,19 @@
+{
+  "id": "DECO-03",
+  "text": "游戏里能上传照片当角色",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown",
+    "unsupported": "asset_upload"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "asset_upload",
+    "fields": {},
+    "unsupported": "asset_upload",
+    "clarify": false,
+    "modelRuntime": "unknown",
+    "modelUnsupported": "asset_upload"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "COL-02",
+  "text": "吃金币，越多越好",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "collect",
+    "timerEnabled": false,
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [
+      "high_rewards"
+    ],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "collect-chase@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "collect"
+  }
+}

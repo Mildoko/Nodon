@@ -1,0 +1,16 @@
+{
+  "id": "DECO-02",
+  "text": "加一个会自动学习的 AI 敌人",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "unknown"
+  },
+  "observation": {
+    "schemaValid": true,
+    "reasonCode": "low_information",
+    "fields": {},
+    "clarify": true,
+    "modelRuntime": "unknown"
+  }
+}

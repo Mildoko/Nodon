@@ -1,0 +1,20 @@
+{
+  "id": "MAZ-10",
+  "text": "迷宫里有钥匙，捡到才能开门",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "maze",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_snack"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "maze@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "maze"
+  }
+}

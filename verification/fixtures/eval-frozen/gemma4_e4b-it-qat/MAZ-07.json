@@ -1,0 +1,20 @@
+{
+  "id": "MAZ-07",
+  "text": "迷宫挑战，墙上撞不过去",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "maze",
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "maze@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "maze"
+  }
+}

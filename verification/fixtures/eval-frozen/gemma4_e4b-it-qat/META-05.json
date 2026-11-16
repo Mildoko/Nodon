@@ -1,0 +1,19 @@
+{
+  "id": "META-05",
+  "text": "太空里躲开陨石活下去",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "survive",
+    "softTags": [
+      "dodge"
+    ]
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "survive"
+  }
+}

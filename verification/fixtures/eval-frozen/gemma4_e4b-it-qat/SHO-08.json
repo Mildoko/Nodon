@@ -1,0 +1,23 @@
+{
+  "id": "SHO-08",
+  "text": "飞机大战，躲子弹打飞机",
+  "model": "gemma4:e4b-it-qat",
+  "base": "http://127.0.0.1:11434",
+  "modelOutput": {
+    "mode": "shooter",
+    "counts": {
+      "guard": 0
+    },
+    "softTags": [],
+    "presentation": {
+      "themeId": "theme_r0_contrast"
+    }
+  },
+  "observation": {
+    "schemaValid": true,
+    "actualRuntime": "survive-shooter@1",
+    "fields": {},
+    "clarify": false,
+    "modelRuntime": "shooter"
+  }
+}
