@@ -212,7 +212,7 @@ const html = `<!DOCTYPE html>
   <nav class="tabs">
     <button id="tab-course-btn" class="tab active" type="button">课程（按顺序学）</button>
     <button id="tab-free-btn" class="tab" type="button">自由创作</button>
-    <a class="tab teacher" href="lessonpack.html" target="_blank" rel="noopener">教师课时包 ↗</a>
+    <a class="tab teacher" href="curriculum.html" target="_blank" rel="noopener">教师排课表 ↗</a>
     <a class="tab teacher" href="verify.html" target="_blank" rel="noopener">核验结业卡 ↗</a>
   </nav>
   <section id="tab-course">

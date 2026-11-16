@@ -1,68 +1,54 @@
 /**
- * 生成教师课时包 out/lessonpack.html：一节课的节奏 + 可打印任务单。
+ * 生成教师课时包与排课表：
+ *   out/curriculum.html   单元排课表（教研组看：3 节课怎么排、覆盖哪些 AI 概念、怎么收作业）
+ *   out/lessonpack.html   第 1 节课（保持老文件名，之前的链接不会断）
+ *   out/lessonpack-2.html 第 2 节课
+ *   out/lessonpack-3.html 第 3 节课
  *
- * 为什么单独一个文件而不是塞进外壳：
- *   教师上课时只要这一个页面——上半是教案（教师看），下半是任务单（学生填、可打印）。
- *   单文件、零外链、零网络字体，机房/教室推过去就能用；打印时只留任务单。
+ * 为什么分成"排课表 + 每节课一个文件"：
+ *   教研组要的是整单元视野；上课的老师只要自己那一节（打印任务单时不该带别人的教案）。
  *
- * 用法：node tools/shell/make-lessonpack.mjs
+ * 数据自检（不过就退出码 1）：
+ *   - 每节课的时间段合计必须等于该节时长，且等于单元里的 minutesEach
+ *   - 每段引用的课程步骤 id 必须真实存在
+ *   - 单元 periods 必须等于课节数
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const lesson = JSON.parse(readFileSync('config/lessonpack.json', 'utf8')).lesson;
+const pack = JSON.parse(readFileSync('config/lessonpack.json', 'utf8'));
 const course = JSON.parse(readFileSync('config/course.json', 'utf8'));
+const aiLessons = JSON.parse(readFileSync('config/ai-lessons.json', 'utf8')).lessons;
 
-// 校验：时间段合计必须等于课时；courseRef 必须真的存在（否则教师按它讲会踩空）
-const stepIds = new Set(course.units.flatMap(unit => unit.steps.map(step => step.id)));
+const stepTitle = new Map();
+for (const unit of course.units) for (const step of unit.steps) stepTitle.set(step.id, `${unit.title} · ${step.title ?? '动手'}`);
+const stepIds = new Set(stepTitle.keys());
+const aiIds = new Set(aiLessons.map(item => item.id));
+
 const problems = [];
-if (lesson.segments.reduce((sum, segment) => sum + segment.minutes, 0) !== lesson.duration) {
-  problems.push(`时间段合计 ${lesson.segments.reduce((sum, segment) => sum + segment.minutes, 0)} 分钟 ≠ 课时 ${lesson.duration} 分钟`);
+const unit = pack.unit;
+if (unit.periods !== pack.lessons.length) problems.push(`单元写 ${unit.periods} 课时，但只有 ${pack.lessons.length} 节课`);
+for (const segment of unit.coverage ?? []) {
+  if (!aiIds.has(segment)) problems.push(`单元覆盖的 AI 概念 ${segment} 不存在`);
 }
-for (const segment of lesson.segments) {
-  if (!stepIds.has(segment.courseRef)) problems.push(`第「${segment.title}」段引用了不存在的课程步骤 ${segment.courseRef}`);
-  for (const field of ['teacherSays', 'studentDoes', 'observe']) {
-    if (!segment[field] || String(segment[field]).trim() === '') problems.push(`第「${segment.title}」段缺少 ${field}`);
+for (const lesson of pack.lessons) {
+  const total = lesson.segments.reduce((sum, segment) => sum + segment.minutes, 0);
+  if (total !== lesson.duration) problems.push(`${lesson.id}：各段合计 ${total} 分钟 ≠ 本节 ${lesson.duration} 分钟`);
+  if (lesson.duration !== unit.minutesEach) problems.push(`${lesson.id}：本节 ${lesson.duration} 分钟 ≠ 单元统一 ${unit.minutesEach} 分钟`);
+  if (lesson.worksheet.length < 3) problems.push(`${lesson.id}：任务单至少 3 题`);
+  for (const segment of lesson.segments) {
+    if (!stepIds.has(segment.courseRef)) problems.push(`${lesson.id}：引用了不存在的课程步骤 ${segment.courseRef}`);
+    for (const field of ['teacherSays', 'studentDoes', 'observe']) {
+      if (!segment[field] || String(segment[field]).trim() === '') problems.push(`${lesson.id}/${segment.title}：缺少 ${field}`);
+    }
   }
 }
-if (lesson.worksheet.length < 3) problems.push('任务单至少 3 题');
 if (problems.length > 0) {
   console.error('课时包数据有问题：');
   for (const problem of problems) console.error('  -', problem);
   process.exit(1);
 }
 
-const stepTitle = new Map();
-for (const unit of course.units) for (const step of unit.steps) stepTitle.set(step.id, `${unit.title} · ${step.title ?? '动手'}`);
-
-const segmentHtml = lesson.segments.map((segment, index) => `
-  <section class="seg">
-    <div class="seg-head">
-      <span class="seg-index">${index + 1}</span>
-      <span class="seg-title">${segment.title}</span>
-      <span class="seg-time">${segment.minutes} 分钟</span>
-    </div>
-    <dl>
-      <dt>教师说</dt><dd>${String(segment.teacherSays).replace(/\n/g, '<br>')}</dd>
-      <dt>学生做</dt><dd>${segment.studentDoes}</dd>
-      <dt>观察点</dt><dd>${segment.observe}</dd>
-      <dt>对应课程步骤</dt><dd class="seg-ref">${segment.courseRef} · ${stepTitle.get(segment.courseRef) ?? ''}</dd>
-    </dl>
-  </section>`).join('');
-
-const worksheetHtml = lesson.worksheet.map(item => `
-  <div class="wq">
-    <div class="wq-title">${item.title}</div>
-    <div class="wq-prompt">${item.prompt}</div>
-    ${Array.isArray(item.fields) && item.fields.length > 0
-      ? `<div class="wfields">${item.fields.map(field => `<span class="wfield"><b>${field}</b> __________</span>`).join('')}</div>`
-      : ''}
-    ${Array.from({ length: item.lines }, () => '<div class="wline"></div>').join('')}
-  </div>`).join('');
-
-const html = `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${lesson.title} · 教师课时包</title>
-<style>
+const SHARED_CSS = `
   :root{ --ink:#1F2937; --line:#3B2A1A; --paper:#FFFDF6; }
   *{ box-sizing:border-box; }
   body{ margin:0; font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:#F5F3EE; }
@@ -90,47 +76,149 @@ const html = `<!DOCTYPE html>
   .wline{ border-bottom:1.5px dashed #9CA3AF; height:24px; }
   .wfields{ display:flex; flex-wrap:wrap; gap:18px; font-size:13px; margin:4px 0 8px; }
   .wfield b{ font-weight:600; color:#374151; }
-  .toolbar{ display:flex; gap:10px; align-items:center; margin:16px 0; }
-  .toolbar button{ font:inherit; font-size:14px; padding:8px 14px; border:3px solid var(--line); background:#6BBF59; box-shadow:0 3px 0 var(--line); cursor:pointer; }
+  .toolbar{ display:flex; gap:10px; align-items:center; margin:16px 0; flex-wrap:wrap; }
+  .toolbar button, .toolbar a.btn{ font:inherit; font-size:14px; padding:8px 14px; border:3px solid var(--line);
+    background:#6BBF59; box-shadow:0 3px 0 var(--line); cursor:pointer; text-decoration:none; color:inherit; }
+  .toolbar a.btn{ background:#fff; }
   .toolbar .hint{ font-size:12px; color:#6B7280; }
+  table.schedule{ width:100%; border-collapse:collapse; background:#fff; font-size:13.5px; }
+  table.schedule th, table.schedule td{ border:2px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  table.schedule th{ background:#FDE68A; font-size:13px; }
+  table.schedule td.num{ width:2.2em; text-align:center; font-weight:700; }
+  .unitbox{ border:4px solid var(--line); background:var(--paper); box-shadow:0 4px 0 var(--line); padding:14px 16px; margin-bottom:16px; }
+  .unitbox h2{ margin:0 0 8px; font-size:17px; text-transform:none; letter-spacing:0; }
+  .coverage{ display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 0; padding:0; list-style:none; }
+  .coverage li{ font-size:12px; background:#DCFCE7; border:2px solid #16A34A; padding:2px 8px; }
   @media print{
     body{ background:#fff; }
-    .toolbar, .seg, h2, .goal, .meta, h1 { display:none !important; }
+    .toolbar, .seg, h2, .goal, .meta, h1, .unitbox, table.schedule { display:none !important; }
     main{ padding:0; max-width:none; }
     .sheet{ border:0; padding:0; }
     .wline{ border-bottom:1px solid #6B7280; }
   }
-</style></head><body>
+`;
+
+const segmentHtml = (lesson) => lesson.segments.map((segment, index) => `
+  <section class="seg">
+    <div class="seg-head">
+      <span class="seg-index">${index + 1}</span>
+      <span class="seg-title">${segment.title}</span>
+      <span class="seg-time">${segment.minutes} 分钟</span>
+    </div>
+    <dl>
+      <dt>教师说</dt><dd>${String(segment.teacherSays).replace(/\n/g, '<br>')}</dd>
+      <dt>学生做</dt><dd>${segment.studentDoes}</dd>
+      <dt>观察点</dt><dd>${segment.observe}</dd>
+      <dt>对应课程步骤</dt><dd class="seg-ref">${segment.courseRef} · ${stepTitle.get(segment.courseRef) ?? ''}</dd>
+    </dl>
+  </section>`).join('');
+
+const worksheetHtml = (lesson) => lesson.worksheet.map(item => `
+  <div class="wq">
+    <div class="wq-title">${item.title}</div>
+    <div class="wq-prompt">${item.prompt}</div>
+    ${Array.isArray(item.fields) && item.fields.length > 0
+      ? `<div class="wfields">${item.fields.map(field => `<span class="wfield"><b>${field}</b> __________</span>`).join('')}</div>`
+      : ''}
+    ${Array.from({ length: item.lines }, () => '<div class="wline"></div>').join('')}
+  </div>`).join('');
+
+mkdirSync('out', { recursive: true });
+
+/** 每节课一个文件；第 1 节沿用 lessonpack.html 这个老名字 */
+pack.lessons.forEach((lesson, index) => {
+  const fileName = index === 0 ? 'lessonpack.html' : `lessonpack-${index + 1}.html`;
+  const others = pack.lessons
+    .map((item, position) => position === index ? ''
+      : `<a class="btn" href="${position === 0 ? 'lessonpack.html' : `lessonpack-${position + 1}.html`}">第 ${position + 1} 节</a>`)
+    .join('');
+  const html = `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${lesson.title} · 教师课时包</title>
+<style>${SHARED_CSS}</style></head><body>
 <main>
   <h1>${lesson.title}</h1>
   <div class="meta">
-    <span><b>学科</b> ${lesson.subject}</span>
-    <span><b>年级</b> ${lesson.grade}</span>
+    <span><b>单元</b> ${unit.title}</span>
+    <span><b>第几节</b> ${index + 1} / ${pack.lessons.length}</span>
+    <span><b>学科</b> ${unit.subject}</span>
+    <span><b>年级</b> ${unit.grade}</span>
     <span><b>时长</b> ${lesson.duration} 分钟</span>
-    <span><b>课时编号</b> ${lesson.id}</span>
   </div>
-  <div class="meta"><span><b>前置要求</b> ${lesson.prerequisite}</span></div>
   <div class="goal"><b>这节课的目标</b>：${lesson.goal}</div>
 
   <div class="toolbar">
     <button type="button" onclick="window.print()">打印任务单</button>
-    <span class="hint">打印时只会输出下半部分的「学生任务单」。学生用同一份 Nodon 主页，不需要账号。</span>
+    <a class="btn" href="curriculum.html">← 回到排课表</a>
+    ${others}
+    <span class="hint">打印只输出下半部分的「学生任务单」。学生用同一份 Nodon 主页，不需要账号。</span>
   </div>
 
   <h2>上课节奏</h2>
-  ${segmentHtml}
+  ${segmentHtml(lesson)}
 
   <h2>学生任务单（可打印）</h2>
   <div class="sheet">
     <h3>${lesson.title} · 学生任务单</h3>
     <div class="sheet-meta"><span>姓名：__________</span><span>班级：__________</span><span>日期：__________</span></div>
-    ${worksheetHtml}
+    ${worksheetHtml(lesson)}
   </div>
 </main>
 </body></html>
 `;
+  writeFileSync(`out/${fileName}`, html, 'utf8');
+  console.log(`已写出 out/${fileName}（第 ${index + 1} 节 · ${lesson.duration} 分钟 · 任务单 ${lesson.worksheet.length} 题）`);
+});
 
-mkdirSync('out', { recursive: true });
-writeFileSync('out/lessonpack.html', html, 'utf8');
-console.log(`已写出 out/lessonpack.html（${Buffer.byteLength(html)} 字节）`);
-console.log(`课时 ${lesson.duration} 分钟 / ${lesson.segments.length} 段 / 任务单 ${lesson.worksheet.length} 题（${lesson.worksheet.reduce((sum, item) => sum + item.lines, 0)} 行）`);
+// 排课表
+const scheduleRows = pack.lessons.map((lesson, index) => `
+  <tr>
+    <td class="num">${index + 1}</td>
+    <td><b><a href="${index === 0 ? 'lessonpack.html' : `lessonpack-${index + 1}.html`}">${lesson.title}</a></b>
+        <div class="hint">${lesson.goal}</div></td>
+    <td>${lesson.duration} 分钟</td>
+    <td>${lesson.segments.map(segment => segment.courseRef).filter((id, position, all) => all.indexOf(id) === position).join('、')}</td>
+    <td>${lesson.worksheet.length} 题 · ${lesson.worksheet.reduce((sum, item) => sum + item.lines, 0)} 行</td>
+  </tr>`).join('');
+
+const curriculumHtml = `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${unit.title} · 排课表</title>
+<style>${SHARED_CSS}</style></head><body>
+<main>
+  <h1>${unit.title}</h1>
+  <div class="unitbox">
+    <h2>单元概览</h2>
+    <div class="meta">
+      <span><b>编号</b> ${unit.id}</span>
+      <span><b>学科</b> ${unit.subject}</span>
+      <span><b>年级</b> ${unit.grade}</span>
+      <span><b>课时</b> ${unit.periods} 节 × ${unit.minutesEach} 分钟 = ${unit.periods * unit.minutesEach} 分钟</span>
+    </div>
+    <p class="goal">${unit.summary}</p>
+    <div><b>这单元覆盖的 AI 概念</b>
+      <ul class="coverage">${(unit.coverage ?? []).map(id => {
+        const found = aiLessons.find(item => item.id === id);
+        return `<li>${id} ${found ? found.title : ''}</li>`;
+      }).join('')}</ul>
+    </div>
+    <p class="hint"><b>怎么收作业</b>：${unit.assessment}</p>
+  </div>
+
+  <h2>排课表</h2>
+  <table class="schedule">
+    <thead><tr><th>节次</th><th>这节课</th><th>时长</th><th>用到的课程步骤</th><th>任务单</th></tr></thead>
+    <tbody>${scheduleRows}</tbody>
+  </table>
+
+  <h2>给学生的一句话</h2>
+  <div class="toolbar">
+    <a class="btn" href="./">打开学生主页（同一份，不需要账号）</a>
+    <a class="btn" href="verify.html">核验结业卡</a>
+  </div>
+  <p class="hint">三节课上完，学生应拿到结业卡；教师用核验页对一眼任务单上的 8 位短码，就知道有没有抄错。</p>
+</main>
+</body></html>
+`;
+writeFileSync('out/curriculum.html', curriculumHtml, 'utf8');
+console.log(`已写出 out/curriculum.html（${unit.periods} 课时 · 覆盖 ${(unit.coverage ?? []).length} 个 AI 概念）`);
