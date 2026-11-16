@@ -206,6 +206,7 @@ const server = createServer(async (request, response) => {
       }
       if (payload.kind === 'card') {
         const card = buildGraduationCard({
+          ...(typeof payload.scopeGroup === 'string' && payload.scopeGroup.length > 0 ? { scopeGroup: payload.scopeGroup } : {}),
           unitsDone: Number(payload.unitsDone ?? 0), unitsTotal: Number(payload.unitsTotal ?? 0),
           auditCaught: Number(payload.auditCaught ?? 0), auditTried: Number(payload.auditTried ?? 0),
           graduated: payload.graduated === true,

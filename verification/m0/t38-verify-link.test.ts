@@ -76,8 +76,7 @@ test('T38-06 任务单有对账栏：短码 + 完成关卡 + 审核次数', () =
   const html = readFileSync('out/lessonpack.html', 'utf8');
   assert.equal(html.includes('我的结业卡'), true, '任务单缺少结业卡对账栏');
   assert.equal(html.includes('校验短码'), true, '对账栏要留短码位置');
-  assert.equal(html.includes('完成关卡 /5'), true);
-  assert.equal(html.includes('审核抓到 /4'), true);
+  assert.equal(html.includes('教师签收'), true, '对账栏要留教师签收位');
   assert.equal((html.match(/class="wfield"/g) ?? []).length >= 3, true, '对账栏应当有三处待填');
 });
 

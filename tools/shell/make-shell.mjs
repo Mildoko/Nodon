@@ -155,9 +155,26 @@ const html = `<!DOCTYPE html>
               background:#F3F4F6; border:2px solid #D1D5DB; padding:6px; margin:0; color:#374151; }
   .cert-short{ font-size:11px; color:#5B4636; margin:6px 0 0; }
   .cert-short b{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; letter-spacing:2px; color:#1F6E3A; }
+  .cert-slip{ width:640px; max-width:100%; box-sizing:border-box; margin-top:14px; border:3px dashed #3B2A1A;
+              background:#fff; padding:12px 16px; font-size:12px; color:#3B2A1A; }
+  .cert-slip .slip-title{ font-weight:700; font-size:13px; margin-bottom:8px; letter-spacing:1px; }
+  .cert-slip .slip-row{ display:flex; align-items:baseline; gap:8px; margin:8px 0; flex-wrap:wrap; }
+  .cert-slip .slip-row span{ color:#5B4636; }
+  .cert-slip .slip-row i{ display:inline-block; border-bottom:1.5px solid #9CA3AF; height:14px; flex:1 1 90px; max-width:150px; }
+  .cert-slip .slip-row i.long{ max-width:240px; }
+  .cert-slip .slip-row b{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:15px;
+                          letter-spacing:2px; color:#1F6E3A; }
   .cert-foot{ display:flex; justify-content:space-between; gap:10px; margin-top:10px; padding-top:8px;
               border-top:2px solid #3B2A1A; font-size:11px; color:#5B4636; }
-  /* 打印时只留证书 */
+  /* 打印时只留证书 + 作业栏（A4 纵向，一页纸搞定作业与凭证） */
+  @page{ size:A4 portrait; margin:12mm; }
+  @media print{
+    header, .tabs, #tab-free, #tab-lib, .coursemap, .lesson-card, .lesson-tools, .aibox, .intent, main > h2{ display:none !important; }
+    #gradbox{ border:0; padding:0; background:#fff; }
+    #grad-tasks, #grad-status, .gradcard .row, .gradcard .hint, #grad-card-text{ display:none !important; }
+    .certificate, .cert-slip{ box-shadow:none; margin:0 auto; page-break-inside:avoid; }
+    .cert-slip{ margin-top:10mm; }
+  }
   @media print{
     body{ background:#fff; }
     header, .tabs, #tab-free, .coursemap, .lesson-card, .lesson-tools, .aibox, .intent, main > h2{ display:none !important; }
@@ -280,11 +297,17 @@ const html = `<!DOCTYPE html>
             <span class="cert-note">课程统计为本地记录，成绩码绑定这一份作品</span>
           </div>
         </div>
+        <div id="cert-slip" class="cert-slip">
+          <div class="slip-title">作业栏（打印后手写）</div>
+          <div class="slip-row"><span>姓名</span><i></i><span>班级</span><i></i><span>日期</span><i></i></div>
+          <div class="slip-row"><span>教师核验短码</span><b id="slip-code">__________</b><span>（与证书上的短码一致）</span></div>
+          <div class="slip-row"><span>三题</span><i></i><span>教师签收</span><i class="long"></i></div>
+        </div>
         <pre id="grad-card-text" hidden></pre>
         <div class="row">
           <button id="grad-copy" type="button">复制文字</button>
-          <button id="grad-print" type="button">打印 / 存 PDF</button>
-          <span class="hint">想发朋友圈？直接对这张卡截图就行。</span>
+          <button id="grad-print" type="button">打印结业凭证（A4）</button>
+          <span class="hint">A4 一页：证书 + 作业栏（姓名/班级/短码/教师签收），不用再截图。</span>
         </div>
       </div>
     </div>
@@ -778,7 +801,13 @@ let graduationCardText = '';
 async function showGraduationCard() {
   if (gradCard.hidden === false) return;
   const stats = auditStatsForCard();
-  const unitsDone = COURSE.units.filter((unit, index) => isUnitComplete(index)).length;
+  // 结业范围内的课数（不是整门课程）：结业只要求某个单元学完
+  const scopeGroup = (COURSE.graduation && COURSE.graduation.afterGroup) || '';
+  const scopeIndexes = COURSE.units
+    .map(function (unit, index) { return { unit: unit, index: index }; })
+    .filter(function (entry) { return scopeGroup === '' || entry.unit.group === scopeGroup; });
+  const unitsDone = scopeIndexes.filter(function (entry) { return isUnitComplete(entry.index); }).length;
+  const unitsTotal = scopeIndexes.length;
   // 结业卡由 /grade 生成（同一份 buildGraduationCard，含可核对的挑战码）
   let semanticHash = 'sha256:' + '0'.repeat(64);
   try {
@@ -789,7 +818,7 @@ async function showGraduationCard() {
     const response = await fetch('/grade', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        kind: 'card', unitsDone: unitsDone, unitsTotal: COURSE.units.length,
+        kind: 'card', scopeGroup: scopeGroup, unitsDone: unitsDone, unitsTotal: unitsTotal,
         auditCaught: stats.caught, auditTried: stats.tried, graduated: true,
         scoreMoves: 12, scoreTicks: 900, gameSemanticHash: semanticHash,
       }),
@@ -798,7 +827,7 @@ async function showGraduationCard() {
     graduationCardText = String(card.text || '');
     gradCardText.textContent = graduationCardText;
     renderCertificate({
-      unitsDone: unitsDone, unitsTotal: COURSE.units.length,
+      unitsDone: unitsDone, unitsTotal: unitsTotal, scopeGroup: scopeGroup,
       caught: stats.caught, tried: stats.tried,
       code: String(card.code || ''), shortCheck: String(card.shortCheck || ''),
     });
@@ -811,6 +840,7 @@ async function showGraduationCard() {
 const certName = document.getElementById('cert-name');
 const certCode = document.getElementById('cert-code');
 const certShort = document.getElementById('cert-short');
+const slipCode = document.getElementById('slip-code');
 const certSeal = document.getElementById('cert-seal');
 const certDate = document.getElementById('cert-date');
 const NAME_KEY = 'nodon.name.v1';
@@ -859,13 +889,19 @@ function renderCertificate(data) {
   const units = document.getElementById('cert-line-units');
   const audit = document.getElementById('cert-line-audit');
   const gradLine = document.getElementById('cert-line-grad');
-  if (units) units.textContent = '完成全部 ' + data.unitsTotal + ' 课（' + data.unitsDone + ' / ' + data.unitsTotal + '）';
+  // 写清"哪个单元学完了几课"——不能写成"完成全部 N 课（x / N）"（曾经自相矛盾）
+  if (units) {
+    const scope = data.scopeGroup ? data.scopeGroup + '：' : '';
+    units.textContent = scope + '完成 ' + data.unitsDone + ' / ' + data.unitsTotal + ' 课' +
+      (data.unitsDone >= data.unitsTotal ? '（全学完）' : '');
+  }
   if (audit) audit.textContent = data.tried === 0
     ? '在审核挑战里还没遇到 AI 编造的内容'
     : '在审核挑战里抓到 ' + data.caught + ' / ' + data.tried + ' 次 AI 编造';
   if (gradLine) gradLine.textContent = '通过结业挑战 3 / 3：说清楚 · 抓幻觉 · 会改';
   if (certCode) certCode.textContent = data.code;
   if (certShort) certShort.textContent = String(data.shortCheck || '—');
+  if (slipCode) slipCode.textContent = String(data.shortCheck || '__________');
   if (certDate) {
     const now = new Date();
     certDate.textContent = now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日';

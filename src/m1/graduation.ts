@@ -106,7 +106,11 @@ export function checkRemix(
 // ---- 学习记录与结业卡 ----
 
 export interface LearningRecord {
+  /** 结业所属范围（例如「单元一 · AI 协作」）；省略时按整门课程算 */
+  readonly scopeGroup?: string;
+  /** 该范围内的已学课数 */
   readonly unitsDone: number;
+  /** 该范围内的总课数 */
   readonly unitsTotal: number;
   readonly auditCaught: number;
   readonly auditTried: number;
@@ -154,9 +158,12 @@ export function buildGraduationCard(record: LearningRecord): GraduationCard {
     score: { moves: record.scoreMoves, ticks: record.scoreTicks, cleared: record.graduated },
   });
   const shortCheck = shortCheckOf(code);
+  // 结业只针对某个单元：卡面必须写那个单元，而不是整门课程的课数
+  // （曾经写成"完成全部 12 课（5 / 12）"，自相矛盾）
+  const scopeLabel = record.scopeGroup ?? '整门课程';
   const lines = [
     `结业：${record.graduated ? '已通过结业挑战（3/3）' : '未通过'}`,
-    `课程：完成 ${record.unitsDone} / ${record.unitsTotal} 课`,
+    `${scopeLabel}：完成 ${record.unitsDone} / ${record.unitsTotal} 课`,
     `审核挑战：抓到 ${accuracy} 次 AI 编造`,
     `成绩码：${code}`,
     `校验短码：${shortCheck}`,
