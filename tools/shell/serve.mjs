@@ -18,6 +18,9 @@ import { loadEmbeddedArt, preparePlayableRun, renderHtml } from '../../dist-m0/s
 
 const ROOT = resolve('out');
 const PORT = Number(process.env.NODON_PORT ?? 7788);
+// 默认只听本机。真机测试要设 NODON_HOST=0.0.0.0（npm run shell:lan），
+// 否则手机连不上——这是"怎么在手机上测"最先会卡住的地方。
+const HOST = process.env.NODON_HOST ?? '127.0.0.1';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 // ---- 选模型 ----
@@ -244,7 +247,18 @@ function hash(text) {
   return h;
 }
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, HOST, async () => {
   console.log(`Nodon 外壳已启动：http://127.0.0.1:${PORT}/`);
+  if (HOST === '0.0.0.0') {
+    const { networkInterfaces } = await import('node:os');
+    const addresses = Object.values(networkInterfaces()).flat()
+      .filter(item => item !== undefined && item.family === 'IPv4' && item.internal === false)
+      .map(item => item.address)
+      .filter(address => !address.startsWith('198.18.'));
+    console.log('真机（同一 Wi-Fi）打开下面任意一个地址：');
+    for (const address of addresses) console.log(`  http://${address}:${PORT}/`);
+    console.log(`  http://${addresses[0] ?? '<本机IP>'}:${PORT}/device-check.html   ← 测试清单（勾完可复制结果）`);
+    console.log('如果手机打不开：检查电脑防火墙是否放行 Node（Windows 会弹窗，选「专用网络」）。');
+  }
   console.log(`模型：${modelLabel}`);
 });

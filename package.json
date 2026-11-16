@@ -31,7 +31,7 @@
     "m1:eval": "npm run m0:build && node tools/m1/eval-suite.mjs",
     "m1:eval:replay": "node tools/m1/eval-suite.mjs --replay",
     "m1:eval:freeze": "npm run m0:build && node tools/m1/eval-suite.mjs --freeze",
-    "shell:build": "npm run m0:build && node tools/shell/make-shell.mjs && node tools/shell/make-lessonpack.mjs && node tools/shell/make-lessonpack2.mjs && node tools/shell/make-yearplan.mjs && node tools/shell/make-verify.mjs",
+    "shell:build": "npm run m0:build && node tools/shell/make-shell.mjs && node tools/shell/make-lessonpack.mjs && node tools/shell/make-lessonpack2.mjs && node tools/shell/make-yearplan.mjs && node tools/shell/make-device-check.mjs && node tools/shell/make-verify.mjs",
     "shell": "npm run shell:build && node tools/shell/serve.mjs",
     "smoke": "npm run m0:build && node tools/smoke/browser-smoke.mjs",
     "smoke:10": "npm run m0:build && node tools/smoke/browser-smoke.mjs --repeat 10",
@@ -39,7 +39,8 @@
     "smoke:all": "npm run smoke && npm run smoke:course && npm run smoke:touch",
     "smoke:touch": "node tools/smoke/touch-smoke.mjs",
     "demo:flow": "node tools/demo/video-flow.mjs && node tools/demo/make-player.mjs",
-    "demo:player": "node tools/demo/make-player.mjs"
+    "demo:player": "node tools/demo/make-player.mjs",
+    "shell:lan": "npm run shell:build && node tools/shell/serve-lan.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0"
