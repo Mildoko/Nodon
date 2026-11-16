@@ -294,15 +294,16 @@
         "title": "AI 素养 单元二 · 数据、顺序与参数",
         "subject": "AI 素养 / 信息科技",
         "grade": "小学高年级 ~ 初中",
-        "periods": 3,
+        "periods": 4,
         "minutesEach": 40,
-        "summary": "从「和 AI 说话」走到「给 AI 喂数据、定规则、调参数」：三节课分别对应数据、顺序、参数。",
+        "summary": "从「和 AI 说话」走到「给 AI 喂数据、定规则、调参数」：三节课分别对应数据、顺序、参数。（第四课专门看「严格程度」：同一套规则，走错能重来 vs 走错就判错。）",
         "coverage": [
           "AI-06",
           "AI-08"
         ],
         "assessment": "任务单 3 份；这一单元不结业，结业卡在单元一结束时发放。",
         "trains": [
+          "food-chain",
           "route",
           "step-order",
           "word"
@@ -506,6 +507,81 @@
           "aiPoints": [
             "AI-05",
             "AI-06"
+          ]
+        },
+        {
+          "id": "LP-DATA-04",
+          "title": "数据与规律第四课 · 同一套规则，两种严格程度",
+          "subject": "AI 素养 / 信息科技",
+          "grade": "小学高年级 ~ 初中",
+          "duration": 40,
+          "prerequisite": "已完成前两课；会按下「生成游戏」",
+          "goal": "学生能说出「严格程度」也是规则的一部分：走错能重来，和走错就判错，是两种设计选择。",
+          "segments": [
+            {
+              "minutes": 5,
+              "title": "导入 · 上次那个顺序游戏",
+              "teacherSays": "「上一节课你做的顺序游戏，走错会发生什么？」先让学生回忆。",
+              "studentDoes": "打开课程页，停在第十七课第一步，读讲解卡。",
+              "observe": "能不能说出「踩错会重来」这个细节。",
+              "courseRef": "U7-S1"
+            },
+            {
+              "minutes": 10,
+              "title": "第一次尝试 · 宽松版",
+              "teacherSays": "先做宽松版：走错只是重来这一格，不判错。",
+              "studentDoes": "U7 第 2 步：生成「按顺序走格子」并试玩，故意走错一次看结果。",
+              "observe": "有没有人没试过错——一定要示范一次。",
+              "courseRef": "U7-S2"
+            },
+            {
+              "minutes": 12,
+              "title": "第二次尝试 · 严格版",
+              "teacherSays": "现在换成严格版：「按顺序走，不许错」。同一个规则，不同的态度。",
+              "studentDoes": "U7 第 4 步：生成「按顺序走，不许错」，再故意走错一次，对比两次的结果。",
+              "observe": "能不能说出两次「走错」的差别。",
+              "courseRef": "U7-S5"
+            },
+            {
+              "minutes": 8,
+              "title": "对比与记录",
+              "teacherSays": "「同样的规则，为什么一个能重来、一个直接判错？」把答案写下来。",
+              "studentDoes": "在任务单第 2 题写「我更想要哪种严格程度，为什么」。",
+              "observe": "答案里有没有出现「严格」「重来」「判错」这类词。",
+              "courseRef": "U7-S3"
+            },
+            {
+              "minutes": 5,
+              "title": "收束 · 规则也是可以调的",
+              "teacherSays": "「严格程度不是对错，是选择。」",
+              "studentDoes": "读最后一张讲解卡，和同桌说一句自己会怎么选。",
+              "observe": "有没有学生说要「看是练什么」。",
+              "courseRef": "U7-S4"
+            }
+          ],
+          "trains": [
+            "step-order",
+            "food-chain"
+          ],
+          "aiPoints": [
+            "AI-05"
+          ],
+          "worksheet": [
+            {
+              "prompt": "宽松版和严格版，走错之后分别发生了什么？",
+              "lines": 3,
+              "title": "走错之后发生了什么"
+            },
+            {
+              "prompt": "你更想要哪一种严格程度？为什么？（写一条理由）",
+              "lines": 2,
+              "title": "我选哪种严格程度"
+            },
+            {
+              "prompt": "除了「严格程度」，你还想改这条规则的哪一点？",
+              "lines": 2,
+              "title": "还想改规则的哪一点"
+            }
           ]
         }
       ]
@@ -907,7 +983,8 @@
             }
           ],
           "trains": [
-            "preplan"
+            "preplan",
+            "prime"
           ],
           "aiPoints": [
             "AI-01",

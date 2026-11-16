@@ -76,7 +76,12 @@ const EVIDENCE: Record<string, (defaults: Record<string, any>) => boolean> = {
   word: defaults => (defaults.typing?.items ?? []).some((item: { display?: string }) => /[a-zA-Z]/.test(item.display ?? '')),
   'num-add': defaults => defaults.rules?.jumpcount !== undefined,
   'num-div': defaults => (defaults.rules?.jumpcount?.timeLimitTicks ?? 0) > 0,
-  direction: defaults => Array.isArray(defaults.maze?.walls) && defaults.maze.walls.length > 0,
+  // 窄道回退：比基础迷宫的墙更多（通道更窄），而不是"单向"——引擎没有单向机制
+  direction: defaults => {
+    const base = recipeById.get('RCP-MAZE')?.defaults.maze?.walls ?? [];
+    const walls = defaults.maze?.walls ?? [];
+    return Array.isArray(walls) && walls.length > base.length;
+  },
   // 对称：每个箱子都有**同列**的目标（只差行数），也就是"翻一次就能推过去"
   symmetry: defaults => {
     const sokoban = defaults.sokoban ?? {};

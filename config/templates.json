@@ -211,13 +211,13 @@
     },
     {
       "id": "T-LEARN-ONEWAY",
-      "name": "单向通道",
+      "name": "窄道迷宫",
       "icon": "maze",
       "color": "#0D9488",
       "mode": "maze",
       "subject": "逻辑·方向",
-      "blurb": "走廊只能走一个方向，走错要退回去",
-      "phrase": "迷宫，要走单向通道那种",
+      "blurb": "通道很窄，走错就得退回来——练「先看再走」",
+      "phrase": "迷宫，要走窄通道那种",
       "aiSkill": "AI-05",
       "recipeId": "RCP-MAZE-ONEWAY",
       "trains": "direction"

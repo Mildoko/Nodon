@@ -21,7 +21,7 @@ const curriculum = JSON.parse(readFileSync('config/curriculum.json', 'utf8')) as
   units: { lessons: { id: string; trains: string[]; segments: { courseRef?: string }[] }[] }[];
 };
 const templates = JSON.parse(readFileSync('config/templates.json', 'utf8')) as {
-  templates: { id: string; recipeId: string; trains: string }[];
+  templates: { id: string; recipeId: string; trains: string; phrase: string }[];
 };
 const skills = JSON.parse(readFileSync('config/skills.json', 'utf8')) as { skills: { id: string; name: string }[] };
 const catalogue = loadCatalogue('config/recipe-catalogue.json');
@@ -81,7 +81,16 @@ test('T49-04 每条覆盖声明都有课程步骤背书（禁止"标签说练了
   assert.equal(unclaimed.length <= 6, true, `有 ${unclaimed.length} 条能力课程里做了却没写进课时：${unclaimed.map(skillName).join('、')}`);
 });
 
-test('T49-05 配方→能力的映射是齐的（否则背书会悄悄失效）', () => {
+test('T49-05 每张模板卡的句子真的能得到它标注的配方（不跑模型）', () => {
+  for (const template of templates.templates) {
+    const phrase = (template as unknown as { phrase: string }).phrase;
+    const decision = select(catalogue, parseBrief(phrase));
+    assert.equal(decision.recipeId, template.recipeId,
+      `卡片 ${template.id}「${phrase}」实际得到 ${decision.recipeId ?? decision.action + '/' + decision.reasonCode}，标注是 ${template.recipeId}`);
+  }
+});
+
+test('T49-06 配方→能力的映射是齐的（否则背书会悄悄失效）', () => {
   for (const step of generateSteps) {
     if (step.recipeId === undefined) continue;
     const mapped = skillsByRecipe.get(step.recipeId);

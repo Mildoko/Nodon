@@ -34,8 +34,9 @@ test('T48-01 每节课都标了能力，且 id 都真实存在（没有拼错的
 });
 
 test('T48-02 矩阵自洽：每行命中数 = 该课声明数，列合计 = 命中该列的课数', () => {
-  assert.equal(skillMatrix.rows.length, 14, `行数 ${skillMatrix.rows.length}`);
-  assert.equal(aiMatrix.rows.length, 14);
+  const lessonCount = curriculum.units.reduce((sum, unit) => sum + unit.lessons.length, 0);
+  assert.equal(skillMatrix.rows.length, lessonCount, `行数 ${skillMatrix.rows.length} ≠ 课节 ${lessonCount}`);
+  assert.equal(aiMatrix.rows.length, lessonCount);
   const sumByColumn: Record<string, number> = {};
   for (const row of skillMatrix.rows) {
     const declared = curriculum.units.flatMap(unit => unit.lessons).find(lesson => lesson.id === row.lessonId)!.trains ?? [];

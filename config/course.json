@@ -289,6 +289,16 @@
           "feedback": "清空重来 vs 直接失败——这就是「规则的严格程度」。"
         },
         {
+          "id": "U7-S5",
+          "type": "do",
+          "action": "generate",
+          "text": "按顺序走，不许错",
+          "prompt": "同一族的另一种严格程度：这次走错一次就直接判错。",
+          "button": "再做一个严格版",
+          "recipeId": "RCP-SEQUENCE-STRICT",
+          "feedback": "严格版和宽松版的规则一样，只是对错误的态度不同——这就是「严格程度也是设计」。"
+        },
+        {
           "id": "U7-S4",
           "type": "reflect",
           "title": "这一课记住一句",
@@ -510,6 +520,16 @@
           "button": "生成一个推箱子",
           "feedback": "改完之后按「存这一关」，它就会出现在「我的内容」里。",
           "recipeId": "RCP-SOKOBAN-TIGHT"
+        },
+        {
+          "id": "U13-S5",
+          "type": "do",
+          "action": "generate",
+          "text": "打砖块，只打质数，砖上有数字",
+          "prompt": "这一关的砖块上写着数字，只能打质数。讲给别人听时，「为什么是这一关」就有话说了。",
+          "button": "做一个质数砖块",
+          "recipeId": "RCP-PRIME-BRICKS",
+          "feedback": "砖上有数字、打错扣命——所以它能练「先判断再动手」，这就是可以和别人讲清的一条依据。"
         },
         {
           "id": "U13-S3",

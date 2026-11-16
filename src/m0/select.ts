@@ -255,6 +255,11 @@ export function select(catalogue: Catalogue, brief: Brief): Decision {
       if (recipe !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'typing@1' || item.recipeId === wanted);
     }
   }
+  // 迷宫：说了"窄通道"就要窄通道那关（也是"点单式"——不说就不改变已有选择）
+  if (brief.mode === 'maze' && /(窄通道|窄走廊|通道窄|走廊窄)/.test(brief.text)) {
+    const narrow = surviving.find(item => item.recipeId === 'RCP-MAZE-ONEWAY');
+    if (narrow !== undefined) surviving = surviving.filter(item => item.runtimeVersion !== 'maze@1' || item.recipeId === 'RCP-MAZE-ONEWAY');
+  }
   // 数轴：说了步长就要对得上的那关
   if (brief.mode === 'jumpcount' && brief.step !== undefined) {
     const match = surviving.filter(recipe => (recipe.defaults.jumpcount?.line.step ?? -1) === brief.step);
